@@ -12,6 +12,7 @@ namespace PolarityFacility
         private const string ScenePath = "Assets/Scenes/PolarityFacility.unity";
         private const string MassScenePath = "Assets/Scenes/MassTransfer.unity";
         private const string MenuScenePath = "Assets/Scenes/LevelMenu.unity";
+        private const string CollapseScenePath = "Assets/Scenes/CollapseRun.unity";
         private static Material deck, dark, steel, pale, stripe, red, blue, idle, ready, black, glow;
         private static Transform geometry, detail, background;
 
@@ -471,6 +472,13 @@ namespace PolarityFacility
         [MenuItem("Tools/Polarity Facility/Build Demo Menu for Windows")]
         public static void BuildDemoMenuWindows() =>
             BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-FoundryConsole");
+
+        [MenuItem("Tools/Polarity Facility/Build Collapse Prototype for Windows")]
+        public static void BuildCollapseWindows()
+        {
+            CollapseRun.VerifyCollapse();
+            BuildWindowsPlayer(new[] { MenuScenePath, CollapseScenePath }, "Windows-Collapse");
+        }
 
         private static void BuildChallengeWindows(string scenePath, string folder) =>
             BuildWindowsPlayer(new[] { scenePath }, folder);

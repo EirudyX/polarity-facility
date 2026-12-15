@@ -118,6 +118,12 @@ namespace PolarityFacility
         private IEnumerator Start()
         {
             string[] args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-collapseProof") >= 0 &&
+                Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
+            {
+                OpenCollapse();
+                yield break;
+            }
             int proof = Array.IndexOf(args, "-facilityProof");
             if (Array.IndexOf(args, "-facilityCampaign") < 0 || proof < 0 || proof + 1 >= args.Length) yield break;
 
@@ -221,7 +227,8 @@ namespace PolarityFacility
             }
             if (!showingDemos)
             {
-                if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
+                if (Input.GetKeyDown(KeyCode.D) && Application.CanStreamedLevelBeLoaded(Demos[0].Scene)) ShowDemoList();
+                else if (Input.GetKeyDown(KeyCode.Alpha1)) OpenCollapse();
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -247,6 +254,12 @@ namespace PolarityFacility
         }
 
         private string Local(string chinese, string english) => menuFont != null ? chinese : english;
+
+        private static void OpenCollapse()
+        {
+            if (Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
+                SceneManager.LoadScene(CollapseRun.SceneName);
+        }
 
         private void ShowLevelSelect()
         {
@@ -317,7 +330,8 @@ namespace PolarityFacility
             GUI.Label(new Rect(47, 140, 484, 102), Local("极性失控", "Polarity Facility"), title);
             GUI.Label(new Rect(52, 242, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
             FacilityConsole.Trace(52, 299, 48, FacilityConsole.Cyan);
-            if (FacilityConsole.Action(new Rect(50, 322, 320, 64), Local("进入功能演示", "Feature demos"),
+            if (Application.CanStreamedLevelBeLoaded(Demos[0].Scene) &&
+                FacilityConsole.Action(new Rect(50, 322, 320, 64), Local("进入功能演示", "Feature demos"),
                     "D", button, centered, true))
                 ShowDemoList();
 
@@ -325,6 +339,13 @@ namespace PolarityFacility
             for (int i = 0; i < 2; i++)
             {
                 var row = new Rect(50, 470 + i * 49, 320, 40);
+                if (i == 0 && Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
+                {
+                    if (FacilityConsole.Action(row, Local("第 1 关 · 坍塌", "Level 1 · Collapse"),
+                            "1", button, centered, false))
+                        OpenCollapse();
+                    continue;
+                }
                 FacilityConsole.Panel(row, true);
                 GUI.Label(new Rect(row.x + 13, row.y, 121, row.height),
                     Local($"第 {i + 1} 关", $"Level {i + 1}"), detail);

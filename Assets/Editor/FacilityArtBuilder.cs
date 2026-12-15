@@ -23,7 +23,8 @@ namespace PolarityFacility
         private static string[] RebuildFoundryDemos() => new[]
         {
             MenuScenePath, GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
-            GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath)
+            GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath),
+            CollapseScenePath
         };
 
         private static string GenerateFoundryScene(string sourcePath)

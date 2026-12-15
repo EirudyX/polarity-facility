@@ -1,108 +1,75 @@
-# 《极性失控》项目交接
+# 《极性失控》团队工程交接
 
-更新日期为 2026-11-19。本文件记录截至本轮整理的工程状态，后续工作范围以用户在新对话中的要求为准。
+工程目录为 `polarity-facility-team`，Unity 版本为 `6000.3.25f1`。
 
-## 项目目标与用户偏好
+## 当前进度
 
-项目处于玩法原型验证阶段。先逐项制作可玩的机制，放进独立的「功能演示」。正式关卡暂定两关，启动页均为「待制作」。两关的主题、路线、谜题组合和难度节奏待确定。
+- 五项独立机制演示已经实现。提交 `9876be0` 是这五项演示的玩法和美术基线，包含废弃磁力工厂美术、选关页、演示列表与实机预览图、试玩 HUD 和完成界面。
+- 「第 1 关 · 坍塌」接入了双人分屏实验室和小关一的短路线。主题、机制和后续路段的规划见[坍塌关卡策划案](docs/坍塌关卡策划案.md)。小关一的 7–10 分钟正式路线、小关二和小关三仍待开发。选关页的「第 2 关」保留为待制作入口。
+- 玩法原型强调发现机制后的可见回报。泵涌用「单次弹射滚回」和「积累速度后飞越断口」区分成败。磁吸攀壁用墙面、顶棚和切极落台打开另一颗球的路线。
 
-用户要求机制被发现时有明显的顿悟和回报。泵涌曾只有约 17% 的速度增量，用户认为不足以支撑玩法。因此目前用单次冲坡失败、积累速度后飞越断口的结果体现差异。磁吸攀壁的目标是让玩家发现墙和顶棚也能成为路线。
-
-当前五项演示已实现并通过自动试玩。用户本轮要求整理上传、交接给下个对话。下一个开发功能待用户确定。
-
-## 最新工程与试玩
-
-- 本机工程为 [polarity-facility](D:/Codex/Projects02/polarity-facility)。
-- Unity 为 [6000.3.25f1](D:/Unity/Hub/Editor/6000.3.25f1/Editor/Unity.exe)。
-- 当前已验证的完整试玩为 [Windows-ClimbDemo/PolarityFacility.exe](D:/Codex/Projects02/polarity-facility/Build/Windows-ClimbDemo/PolarityFacility.exe)，包含选关页和五项演示。
-- Unity 入口为 [LevelMenu.unity](D:/Codex/Projects02/polarity-facility/Assets/Scenes/LevelMenu.unity)。按 Play 后与独立试玩使用相同菜单。
-- 「功能演示」按钮或 D 打开列表，数字键 1 到 5 选择演示。列表支持滚动，第五项可直接按 5 打开。Enter 开始，Esc 返回列表，R 重试。完成后 Enter 返回列表。
-- 通过 Tools → Polarity Facility → Build Demo Menu for Windows，或批处理调用 `PolarityFacility.FacilityBuilder.BuildDemoMenuWindows`，会把当前源码重建到 `Build/Windows-DemoMenu`。
-
-本机 `Windows-ClimbDemo` 是修正了 A 球通路遮挡后验证通过的版本。当时检测到用户正在操作早先试玩窗口，因此将修正版构建到独立目录。`Windows-DemoMenu` 的现有磁吸攀壁包保留了修正前布局。旧 `Windows-Campaign` 为更早的课堂版本。接续试玩可直接使用上面的 `Windows-ClimbDemo`。
-
-## 五项演示
-
-| 快捷键 | 演示与场景 | 当前行为 |
+| 键 | 演示与原始场景 | 试玩目标 |
 | --- | --- | --- |
-| 1 | 双球磁力，`PolarityFacility.unity` | 吸引、接触锁定、锚定、排斥弹射、双球机关与出口。 |
-| 2 | 配重转移，`MassTransfer.unity` | 双盘转移配重，改变弹射距离，触发升桥后双球出场。 |
-| 3 | 可翻转磁轨，`RailRelay.unity` | A 踩盘改变环境磁轨，让 B 保持自身极性通过转角，再为 A 开路。 |
-| 4 | 泵涌，`PumpSurge.unity` | 理想弹性墙折返，切极积累速度，冲坡飞越断口并落到接收台。 |
-| 5 | 磁吸攀壁，`MagneticClimb.unity` | B 沿墙、圆角与顶棚移动，切极落台后升桥，A 从前侧通路过桥，两球抵达出口。 |
+| 1 | 双球磁力 · `PolarityFacility.unity` | 利用吸引、接触锁定、凹槽锚定与排斥弹射，解开双球机关并到达出口。 |
+| 2 | 配重转移 · `MassTransfer.unity` | 两球同时踩盘，将 B 的配重转给 A，弹射轻球跨隙触发升桥。 |
+| 3 | 可翻转磁轨 · `RailRelay.unity` | A 踩盘翻转环境磁轨，B 保持极性通过转角，再为 A 开路。 |
+| 4 | 泵涌 · `PumpSurge.unity` | A 固定。用空格或右 Shift 切换 B 极性，往返积速，越过断口并落在接收台。 |
+| 5 | 磁吸攀壁 · `MagneticClimb.unity` | B 沿墙、圆角与顶棚移动，切极落台升桥。A 从前侧地面通路过桥，双球到达出口。 |
 
-前三项共用 `FacilityLevel.cs`。泵涌和攀壁各有独立控制器，操作与原型范围如下。
+攀壁目前由 B 使用预设的墙面、圆角和顶棚路径。吸附通过弹簧约束、沿面驱动与重力补偿实现，切极时施加法线速度增量。通用磁面组件和两球均可攀壁是后续扩展点。
 
-### 泵涌
+## 试玩与构建
 
-A 固定。Space 或右 Shift 切换 B 极性，R 立即重试。球靠近 A 前会碰到反弹墙，水平速度符号翻转、大小保持，沿滚动方向的转动也反向。磁力沿用 `MagnetRules.PairForce`，轨道阻尼为 0.08。单次弹射会在坡中滚回，通过切极让球折返并再次撞墙后，可获得足够速度冲坡和落台。
+1. 在 Unity Hub 添加团队工程，使用 `6000.3.25f1` 打开。
+2. 选择 **Tools → Polarity Facility → Rebuild Foundry Demos**。它从 `Assets/Scenes/` 复制五个原型场景到 `Assets/Art/FacilityPreviewGenerated/`，应用工厂美术并打开 [LevelMenu.unity](Assets/Scenes/LevelMenu.unity)。点击 Play。直接从选关页运行时，编辑器优先加载工厂场景，生成前会加载原型场景。
+3. 选关页按 `D` 或点击「进入功能演示」。列表里用上下键切换预览，按 Enter 进入，也可用数字 `1` 至 `5` 直达。场景内 Enter 开始，`R` 重试，Esc 返回演示列表。完成后也可用完成界面的按钮返回或重试。
+4. 选择 **Tools → Polarity Facility → Build Demo Menu for Windows** 构建。脚本入口为 `PolarityFacility.FacilityBuilder.BuildDemoMenuWindows`，会先生成工厂场景，再运行物理规则检查并打包至 `Build/Windows-FoundryConsole/PolarityFacility.exe`。分发试玩时交付整个 `Windows-FoundryConsole` 目录。
 
-最新对照日志中，最佳单次弹射以 2.12 m/s 过线，在 x=4.52 处滚回，坡顶为 x=5.22。另一条完整泵涌路线以 1.72 m/s 首次过线，积累一轮后达到 2.69 m/s，约提高 56%，在 x=6.08 落台。首次过线速度因切极时机而有差异。
+从选关页选「第 1 关 · 坍塌」或直接打开 [CollapseRun.unity](Assets/Scenes/CollapseRun.unity) 可试玩坍塌关卡。**Tools → Polarity Facility → Build Collapse Prototype for Windows** 会单独生成 `Build/Windows-Collapse`。双球操作和工位说明见 [README.md](README.md)。
 
-该演示在同一测速线记录首次与最快过线速度，完成条件是落到对岸。场内给目标、按键和读数，切极时机由玩家探索。
+前三项中 A 球用 WASD 移动、Q 切极，B 球用方向键移动、右 Shift 切极，Tab 交换两组键位的目标球。攀壁中 A 用 A / D 移动，B 用方向键移动、右 Shift 或空格切极。蓝色 B 往左靠墙后，按上或右沿磁面前进，按下或左后退。
 
-### 磁吸攀壁
+工厂生成目录、`Build/`、`Logs/`、`Library/` 均由 Git 忽略。工厂美术改动应落在生成器或对应源资产中，重建会覆盖生成目录。原型场景各自的 **Rebuild … Scene** 菜单也会重写对应场景，手改后运行前先保存一份副本。
 
-A / D 移动 A。方向键移动 B，右 Shift 或 Space 切 B 极性。蓝色 B 为 S，墙和顶棚为 N。B 向左靠墙会吸附，随后上或右沿磁面前进，下或左后退。顶棚边缘附近切成红色后，B 沿法线脱离并受重力和斥力影响，继续向右可落到接收台。
+## 接着改哪里
 
-接收台启动下方桥梁，等待桥升起后 A 可向右通过。上层接收台与下坡位于后侧，A 的地面路线位于前侧，已修正早期 A 被上层平台挡住的问题。两球同时站在右侧出口平台完成演示。
-
-当前吸附通过预设墙面、圆角和顶棚路径的弹簧约束、沿面驱动与重力补偿实现。切极脱离含 2.5 m/s 的法线速度增量，再施加近面排斥。该原型的攀壁逻辑作用于 B，A 负责地面路线，球间连线用于视觉反馈。通用磁面组件和双球均可攀壁属于后续可扩展范围。
-
-## 源码接续位置
-
-| 文件 | 用途 |
+| 位置 | 职责 |
 | --- | --- |
-| `Assets/Scripts/LevelNavigation.cs` | 五项 Demos 登记、菜单、滚动列表、中文字体回退、演示返回与自动巡回。提供 FindChineseFont、CaptureFrame、Fill 给新演示使用。 |
-| `Assets/Scripts/MagnetRules.cs` | 基础磁力、锁定规则，新增 TetherForce 供原控制器和泵涌共用。 |
-| `Assets/Scripts/FacilityLevel.cs` | 前三项控制与自动试玩，远距牵制已调用共用 TetherForce。 |
-| `Assets/Scripts/PumpSurgeDemo.cs` | 泵涌物理、反弹墙、UI、落台完成与自动验证。坡道和落台尺寸常量在文件顶部。 |
-| `Assets/Editor/FacilityPumpBuilder.cs` | 泵涌场景生成，菜单 Rebuild Pump Surge Scene。 |
-| `Assets/Scripts/MagneticClimbDemo.cs` | 攀壁吸附、切极脱离、接收台、桥梁、出口与自动验证。路径尺寸常量在文件顶部。 |
-| `Assets/Editor/FacilityClimbBuilder.cs` | 攀壁场景与圆角磁面生成，菜单 Rebuild Magnetic Climb Scene。 |
-| `Assets/Editor/FacilityBuilder.cs` | 共用生成工具与完整 Windows 构建，场景数组包含菜单加五项演示。 |
-| `ProjectSettings/EditorBuildSettings.asset` | 编辑器构建场景登记，已包含五项演示。 |
-| `README.md` | 试玩、构建和自动试玩说明。 |
+| [LevelNavigation.cs](Assets/Scripts/LevelNavigation.cs) | 正式关卡入口、五项演示登记、预览、场景切换、返回列表和自动巡回。预览图按场景名从 `Resources/FoundryInterface` 加载。 |
+| [CollapseCourse.cs](Assets/Scripts/CollapseCourse.cs)、[CollapseContacts.cs](Assets/Scripts/CollapseContacts.cs) | 坍塌关卡的路线、双球物理、场区和实体碰撞。 |
+| [CollapseRun.cs](Assets/Scripts/CollapseRun.cs)、[CollapseLaboratory.cs](Assets/Scripts/CollapseLaboratory.cs)、[CollapseShaftArt.cs](Assets/Scripts/CollapseShaftArt.cs) | 实验室到斜坡的过渡、途中指引及按路段布置的美术场景。 |
+| [FacilityConsole.cs](Assets/Scripts/FacilityConsole.cs)、[FacilityHud.cs](Assets/Scripts/FacilityHud.cs)、[FacilityCompletionMenu.cs](Assets/Scripts/FacilityCompletionMenu.cs) | 共用 IMGUI 绘制、试玩 HUD 与通关操作。 |
+| [MagnetRules.cs](Assets/Scripts/MagnetRules.cs)、[FacilityLevel.cs](Assets/Scripts/FacilityLevel.cs) | 磁力、锁定和牵制规则，以及前三项演示的物理、输入、出口与自动试玩。配重和磁轨各有独立机关组件。 |
+| [PumpSurgeDemo.cs](Assets/Scripts/PumpSurgeDemo.cs)、[MagneticClimbDemo.cs](Assets/Scripts/MagneticClimbDemo.cs) | 泵涌与攀壁各自的玩法控制器和自动验证。轨道、落台或路径尺寸在相应文件的顶部定义。 |
+| [FacilityArtBuilder.cs](Assets/Editor/FacilityArtBuilder.cs)、[FacilityFoundryDemos.cs](Assets/Editor/FacilityFoundryDemos.cs) | 工厂场景生成。前者负责入口、配重场景和共用美术，后者布置其余四个演示。 |
+| [FacilityBuilder.cs](Assets/Editor/FacilityBuilder.cs)、[EditorBuildSettings.asset](ProjectSettings/EditorBuildSettings.asset) | Windows 构建与编辑器场景登记。Windows 完整包使用生成后的工厂场景数组，编辑器构建设置登记菜单和原型场景。 |
 
-新增演示涉及 Demos、构建场景数组和编辑器构建设置三个登记位置。控制器同时需要自己的自动验证路线。原三个场景的验证在 FacilityLevel，新两个场景各自执行 Prove。正式关卡落地时，需要根据场景类型设计返回和完成后的目的地。
+新增演示时，同步维护 `LevelNavigation.Demos`、工厂生成场景数组及编辑器的原型场景登记，并准备同名预览图与自动试玩路线。做正式关卡时，先定两关各自的机制组合及成功后的去向，再把场景接入占位入口。
 
-场景生成器会重新生成布局。Unity 保存时曾附带改写材质 `m_AllowLocking`、场景模板设置和 MultiplayerManager，这些编辑器附带变化已清理，本次提交包含玩法和文档改动。
+## 回归验证
 
-## 验证记录
+坍塌关卡的 Windows 包已构建成功。构建前检查通过双球立体移动、静电力、限位梁、实体碰撞和整条路线。Windows 包使用 `-collapseProof` 跑通实验室出口、坍塌路线、场区转向、双球接力及共同出口。
 
-- 初次攀壁构建日志 [climb-build.log](D:/Codex/Projects02/polarity-facility/Logs/climb-build.log) 记录 Build Success 与 7 项物理规则检查通过。
-- 最终修正版构建日志 [climb-final-build.log](D:/Codex/Projects02/polarity-facility/Logs/climb-final-build.log) 记录 Build Success。该版通过 Unity 命令行的 `-buildWindows64Player` 构建到独立目录。
-- 最终自动试玩日志 [ClimbFinal-150127/player.log](D:/Codex/Projects02/polarity-facility/Logs/ClimbFinal-150127/player.log) 完整跑通五项演示与各自返回列表，进程退出码 0。攀壁覆盖同极排斥、异极吸附、墙角过渡、顶棚停留、切极落台、桥梁、双球出场及重试复位。
-- 实际窗口截图 [climb-window.jpeg](D:/Codex/Projects02/polarity-facility/Logs/ClimbFinal-150127/climb-window.jpeg) 展示最终布局。后台隐藏窗口运行时，ReadPixels 生成的部分 proof PNG 会是空白，画面参考这张实际窗口截图。
-- 本轮没有重新运行旧交接中提到的 55 文件工程扫描。现有验证包括 Unity 编译构建、物理规则检查、自动试玩和实际窗口查看。
-
-从工程根目录运行现有完整试玩验证可使用以下 PowerShell。路径前缀的父目录需已存在。
+五项独立演示的 Windows 巡回待复验。完整 Windows 包构建后，从工程根目录执行以下 PowerShell。保持游戏窗口可以正常渲染，以便检查截图。
 
 ```powershell
 $proofDir = Join-Path $env:TEMP ('polarity-proof-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-[void](New-Item -ItemType Directory -Path $proofDir)
-$player = (Resolve-Path '.\Build\Windows-ClimbDemo\PolarityFacility.exe').Path
-$playerArgs = @('-facilityCampaign', '-facilityProof', (Join-Path $proofDir 'proof'),
-    '-logFile', (Join-Path $proofDir 'player.log'))
-$playerProcess = Start-Process -FilePath $player -ArgumentList $playerArgs -PassThru -WindowStyle Hidden
-if (-not $playerProcess.WaitForExit(170000)) {
-    Stop-Process -InputObject $playerProcess
-    throw 'Automatic playthrough timed out'
-}
-$playerProcess.Refresh()
-$playerProcess.ExitCode
-Get-Content -LiteralPath (Join-Path $proofDir 'player.log') -Tail 25
+New-Item -ItemType Directory -Path $proofDir | Out-Null
+$prefix = Join-Path $proofDir 'proof'
+$log = Join-Path $proofDir 'player.log'
+$player = (Resolve-Path '.\Build\Windows-FoundryConsole\PolarityFacility.exe').Path
+$playerArgs = '-facilityCampaign -facilityProof "{0}" -logFile "{1}"' -f $prefix, $log
+$proof = Start-Process -FilePath $player -ArgumentList $playerArgs -Wait -PassThru
+Get-Content -LiteralPath $log -Tail 30
+if ($proof.ExitCode -ne 0) { throw "Automatic playthrough failed with exit code $($proof.ExitCode)" }
 ```
 
-## Git 与交接文件
+巡回成功的末尾日志为 `PASS demo navigation: all demos opened independently and returned to demo list`。编辑器内可从 **Tools → Polarity Facility → Physics Lab** 单独运行 7 项物理规则检查。
 
-远端为 [EirudyX/polarity-facility](https://github.com/EirudyX/polarity-facility)，工作分支为 `feature/mass-transfer-demo`。
+11 月 19 日的交接记录了工厂美术改造前的完整巡回通过，包含攀壁前侧通路修正版。泵涌旧版对照中，最佳单次弹射以 2.12 m/s 过线，在 x=4.52 滚回，坡顶为 x=5.22。另一条路线以 1.72 m/s 首次过线、积速后达 2.69 m/s，并在 x=6.08 落台。首次过线速度随切极时机变化。旧记录见提交 `1e0c10a` 的 `HANDOFF.md`。
 
-- 菜单整理提交为 `8298026`。
-- 本轮五项演示源码提交为 [996223960ce9ccd8dd7c1ec20f1bf473d19ac2da](https://github.com/EirudyX/polarity-facility/commit/996223960ce9ccd8dd7c1ec20f1bf473d19ac2da)。
-- 本交接随后的文档提交同步到同一分支，最新提交可用 `git log -2 --oneline` 查看。
-- `Build/`、`Logs/`、`Library/` 等遵循现有 .gitignore，试玩包和验证日志保存在本机。Git 仓库包含源码、场景、Unity meta 与本交接，可在相应 Unity 版本中重新构建。
+## Git 和资料
 
-仓库内交接为 [HANDOFF.md](D:/Codex/Projects02/polarity-facility/HANDOFF.md)，仓库外提供同内容副本 [极性失控_HANDOFF.md](D:/Codex/Projects02/极性失控_HANDOFF.md)，便于直接交给下一对话。接续时可先核对 `git status --short --branch`、`git log -2 --oneline` 和上面的试玩入口。
-
-早期设计资料为 [极性失控_前期策划案.docx](D:/Codex/Projects02/策划案确定/极性失控_前期策划案.docx)，课堂材料为 [极性失控_提交](D:/Codex/Projects02/游戏开发智能体SKILL_调研与演示/极性失控_提交)。当前实现和用户后续确认将继续更新设计。
+- 远端为 [EirudyX/polarity-facility](https://github.com/EirudyX/polarity-facility)。坍塌关卡和五项演示的整合使用 `feature/mass-transfer-demo` 分支。核对本地进度可运行 `git status --short --branch` 和 `git log -5 --oneline`。
+- 交接前已存在 5 个预览 JPEG 的 `.meta` 空格差异，以及 2 个未跟踪的 Unity 项目设置文件 `MultiplayerManager.asset` 和 `PackageManagerSettings.asset`。提交前可用 `git diff -w -- '*.meta'` 确认预览导入设置。
+- 试玩细节见 [README.md](README.md)。前期策划案和美术参考图位于团队工程的上一级目录。

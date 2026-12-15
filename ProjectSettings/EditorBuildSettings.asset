@@ -23,5 +23,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/MagneticClimb.unity
     guid: b86018011bad5d44696e6f1aef9a3836
+  - enabled: 1
+    path: Assets/Scenes/CollapseRun.unity
+    guid: f430cd14c8f243218a201886f364dfb5
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

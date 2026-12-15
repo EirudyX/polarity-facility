@@ -4,6 +4,13 @@
 
 当前五项机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。
 
+## 坍塌关卡原型
+
+- 用 Unity 打开 `Assets/Scenes/LevelMenu.unity`，点击 Play 后选择「第 1 关 · 坍塌」或按 `1`。也可以直接打开 `Assets/Scenes/CollapseRun.unity`。
+- 实验区采用本地双人透视分屏。A 球用 WASD 在房间内移动、Q 切极、空格蓄力，在发光的工位地垫上按 E 看说明。B 球用方向键移动、右 Shift 切极、右 Ctrl 或小键盘 0 蓄力，在地垫上按 / 看说明。两球都进到中间门口后，镜头平滑切到 23° 斜坡的侧视。闯关时球会自动下滑，用 A / D 或左右方向键调整节奏。
+- 双球接力处，两球保持负电，前球蓄力并在临近断口时释放，后球靠近提供排斥助力。前球落在接收区后点亮电场，后球保持负电滑入场区。按 R 从最近的检查点重试，Esc 返回选关页。
+- **Tools → Polarity Facility → Build Collapse Prototype for Windows** 构建至 `Build/Windows-Collapse`。路线尺寸和场区规则集中在 `Assets/Scripts/CollapseCourse.cs`，分屏与对白由 `CollapseRun` 管理。首版采用短路线连通所有机制，正式版的 7–10 分钟节奏见[坍塌关卡策划案](docs/坍塌关卡策划案.md)。
+
 ## 配重试验场美术样板
 
 - 运行 `Build/Windows-FoundryPreview/PolarityFacility.exe` 进入独立样板。按 Enter 开始，A 球用 WASD 和 Q，B 球用方向键和右 Shift，按 R 重试。
@@ -12,7 +19,7 @@
 
 ## 选关与功能演示
 
-- 本机最新试玩为 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页预留「第 1 关」「第 2 关」，均显示「待制作」。
+- 完整试玩包构建到 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页的「第 1 关」进入坍塌原型，「第 2 关」显示「待制作」。
 - 点击「进入功能演示」或按 `D` 打开演示列表。点击项目或按上下键切换实机预览，按 Enter 或点击「进入演示」打开所选项目。数字 `1` 到 `5` 可直达双球磁力、配重转移、可翻转磁轨、泵涌和磁吸攀壁。进入房间后按 Enter 开始。
 - 演示内按 Esc 返回演示列表，按 `R` 重开。完成后可点击「返回演示列表」或「重试」，也可以用相应快捷键。在列表按 Esc 或点击「返回选关」回到启动页。
 - 在 Unity 中使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成五个带美术的场景并打开选关页，再按 Play。通过 **Build Demo Menu for Windows** 可生成完整试玩包。
@@ -71,7 +78,7 @@ $prefix = Join-Path $env:TEMP 'polarity-rail'
 ## Unity 工程
 
 1. 解压源码并在 Unity Hub 添加项目目录。
-2. 打开 `Assets/Scenes/PolarityFacility.unity`，点击 Play 后选择 Game 视图。
+2. 使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成工厂场景并打开选关页，随后点击 Play。在 `Assets/Scenes/` 中也可单独打开原型场景试玩。
 3. 在 Tools → Polarity Facility → Physics Lab 运行 7 项检查。
 4. `Assets/Scripts/MagnetRules.cs` 包含磁力与触发条件，`FacilityLevel.cs` 负责物理步进及视效。生成器位于 `Assets/Editor/FacilityBuilder.cs`。使用场景重建菜单前请另存自己的场景修改。
 5. 可通过 Unity Build Settings 构建 Windows x64。程序会在纯本地运行。
