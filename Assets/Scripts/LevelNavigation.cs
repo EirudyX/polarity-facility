@@ -38,7 +38,13 @@ namespace PolarityFacility
                 "控制 B 球跨过斜坡后的断口，启动接收台。", "Get B up the ramp and across the gap to the receiver."),
             new Demo("MagneticClimb", "磁吸攀壁", "Magnetic climb",
                 "沿墙与顶棚移动，切极落到对岸，为另一颗球开路。",
-                "Climb the wall and ceiling, then flip to land and open the other sphere's route.")
+                "Climb the wall and ceiling, then flip to land and open the other sphere's route."),
+            new Demo("ElasticLauncher", "弹性装置", "Spring launcher",
+                "压缩弹簧，把 B 球弹上对岸接收台。", "Compress the spring to launch B onto the raised receiver."),
+            new Demo("MagneticRamp", "磁力爬坡弹射", "Magnetic ramp",
+                "借吸引上坡，切极加速飞向对岸。", "Climb by attraction, then flip to accelerate across the gap."),
+            new Demo("MagneticField", "磁场偏转", "Magnetic deflection",
+                "改变场向、入射方向与电荷，观察弧线和出场切线。", "Change the field, heading and charge to compare paths.")
         };
 
         private static bool reopenDemos;
@@ -48,6 +54,20 @@ namespace PolarityFacility
         private float pageOpened, previewChanged, transitionAt;
         private readonly Texture2D[] previews = new Texture2D[Demos.Length];
         private Font menuFont;
+        private Texture2D trainPreview;
+        private static bool checkingTrain;
+
+        internal static void ReturnToLevels()
+        {
+            reopenDemos = false;
+            SceneManager.LoadScene(MenuScene);
+        }
+
+        private static void OpenTrain(bool workshop = false)
+        {
+            LastTrain.startInWorkshop = workshop;
+            SceneManager.LoadScene("LastTrain");
+        }
         private GUIStyle title, heading, detail, small, accent, centered, button, rowTitle;
 
         internal static bool MenuAvailable => Application.CanStreamedLevelBeLoaded(MenuScene);
@@ -56,7 +76,7 @@ namespace PolarityFacility
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetNavigation()
         {
-            reopenDemos = DemoTourProof = false;
+            checkingTrain = reopenDemos = DemoTourProof = false;
             proofIndex = lastDemoIndex = 0;
         }
 
@@ -74,6 +94,7 @@ namespace PolarityFacility
             selected = previousSelection = lastDemoIndex;
             pageOpened = previewChanged = Time.unscaledTime;
             menuFont = FindChineseFont();
+            trainPreview = Resources.Load<Texture2D>("FoundryInterface/LastTrain");
             for (int i = 0; i < Demos.Length; i++)
                 previews[i] = Resources.Load<Texture2D>("FoundryInterface/" + Demos[i].Scene);
         }
@@ -118,6 +139,33 @@ namespace PolarityFacility
         private IEnumerator Start()
         {
             string[] args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-lastTrainProof") >= 0)
+            {
+                if (checkingTrain && LastTrain.ReplayCheck)
+                {
+                    if (!LastTrain.Completed || LastTrain.Count != 1 || !LastTrain.Collected)
+                    {
+                        Debug.LogError("FAIL LastTrain replay unlock");
+                        Application.Quit(1);
+                        yield break;
+                    }
+                    Debug.Log("PASS LastTrain replay unlock from menu");
+                    yield return new WaitForSeconds(.5f);
+                    OpenTrain(true);
+                    yield break;
+                }
+                if (checkingTrain)
+                {
+                    Debug.Log("PASS LastTrain returned to campaign");
+                    Application.Quit(0);
+                    yield break;
+                }
+                checkingTrain = true;
+                yield return new WaitForSeconds(.4f);
+                yield return CaptureFrame(LastTrain.ProofPrefix + "-menu.png");
+                OpenTrain();
+                yield break;
+            }
             int proof = Array.IndexOf(args, "-facilityProof");
             if (Array.IndexOf(args, "-facilityCampaign") < 0 || proof < 0 || proof + 1 >= args.Length) yield break;
 
@@ -221,7 +269,10 @@ namespace PolarityFacility
             }
             if (!showingDemos)
             {
-                if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
+                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Alpha1))
+                    OpenTrain();
+                else if (Input.GetKeyDown(KeyCode.Alpha2) && LastTrain.Completed) OpenTrain(true);
+                else if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -305,7 +356,7 @@ namespace PolarityFacility
             var hero = new Rect(379, 29, 704, 570);
             FacilityConsole.Panel(hero);
             var picture = new Rect(hero.x + 5, hero.y + 5, hero.width - 10, hero.height - 10);
-            DrawPreview(picture, previews[2], .96f);
+            DrawPreview(picture, trainPreview != null ? trainPreview : previews[2], .96f);
             FacilityConsole.LeftShade(new Rect(379, 29, 296, 570), FacilityConsole.Background);
             FacilityConsole.BottomShade(new Rect(422, 455, 657, 140), new Color32(6, 13, 23, 236));
             FacilityConsole.FrameCorners(new Rect(659, 34, 419, 560), new Color32(95, 156, 184, 175), 16);
@@ -317,21 +368,25 @@ namespace PolarityFacility
             GUI.Label(new Rect(47, 140, 484, 102), Local("极性失控", "Polarity Facility"), title);
             GUI.Label(new Rect(52, 242, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
             FacilityConsole.Trace(52, 299, 48, FacilityConsole.Cyan);
-            if (FacilityConsole.Action(new Rect(50, 322, 320, 64), Local("进入功能演示", "Feature demos"),
-                    "D", button, centered, true))
-                ShowDemoList();
-
-            GUI.Label(new Rect(52, 436, 302, 26), Local("正式关卡", "Campaign"), small);
-            for (int i = 0; i < 2; i++)
+            if (FacilityConsole.Action(new Rect(50, 322, 320, 64),
+                    Local("第 1 关    末班车", "01    Last train"), "Enter", button, centered, true))
+                OpenTrain();
+            FacilityConsole.Light(58, 410, LastTrain.Count > 0 ? FacilityConsole.Amber : FacilityConsole.Line);
+            GUI.Label(new Rect(74, 399, 316, 26), LastTrain.Inventory(menuFont != null), small);
+            if (LastTrain.Completed)
             {
-                var row = new Rect(50, 470 + i * 49, 320, 40);
-                FacilityConsole.Panel(row, true);
-                GUI.Label(new Rect(row.x + 13, row.y, 121, row.height),
-                    Local($"第 {i + 1} 关", $"Level {i + 1}"), detail);
-                GUI.Label(new Rect(row.x + 199, row.y, 112, row.height),
-                    Local("待制作", "In development"), small);
+                if (FacilityConsole.Action(new Rect(50, 441, 320, 51), Local("从横移车间重玩", "Replay transfer"),
+                    "2", button, centered, false)) OpenTrain(true);
             }
-            GUI.Label(new Rect(903, 554, 155, 27), Local("可翻转磁轨", "Reversible rail"), centered);
+            else
+            {
+                FacilityConsole.Panel(new Rect(50, 441, 320, 44), true);
+                GUI.Label(new Rect(66, 441, 285, 44), Local("通关后开放分段重玩", "Complete to unlock replay"), small);
+            }
+            if (FacilityConsole.Action(new Rect(50, 520, 320, 54), Local("进入功能演示", "Feature demos"),
+                    "D", button, centered, false))
+                ShowDemoList();
+            GUI.Label(new Rect(881, 554, 177, 27), Local("01    末班车", "01    Last train"), centered);
         }
 
         private void DrawDemoList()
@@ -347,20 +402,22 @@ namespace PolarityFacility
                 return;
             }
 
+            float rowPitch = Mathf.Min(76, 394f / Demos.Length);
+            float rowHeight = Mathf.Min(62, rowPitch - 7);
             for (int i = 0; i < Demos.Length; i++)
             {
                 Demo item = Demos[i];
-                var row = new Rect(48, 157 + i * 76, 317, 62);
+                var row = new Rect(48, 157 + i * rowPitch, 317, rowHeight);
                 FacilityConsole.Row(row, i == selected, row.Contains(Event.current.mousePosition));
-                FacilityConsole.Key(new Rect(row.x + 13, row.y + 17, 31, 28), (i + 1).ToString(), centered);
+                FacilityConsole.Key(new Rect(row.x + 13, row.center.y - 14, 31, 28), (i + 1).ToString(), centered);
                 GUI.Label(new Rect(row.x + 55, row.y, 207, row.height), Local(item.Name, item.EnglishName), rowTitle);
                 if (GUI.Button(new Rect(row.x, row.y, row.width - 43, row.height), GUIContent.none, GUIStyle.none))
                     SelectDemo(i);
-                if (FacilityConsole.Action(new Rect(row.xMax - 39, row.y + 13, 29, 36), "›", null, centered, centered, false))
+                if (FacilityConsole.Action(new Rect(row.xMax - 39, row.center.y - 18, 29, 36), "›", null, centered, centered, false))
                     QueueDemo(i);
             }
             GUI.Label(new Rect(48, 558, 320, 27),
-                Local("↑ / ↓  切换预览       1–5  直接进入", "↑ / ↓  Browse       1–5  Open"), small);
+                Local($"↑ / ↓  切换预览       1–{Demos.Length}  直接进入", $"↑ / ↓  Browse       1–{Demos.Length}  Open"), small);
 
             var frame = new Rect(395, 157, 679, 339);
             FacilityConsole.Panel(frame);

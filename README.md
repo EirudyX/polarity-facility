@@ -2,7 +2,31 @@
 
 《极性失控》前期策划案的 Unity 3D 双球物理解谜切片。场景、美术与程序在工程内可编辑。原切片使用 Unity 2022.3.58f1c1，无第三方运行时插件。
 
-当前五项机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。
+当前机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。
+
+## 第 1 关《末班车》
+
+[直接运行](Build/Windows-FoundryConsole/PolarityFacility.exe) 或解压 [v0.2 Windows x64 完整包](Build/PolarityFacility-LastTrain-v0.2-Windows-x64.zip)，首页按 Enter 或点击第 1 关。第一次发车后会进入横移车间。两球重逢并一起出站才通关，之后首页可按 2 直接重玩车间。选关界面按 D 仍可进入八项功能演示。
+
+![末班车实机画面](Assets/Art/Resources/FoundryInterface/LastTrain.jpg)
+
+| 控制 | 移动 | 切换磁极 | 跳跃 |
+| --- | --- | --- | --- |
+| A | WASD | Q | 空格 |
+| B | 方向键 | 右 Shift | 右 Ctrl |
+
+按 Tab 交换整套控制，按住 H 重新显示提示。R 回到当前检查点，结算页按 R 从起点重玩。Esc 返回选关。两球均可独立操控，主线无需跳跃。半张车票和旧座牌拾取即存，旧车票存档自动继承。
+
+车间保留原来的键位。松开方向键让球在座圈内停稳。车在途中离座会刹停，再次入座可以继续。车门在靠站后打开，门口的灯带会转为青色。
+
+关卡在 `Assets/Scenes/LastTrain.unity`，可直接运行或由 LevelMenu 进入。**Tools → Polarity Facility → Rebuild Last Train** 会从 `FacilityLastTrainBuilder.cs` 和 `FacilityTransferBuilder.cs` 重新生成场景及 `Assets/Art/LastTrain` 的独立材质和网格。修改过场景时请先保存副本。常规完整构建保留已有正式场景。
+
+自动试玩用单独的存档键，不改变正常存档里的两件藏品和通关状态。下面的命令将过程画面和日志保存至本机临时目录。
+
+```powershell
+$prefix = Join-Path $env:TEMP 'last-train'
+& .\Build\Windows-FoundryConsole\PolarityFacility.exe -lastTrainProof $prefix -logFile "$prefix.log"
+```
 
 ## 配重试验场美术样板
 
@@ -12,11 +36,11 @@
 
 ## 选关与功能演示
 
-- 本机最新试玩为 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页预留「第 1 关」「第 2 关」，均显示「待制作」。
-- 点击「进入功能演示」或按 `D` 打开演示列表。点击项目或按上下键切换实机预览，按 Enter 或点击「进入演示」打开所选项目。数字 `1` 到 `5` 可直达双球磁力、配重转移、可翻转磁轨、泵涌和磁吸攀壁。进入房间后按 Enter 开始。
+- 本机最新试玩为 `Build/Windows-FoundryConsole/PolarityFacility.exe`。八项演示采用废弃磁力工厂的美术方案。首页已开放第 1 关，第 2 关待制作。
+- 点击「进入功能演示」或按 `D` 打开演示列表。点击项目或按上下键切换实机预览，按 Enter 或点击「进入演示」打开所选项目。数字 `1` 到 `8` 可直达对应演示。进入房间后按 Enter 开始。
 - 演示内按 Esc 返回演示列表，按 `R` 重开。完成后可点击「返回演示列表」或「重试」，也可以用相应快捷键。在列表按 Esc 或点击「返回选关」回到启动页。
-- 在 Unity 中使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成五个带美术的场景并打开选关页，再按 Play。通过 **Build Demo Menu for Windows** 可生成完整试玩包。
-- 以下命令会对启动页和演示列表截图，分别打开五个场景，自动跑通每个演示并验证返回列表。`-facilityCampaign` 沿用旧版的自动验证参数名。
+- 在 Unity 中使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成八个带美术的场景并打开选关页，再按 Play。**Build Demo Menu for Windows** 将完整试玩包输出到 `Build/Windows-FoundryConsole`。
+- 以下命令分别打开八个场景，自动跑通每个演示并验证返回列表。`-facilityCampaign` 沿用旧版的自动验证参数名。
 
 ```powershell
 $prefix = Join-Path $env:TEMP 'polarity-demo-menu'
@@ -62,10 +86,30 @@ $prefix = Join-Path $env:TEMP 'polarity-rail'
 - 本原型使用磁面吸附约束、沿面驱动与真实重力下落。自动试玩验证同极排斥、异极吸附、墙角过渡、顶棚停留、切极落台、双球出场与重试复位。
 - Unity 场景为 `Assets/Scenes/MagneticClimb.unity`，**Tools → Polarity Facility → Rebuild Magnetic Climb Scene** 可重新生成。
 
+## 弹性装置
+
+- 在功能演示列表按 `6`，再按 Enter。按住 `→` 或 `D` 让 B 球进入发射座。
+- 按住空格压缩弹簧，装置上的行程灯亮满后松开，把球弹上对岸接收台。到座后再按一次 `→` 或 `D` 可观察普通滚动的结果。HUD 显示当前压缩、最大压缩和出射速度。
+- 自动试玩验证普通滚动和浅压缩无法抵达高台、重试复位、蓄足后成功落台。Unity 中可用 **Rebuild Elastic Launcher Scene** 生成可编辑的基础场景。
+
+## 磁力爬坡弹射
+
+- 在功能演示列表按 `7`，再按 Enter。用 WASD 或方向键操控 A 球，按 `Q` 或空格随时切换 A 的极性。B 球固定于坡下支架。
+- 先保持异极相吸，按住 `D` 或 `→` 助跑上坡。到坡面灯带附近切为同极，借 B 的排斥继续加速，从坡顶飞向接收台。灯带提示时机，接收台检测真实落点。
+- A 球沿坡滚动、离坡和落台均由刚体与场景碰撞决定。自动试玩比较始终相吸、提前切极和在灯带附近切极，并验证横向操控。Unity 中用 **Rebuild Magnetic Ramp Scene** 生成基础场景。
+
+## 磁场偏转
+
+- 在功能演示列表按 `8`。用底部滑杆连续调整方位角、俯仰角和 1–16 m/s 的发射速率。也可按住方向键瞄准，按住 `−` / `+` 调速，按 `Tab` 切换四个发射口。点击「发射」或按 `Enter`。
+- 数字 `1 / 2` 设为 +Y / −Y，`3 / 4` 设为 +Z / −Z，`5 / 6` 设为 +X / −X。`V` 在斜视、俯视与两个侧面视图间切换。
+- `Q` 切换电荷符号，`F` 开关磁场。场向箭头沿箭身流动，⊙ 和 ⊗ 分别表现为扩张与收缩的脉冲。
+- 白线、蓝线和金线分别标记入场直线、场内轨迹和出场切线。虚线预览无磁场路线，可瞄准穿过场区或从旁边掠过。HUD 显示入场与出场速率及偏转角。
+- 每次发射使用当前速率和入射角。球在场内按 `q(v × B)` 的解析解推进，实际越过场区边界后沿切线直行。Unity 中用 **Rebuild Magnetic Field Scene** 生成基础场景。
+
 ## 试玩
 
 - Windows 包解压后运行 `PolarityFacility.exe`，Enter 开始。
-- 前三项演示中，A 球用 WASD 移动、Q 切极，B 球用方向键移动、右 Shift 切极。Tab 交换两组键位的目标球，R 重开。泵涌与磁吸攀壁的操作见各自章节。
+- 前三项演示中，A 球用 WASD 移动、Q 切极，B 球用方向键移动、右 Shift 切极。Tab 交换两组键位的目标球，R 重开。其他演示的操作见各自章节。
 - 功能演示保留操作、目标与状态反馈。完整课堂演示路线见配套 Word。
 
 ## Unity 工程

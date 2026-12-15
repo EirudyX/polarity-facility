@@ -22,8 +22,9 @@ namespace PolarityFacility
 
         private static string[] RebuildFoundryDemos() => new[]
         {
-            MenuScenePath, GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
-            GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath)
+            MenuScenePath, StationForBuild(), GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
+            GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath),
+            GenerateFoundryScene(ElasticScenePath), GenerateFoundryScene(RampScenePath), GenerateFoundryScene(FieldScenePath)
         };
 
         private static string GenerateFoundryScene(string sourcePath)
@@ -42,6 +43,9 @@ namespace PolarityFacility
             else if (sourcePath == RailScenePath) art.DressRailScene();
             else if (sourcePath == PumpScenePath) art.DressPumpScene();
             else if (sourcePath == ClimbScenePath) art.DressClimbScene();
+            else if (sourcePath == ElasticScenePath) art.DressElasticScene();
+            else if (sourcePath == RampScenePath) art.DressMagneticRampScene();
+            else if (sourcePath == FieldScenePath) art.DressMagneticFieldScene();
             if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save " + foundryPath);
             AssetDatabase.SaveAssets();
             return foundryPath;
@@ -77,6 +81,7 @@ namespace PolarityFacility
             private readonly Mesh lampCollar = SaveMesh("Recessed light band", MakeCollar(.424f));
             private readonly string roomName;
             private int bevelIndex;
+            internal static string AssetFolder = PreviewFolder;
 
             internal FoundryArt(string roomName)
             {
@@ -627,7 +632,7 @@ namespace PolarityFacility
             private static Material ArtMaterial(string name, string shaderName, byte r, byte g, byte b,
                 float metal = 0, float gloss = 0, Color emission = default)
             {
-                string path = $"{PreviewFolder}/{name}.mat";
+                string path = $"{AssetFolder}/{name}.mat";
                 var shader = Shader.Find(shaderName);
                 if (shader == null) throw new InvalidDataException("Shader not found: " + shaderName);
                 var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -651,7 +656,7 @@ namespace PolarityFacility
 
             private static Mesh SaveMesh(string name, Mesh mesh)
             {
-                string path = $"{PreviewFolder}/{name}.asset";
+                string path = $"{AssetFolder}/{name}.asset";
                 var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 mesh.name = name;
                 if (existing == null)
