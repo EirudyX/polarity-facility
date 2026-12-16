@@ -41,11 +41,16 @@ namespace PolarityFacility
         private readonly List<FxSprite> fxSprites = new List<FxSprite>();
         private readonly List<FxDebris> fxDebris = new List<FxDebris>();
         private readonly List<FxDust> fxDust = new List<FxDust>();
-        private LineRenderer tracerLine, arcLine;
+        private LineRenderer arcLine;
         private LineRenderer[] dashLines;
-        private float tracerAge = 1f, tracerLife = .07f, dashAge = 1f;
-        private Vector3 tracerFrom, tracerTo;
-        private Color tracerColor = Color.white;
+        private LineRenderer[] tracerLines;
+        private readonly float[] tracerAge = { 1f, 1f };
+        private readonly float[] tracerLife = { .07f, .07f };
+        private readonly Vector3[] tracerFrom = new Vector3[2];
+        private readonly Vector3[] tracerTo = new Vector3[2];
+        private readonly Color[] tracerColor = new Color[2];
+        private int tracerCursor;
+        private float dashAge = 1f;
         private Material dustMat, flashMat;
         private int ringCursor, debrisCursor;
         private readonly Vector3[] dustBounds = new Vector3[2];
@@ -69,7 +74,7 @@ namespace PolarityFacility
                 go.SetActive(false);
                 fxSprites.Add(new FxSprite { T = go.transform, R = renderer, M = material });
             }
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 48; i++)
             {
                 var go = new GameObject("FxDebris");
                 go.transform.SetParent(fxRoot, false);
@@ -83,7 +88,7 @@ namespace PolarityFacility
                 fxDebris.Add(new FxDebris { T = go.transform, R = renderer, BaseScale = new Vector3(s, s * Random.Range(.7f, 1.3f), s * Random.Range(.8f, 1.4f)) });
             }
             Shader glow = glowShader != null ? glowShader : sig;
-            tracerLine = MakeLine("Shot tracer", glow, .16f, 2);
+            tracerLines = new[] { MakeLine("Shot tracer A", glow, .16f, 2), MakeLine("Shot tracer B", glow, .16f, 2) };
             arcLine = MakeLine("Charge arc", glow, .07f, 7);
             dashLines = new LineRenderer[8];
             for (int i = 0; i < dashLines.Length; i++) dashLines[i] = MakeLine("Dash streak", glow, .045f, 2);
@@ -178,7 +183,7 @@ namespace PolarityFacility
             sprite.T.localScale = new Vector3(size.x, size.y, 1f);
         }
 
-        private void FxDebrisBurst(Vector3 world, Material material, int count, float speed = 3.4f)
+        private void FxDebrisBurst(Vector3 world, Material material, int count, float speed = 3.4f, Vector3 bias = default)
         {
             for (int i = 0; i < count; i++)
             {
@@ -198,7 +203,9 @@ namespace PolarityFacility
                 picked.R.sharedMaterial = material;
                 Vector3 dir = Random.onUnitSphere;
                 dir.y = Mathf.Abs(dir.y) + .35f;
-                picked.Vel = dir.normalized * Random.Range(.5f, 1f) * speed + Vector3.forward * Random.Range(.2f, 1.4f);
+                // bias = 爆碎主方向（如沿船头把门板“撞开”），其余随机四散
+                picked.Vel = (dir.normalized * .62f + bias) * Random.Range(.55f, 1f) * speed
+                    + Vector3.forward * Random.Range(.15f, .7f);
                 picked.Axis = Random.onUnitSphere;
                 picked.Spin = Random.Range(220f, 720f);
                 picked.T.gameObject.SetActive(true);
@@ -207,11 +214,14 @@ namespace PolarityFacility
 
         private void FxShotTracer(Vector3 from, Vector3 to, Color color)
         {
-            tracerFrom = from;
-            tracerTo = to;
-            tracerColor = color;
-            tracerAge = 0f;
-            tracerLife = .07f;
+            // 两路曳光池：同帧双炮互不覆盖
+            int slot = tracerCursor;
+            tracerCursor = (tracerCursor + 1) % 2;
+            tracerFrom[slot] = from;
+            tracerTo[slot] = to;
+            tracerColor[slot] = color;
+            tracerAge[slot] = 0f;
+            tracerLife[slot] = .07f;
         }
 
         private void FxDashBurst(Vector3 world, Color color)
@@ -271,20 +281,24 @@ namespace PolarityFacility
                 d.T.localScale = d.BaseScale * k;
             }
 
-            // 弹道曳光
-            if (tracerAge < tracerLife)
+            // 弹道曳光（两路）
+            for (int t = 0; t < tracerLines.Length; t++)
             {
-                tracerAge += realDt;
-                float k = Mathf.Clamp01(1f - tracerAge / tracerLife);
-                tracerLine.enabled = true;
-                tracerLine.SetPosition(0, tracerFrom);
-                tracerLine.SetPosition(1, Vector3.Lerp(tracerFrom, tracerTo, Mathf.Clamp01(tracerAge / (tracerLife * .5f))));
-                var c = new Color(tracerColor.r, tracerColor.g, tracerColor.b, k * .9f);
-                tracerLine.startColor = c;
-                tracerLine.endColor = new Color(c.r, c.g, c.b, c.a * .5f);
-                tracerLine.widthMultiplier = .16f * (.6f + k * .8f);
+                LineRenderer line = tracerLines[t];
+                if (tracerAge[t] < tracerLife[t])
+                {
+                    tracerAge[t] += realDt;
+                    float k = Mathf.Clamp01(1f - tracerAge[t] / tracerLife[t]);
+                    line.enabled = true;
+                    line.SetPosition(0, tracerFrom[t]);
+                    line.SetPosition(1, Vector3.Lerp(tracerFrom[t], tracerTo[t], Mathf.Clamp01(tracerAge[t] / (tracerLife[t] * .55f))));
+                    Color c = tracerColor[t];
+                    line.startColor = new Color(c.r, c.g, c.b, k * .9f);
+                    line.endColor = new Color(c.r, c.g, c.b, k * .45f);
+                    line.widthMultiplier = .16f * (.6f + k * .8f);
+                }
+                else if (line.enabled) line.enabled = false;
             }
-            else if (tracerLine.enabled) tracerLine.enabled = false;
 
             // 充能电弧：两球发光内核之间的抖动折线
             bool arc = course.Charging && ship != null;

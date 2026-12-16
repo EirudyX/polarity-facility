@@ -23,6 +23,8 @@ namespace PolarityFacility
         private readonly float[] ballRoll = new float[2];
         private readonly float[] ballSquash = new float[2];
         private readonly bool[] ballWasSnapped = new bool[2];
+        private readonly Renderer[] ballBlooms = new Renderer[2];
+        private Material bloomPosMat, bloomNegMat;
         private float shipBank;
 
         private void BuildShip()
@@ -78,6 +80,14 @@ namespace PolarityFacility
                 ballCores[cabin] = Sphere("Core", roller, Vector3.zero, DetachPodCourse.BallRadius * .5f, coreWhite);
                 Cyl("Belt", roller, Vector3.zero, DetachPodCourse.BallRadius * .985f, .075f, matGold, 0,
                     Quaternion.Euler(24f, 0f, 62f), 22);
+                // 核球软光晕（加色光锥面片，朝镜头；替代不可用的后处理泛光）
+                if (bloomPosMat == null)
+                {
+                    bloomPosMat = ShaftMat("bloom-pos", new Color(1f, .26f, .34f, .5f));
+                    bloomNegMat = ShaftMat("bloom-neg", new Color(.26f, .56f, 1f, .5f));
+                }
+                ballBlooms[cabin] = Sheet("Core bloom", body, new Vector3(0f, 0f, -.12f), new Vector2(1.55f, 1.55f),
+                    cabin == 0 ? bloomPosMat : bloomNegMat);
                 // 贴在甲板上的光环（显示极性）
                 ballHalos[cabin] = Sheet("Halo", cabinRoot, new Vector3(cx - .38f * (cabin == 0 ? 1f : -1f), .072f, -1.15f),
                     new Vector2(1.15f, 1.15f), SignalRingMat(cabin == 0 ? "halo-pos" : "halo-neg",
@@ -140,6 +150,14 @@ namespace PolarityFacility
             Cyl("Rear mast", ship, new Vector3(0f, .62f, -3.05f), .035f, 1.1f, matSteel, 0, null, 12);
             Sphere("Mast beacon", ship, new Vector3(0f, 1.2f, -3.05f), .07f, coreCyan);
             Sheet("Canopy glow", ship, new Vector3(0f, .13f, 2.55f), new Vector2(1.25f, 1.5f), shaftCyan, Quaternion.Euler(90f, 0f, 0f));
+            // 尾鳍（收窄尾部轮廓）
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Solid("Tail fin", ship, new Vector3(side * 2.02f, .14f, -3.35f), new Vector3(.14f, .8f, 1.25f),
+                    matHullDark, .07f, Quaternion.Euler(-16f, 0f, side * -12f));
+                Solid("Tail fin trim", ship, new Vector3(side * 2.0f, .52f, -3.66f), new Vector3(.1f, .07f, .78f),
+                    matGold, .03f, Quaternion.Euler(-16f, 0f, side * -12f));
+            }
             // 船体识别灯：A 红 / B 蓝，位于前唇
             Sphere("Cabin marker A", ship, new Vector3(-DetachPodCourse.CabinOffset, .16f, DetachPodCourse.CabinHalfLength + .12f), .065f, corePos);
             Sphere("Cabin marker B", ship, new Vector3(DetachPodCourse.CabinOffset, .16f, DetachPodCourse.CabinHalfLength + .12f), .065f, coreNeg);
@@ -247,6 +265,12 @@ namespace PolarityFacility
                 ballBodies[cabin].localScale = new Vector3(1f + squash * .12f, 1f - squash * .2f, 1f + squash * .12f);
                 ballRollers[cabin].localRotation = Quaternion.Euler(0f, 0f, -ballRoll[cabin] * Mathf.Sign(delta.x == 0f ? 1f : delta.x));
                 ballShells[cabin].sharedMaterial = ball.Charge > 0 ? corePos : coreNeg;
+                if (ballBlooms[cabin] != null)
+                {
+                    ballBlooms[cabin].sharedMaterial = ball.Charge > 0 ? bloomPosMat : bloomNegMat;
+                    float bloomPulse = 1f + .1f * Mathf.Sin(Time.unscaledTime * 7f + cabin * 1.7f) + (snapped ? .22f : 0f);
+                    ballBlooms[cabin].transform.localScale = new Vector3(1.55f * bloomPulse, 1.55f * bloomPulse, 1f);
+                }
                 var halo = ballHalos[cabin];
                 if (halo != null)
                 {

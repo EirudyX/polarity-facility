@@ -10,11 +10,12 @@ namespace PolarityFacility
         private AudioSource humSource, bedSource, engineSource;
         private int sfxCursor;
         private AudioClip clipSnap, clipRelease, clipFlip, clipShoot, clipBoom, clipHalf, clipFault, clipCheck,
-            clipPickup, clipDash, clipNear, clipWin, clipDeny, clipChargeStart, clipSharp, clipShootDeny;
+            clipPickup, clipDash, clipNear, clipWin, clipDeny, clipChargeStart, clipSharp, clipShootDeny, clipFinalOpen;
         private bool muteAudio;
         private readonly int[] prevSlots = { -1, -1 };
         private readonly int[] prevCharges = { 1, -1 };
-        private bool prevCharging, prevMismatch, prevFinished, prevSharp, prevFaulting;
+        private bool prevCharging, prevMismatch, prevFinished, prevSharp, prevFaulting, prevFinalOpen;
+        private int prevDashDenied;
         private int prevShots, prevOpen, prevHalf, prevCheckpoint, prevBatteries, prevCracks, prevNear, prevFaults, prevDashes;
         private float prevTravel;
 
@@ -65,6 +66,7 @@ namespace PolarityFacility
             clipShootDeny = Tone(160f, .06f, .25f);
             clipChargeStart = Tone(360f, .24f, .36f, .8f, false, .25f);
             clipSharp = Tone(150f, .32f, .58f, 1.8f, true, .4f, .55f);
+            clipFinalOpen = Tone(260f, .55f, .6f, 1.1f, false, .5f);
         }
 
         // freq 基频；slide 频率斜率（负=下坠）；noiseTone>0 混入一阶低通噪声；sub 叠加低八度
@@ -197,11 +199,19 @@ namespace PolarityFacility
                 }
                 if (course.Charging && !prevCharging) Play(clipChargeStart, .4f);
                 if (course.ChargeMismatch && !prevMismatch) Play(clipDeny, .45f);
-                if (course.ShotsFired > prevShots) Play(clipShoot, .5f, Random.Range(.94f, 1.06f));
+                if (course.ShotsFired > prevShots)
+                {
+                    int shots = course.ShotsFired - prevShots;
+                    for (int k = 0; k < shots; k++) Play(clipShoot, .5f, k == 0 ? 1.02f : .93f);
+                }
                 if (course.NearMisses > prevNear) Play(clipNear, .35f);
                 if (course.BatteriesTaken > prevBatteries) Play(clipPickup, .5f);
                 if (course.DashesUsed > prevDashes) Play(clipDash, .45f);
-                if (course.DashDenyPulse > .45f && course.DashTimer <= 0f) Play(clipShootDeny, .3f, 1.3f);
+                if (course.DashDeniedCount > prevDashDenied)
+                {
+                    prevDashDenied = course.DashDeniedCount;
+                    Play(clipShootDeny, .32f, 1.32f);
+                }
                 if (course.CracksSmashed > prevCracks) Play(clipBoom, .55f, 1.25f);
                 if (course.SharpTurned && !prevSharp) Play(clipSharp, .6f);
                 if (course.CheckpointIndex > prevCheckpoint) Play(clipCheck, .35f);
@@ -215,8 +225,15 @@ namespace PolarityFacility
                     if (wall.Open) open++;
                     if (wall.HalfOpen) half++;
                 }
-                if (open > prevOpen) Play(clipBoom, .55f, 1f + .06f * (open - prevOpen));
+                if (open > prevOpen)
+                {
+                    int walls = open - prevOpen;
+                    for (int k = 0; k < walls; k++) Play(clipBoom, .55f, 1f + .06f * k);
+                }
                 else if (half > prevHalf) Play(clipHalf, .38f);
+                bool finalOpen = course.Walls[course.Walls.Length - 1].Open;
+                if (finalOpen && !prevFinalOpen) Play(clipFinalOpen, .7f);
+                prevFinalOpen = finalOpen;
                 prevShots = course.ShotsFired; prevNear = course.NearMisses; prevBatteries = course.BatteriesTaken;
                 prevDashes = course.DashesUsed; prevCracks = course.CracksSmashed; prevSharp = course.SharpTurned;
                 prevCheckpoint = course.CheckpointIndex; prevFinished = course.Finished; prevFaults = course.Faults;
@@ -262,6 +279,8 @@ namespace PolarityFacility
             prevFinished = course.Finished;
             prevFaults = course.Faults;
             prevFaulting = course.Fault != null;
+            prevDashDenied = course.DashDeniedCount;
+            prevFinalOpen = course.Walls[course.Walls.Length - 1].Open;
             prevOpen = prevHalf = 0;
             foreach (DetachPodCourse.Wall wall in course.Walls)
             {

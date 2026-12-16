@@ -193,7 +193,7 @@ namespace PolarityFacility
             headingStyle = FacilityConsole.TextStyle(font, 21, FacilityConsole.Text, FontStyle.Bold);
             bodyStyle = FacilityConsole.TextStyle(font, 15, FacilityConsole.Text);
             boldStyle = FacilityConsole.TextStyle(font, 15, FacilityConsole.Text, FontStyle.Bold);
-            smallStyle = FacilityConsole.TextStyle(font, 12, FacilityConsole.Muted);
+            smallStyle = FacilityConsole.TextStyle(font, 13, FacilityConsole.Muted);
             hintStyle = FacilityConsole.TextStyle(font, 17, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
             bannerStyle = FacilityConsole.TextStyle(font, 20, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
             labelStyle = FacilityConsole.TextStyle(font, 13, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
@@ -216,6 +216,14 @@ namespace PolarityFacility
             GUI.matrix = Matrix4x4.TRS(new Vector3(uiOffsetX, uiOffsetY, 0f), Quaternion.identity,
                 new Vector3(uiScale, uiScale, 1f));
             if (state == State.Ready) { DrawReady(); GUI.matrix = previousMatrix; return; }
+            if (state == State.Result)
+            {
+                // 结算态：全屏遮罩 + 结算面板，不再叠画世界标签/局内面板
+                FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(.01f, .015f, .025f, .76f));
+                DrawResult();
+                GUI.matrix = previousMatrix;
+                return;
+            }
             if (respawnFade > .003f)
                 FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(.02f, .03f, .05f, respawnFade * .85f));
             if (vignetteTex != null)
@@ -225,7 +233,6 @@ namespace PolarityFacility
                 FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(flashColor.r, flashColor.g, flashColor.b, flashAlpha));
             DrawEnergyPanel();
             DrawStatusPanel();
-            if (state == State.Result) { DrawResult(); GUI.matrix = previousMatrix; return; }
             DrawHintBanners();
             DrawControls();
             GUI.matrix = previousMatrix;
@@ -246,12 +253,12 @@ namespace PolarityFacility
 
             string mode = soloMode
                 ? "当前模式：单人可测 —— 一套按键控当前球（WASD/Q/E/左Shift），Tab 切 A/B 球"
-                : "当前模式：双人并行 —— A: WASD/Q/E/左Shift，B: 方向键/右Shift/`/`/右Ctrl";
+                : "当前模式：双人并行 —— A: WASD/Q/E/左Shift，B: 方向键 / 右Shift / 斜杠 / 右Ctrl";
             FacilityConsole.Fill(new Rect(panel.x + 28, panel.y + 132, w - 56, 38), new Color(.05f, .10f, .15f, .9f));
             GUI.Label(new Rect(panel.x + 40, panel.y + 138, w - 80, 26), mode, boldStyle);
 
             GUI.Label(new Rect(panel.x + 28, panel.y + 186, w - 56, 24),
-                "入槽：滚进带标签的槽位后松开方向键停 0.2 秒吸附；按住任意方向 0.2 秒离开（出圈前不再吸回）", bodyStyle);
+                $"入槽：滚进带标签的槽位后松开方向键停 {DetachPodCourse.SlotSettleTime:0.00}s 吸附；按住任意方向 {DetachPodCourse.SlotReleaseTime:0.00}s 离开（出圈前不再吸回）", bodyStyle);
             GUI.Label(new Rect(panel.x + 28, panel.y + 216, w - 56, 24),
                 "转向槽：正电=左变道、负电=右变道；双球同号坐进 = 急转。充能槽：两球异号同槽才回电。", bodyStyle);
             GUI.Label(new Rect(panel.x + 28, panel.y + 246, w - 56, 24),
@@ -342,7 +349,7 @@ namespace PolarityFacility
                 y += 26;
             }
             GUI.Label(new Rect(panel.x + 14, panel.y + h - 26, w - 28, 20),
-                (soloMode ? "单人：Tab 切球 · F2 双人" : "双人：F2 切回单人") + " · 槽内按住方向 0.2s 脱槽 · M 静音", smallStyle);
+                (soloMode ? "单人：Tab 切球 · F2 双人" : "双人：F2 切回单人") + $" · 槽内按住方向 {DetachPodCourse.SlotReleaseTime:0.00}s 脱槽 · M 静音", smallStyle);
         }
 
         private void DrawWorldLabels()
@@ -427,7 +434,7 @@ namespace PolarityFacility
             string guide = null;
             if (state == State.Running)
             {
-                if (travel < 18f) guide = "滚进带中文标签的槽位后松开方向键停 0.2 秒吸附；按住任意方向 0.2 秒可离开槽位";
+                if (travel < 18f) guide = $"滚进带中文标签的槽位后松开方向键停 {DetachPodCourse.SlotSettleTime:0.00}s 吸附；按住任意方向 {DetachPodCourse.SlotReleaseTime:0.00}s 可离开槽位";
                 else if (!hasCharged && travel >= 196f && travel < 246f) guide = "首充：两球同时坐进青色充能槽，一正一负才会持续回电（同号不充）";
                 else if (!hasFired && travel >= 310f && travel < 354f) guide = "进紫色炮位开火：A 仓正电炮（E）、B 仓负电炮（/），每发扣 10% 电量";
                 else if (travel >= 552f && travel < 608f) guide = "双色墙：正、负两处机关须在 1.5 秒内先后命中，单边只解锁一半";
@@ -531,8 +538,8 @@ namespace PolarityFacility
 
         private void DrawResult()
         {
-            FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(0f, 0f, 0f, .58f));
-            float w = 760, h = 400;
+            FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(0f, 0f, 0f, .18f));
+            float w = 780, h = 412;
             var panel = new Rect((UiWidth - w) * .5f, (UiHeight - h) * .5f, w, h);
             FacilityConsole.Panel(panel);
             FacilityConsole.Trace(panel.x + 34, panel.y + 14, 230, FacilityConsole.Cyan);

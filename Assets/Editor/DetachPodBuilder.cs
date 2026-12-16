@@ -26,6 +26,7 @@ namespace PolarityFacility
             AssignShader(serialized, "signalShader", "Assets/Art/FacilitySignal.shader");
             AssignShader(serialized, "glowShader", "Assets/Art/MagneticGlow.shader");
             AssignShader(serialized, "shaftLightShader", "Assets/Art/CollapseShaftLight.shader");
+            AssignShader(serialized, "backdropShader", "Assets/Art/CollapseBackdrop.shader");
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.SaveScene(scene, ScenePath);
             var scenes = EditorBuildSettings.scenes;

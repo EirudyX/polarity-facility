@@ -168,7 +168,8 @@ namespace PolarityFacility
         internal int CheckpointIndex;
         internal float CheckpointEnergy;
         internal int CheckpointWallMask;
-        internal int ShotsFired, NearMisses, CracksSmashed, DashesUsed, Faults;
+        internal int ShotsFired, NearMisses, CracksSmashed, DashesUsed, Faults, DashDeniedCount;
+        internal int LastFiredMask; // 本步真正开火的舱位（1=A, 2=B），供特效/音频按舱播放
         internal float SharpTurnedAt = -1f;
         internal float TotalTime;
 
@@ -222,7 +223,7 @@ namespace PolarityFacility
             SteerDirection = 0;
             Fault = null; FaultType = FaultKind.None; ResetTimer = 0f;
             CheckpointIndex = 0; CheckpointEnergy = MaxEnergy; CheckpointWallMask = 0;
-            ShotsFired = NearMisses = CracksSmashed = DashesUsed = Faults = 0;
+            ShotsFired = NearMisses = CracksSmashed = DashesUsed = Faults = DashDeniedCount = 0;
             Walls = new Wall[WallSpecs.Length];
             for (int i = 0; i < Walls.Length; i++)
                 Walls[i] = new Wall { Travel = WallSpecs[i].Travel, Parts = WallSpecs[i].Parts, Kind = WallSpecs[i].Kind };
@@ -289,6 +290,7 @@ namespace PolarityFacility
             if (Finished) return;
 
             float previousTravel = Travel;
+            LastFiredMask = 0;
             Elapsed += dt;
             TotalTime += dt;
             MismatchPulse = Mathf.Max(0f, MismatchPulse - dt);
@@ -460,7 +462,7 @@ namespace PolarityFacility
                 ball.Position = SlotCenter(ball.Slot);
                 ball.Dwell = 0f;
                 ball.Candidate = -1;
-                // 脱槽：按住任意方向 0.2 秒即可离开（不限定“向外”方向）
+                // 脱槽：按住任意方向 SlotReleaseTime 即可离开（不限定“向外”方向）
                 if (!halted)
                 {
                     ball.Release += dt;
@@ -523,8 +525,8 @@ namespace PolarityFacility
         private void TryDash(Ball ball)
         {
             if (ball.Slot >= 0) return; // 槽内不可冲刺
-            if (DashLeft > 0f || DashTimer > 0f) { DashDenyPulse = .5f; return; }
-            if (Energy < DashCost) { DashDenyPulse = .5f; return; }
+            if (DashLeft > 0f || DashTimer > 0f) { DashDenyPulse = .3f; DashDeniedCount++; return; }
+            if (Energy < DashCost) { DashDenyPulse = .3f; DashDeniedCount++; return; }
             Energy -= DashCost;
             DashTimer = DashTime;
             DashLeft = DashCooldown;
@@ -538,6 +540,7 @@ namespace PolarityFacility
             Energy -= ShotCost;
             ball.Cooldown = CannonCooldown;
             ShotsFired++;
+            LastFiredMask |= cabin == 0 ? 1 : 2;
             int bit = cabin == 0 ? 1 : 2;
             Wall target = null;
             float nearest = float.MaxValue;

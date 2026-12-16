@@ -91,32 +91,33 @@ namespace PolarityFacility
                 fxCharges[cabin] = ball.Charge;
             }
 
-            // 开火：炮口闪光 + 曳光 + 轻震（支持同帧双炮；曳光只瞄准吃该极性的墙）
+            // 开火：按真实开火舱位（LastFiredMask）播炮口闪光 + 曳光 + 轻震；曳光只瞄 30m 内吃该极性的墙
             int firedShots = course.ShotsFired - fxShots;
-            for (int k = 0; k < firedShots; k++)
+            if (firedShots > 0)
             {
-                bool bothCannon = course.Balls[0].Slot == DetachPodCourse.SlotCannon &&
-                                  course.Balls[1].Slot == DetachPodCourse.SlotCannon;
-                int cabin = bothCannon ? (k == 0 ? 0 : 1) : course.Balls[0].Slot == DetachPodCourse.SlotCannon ? 0 : 1;
-                DetachPodCourse.Ball shooter = course.Balls[cabin];
-                float cx = cabin == 0 ? -DetachPodCourse.CabinOffset : DetachPodCourse.CabinOffset;
-                Vector3 muzzle = ship.TransformPoint(new Vector3(cx + shooter.Position.x, .56f,
-                    DetachPodCourse.CannonSlot.y + .12f));
-                Color c = cabin == 0 ? ZoneLightPos : ZoneLightNeg;
-                FxFlash(muzzle + Vector3.forward * .35f, c, new Vector2(1.0f, 1.0f), .14f);
-                FxRing(muzzle, c, .3f, 1.45f, .22f, true);
-                int bit = cabin == 0 ? 1 : 2;
-                DetachPodCourse.Wall target = null;
-                foreach (DetachPodCourse.Wall wall in course.Walls)
+                for (int cabin = 0; cabin < 2; cabin++)
                 {
-                    if (wall.Open || (wall.Parts & bit) == 0 ||
-                        wall.Travel < course.Travel + DetachPodCourse.ShipNose) continue;
-                    if (target == null || wall.Travel < target.Travel) target = wall;
+                    if ((course.LastFiredMask & (cabin == 0 ? 1 : 2)) == 0) continue;
+                    DetachPodCourse.Ball shooter = course.Balls[cabin];
+                    float cx = cabin == 0 ? -DetachPodCourse.CabinOffset : DetachPodCourse.CabinOffset;
+                    Vector3 muzzle = ship.TransformPoint(new Vector3(cx + shooter.Position.x, .56f, DetachPodCourse.CannonSlot.y + .12f));
+                    Color c = cabin == 0 ? ZoneLightPos : ZoneLightNeg;
+                    FxFlash(muzzle + Vector3.forward * .35f, c, new Vector2(1.0f, 1.0f), .14f);
+                    FxRing(muzzle, c, .3f, 1.45f, .22f, true);
+                    int bit = cabin == 0 ? 1 : 2;
+                    DetachPodCourse.Wall target = null;
+                    foreach (DetachPodCourse.Wall wall in course.Walls)
+                    {
+                        if (wall.Open || (wall.Parts & bit) == 0 || wall.Travel < course.Travel + DetachPodCourse.ShipNose) continue;
+                        if (wall.Travel - course.Travel > DetachPodCourse.CannonRange) continue;
+                        if (target == null || wall.Travel < target.Travel) target = wall;
+                    }
+                    float endZ = target != null ? target.Travel - .38f : course.Travel + 13f;
+                    float endY = target != null ? ((target.Kind == DetachPodCourse.WallKind.FinalGate ? 4.3f : 2.9f) * .52f) : 1.15f;
+                    FxShotTracer(muzzle, new Vector3(target != null && target.Parts == 3 && cabin == 0 ? -3.4f : target != null && target.Parts == 3 ? 3.4f : muzzle.x * .45f, endY, endZ), c);
                 }
-                float endZ = target != null ? target.Travel - .35f : course.Travel + 20f;
-                FxShotTracer(muzzle, new Vector3(muzzle.x * .45f, 1.15f, endZ), c);
+                Shake(.17f);
             }
-            if (firedShots > 0) Shake(.17f);
             fxShots = course.ShotsFired;
 
             // 墙：破门 / 半开
@@ -131,9 +132,9 @@ namespace PolarityFacility
                     Vector3 center = new Vector3(0f, height * .5f, wall.Travel - .45f);
                     FxRing(center, c, 1.0f, final ? 7.6f : 5.0f, final ? .6f : .45f, true);
                     FxFlash(center, new Color(1f, 1f, 1f, .9f), new Vector2(final ? 10f : 7.4f, final ? 5.2f : 3.4f), .16f);
-                    FxDebrisBurst(center, wall.Parts == 1 ? matWallRed : matWallBlue, final ? 16 : 11, final ? 4.5f : 3.8f);
+                    FxDebrisBurst(center, wall.Parts == 1 ? matWallRed : matWallBlue, final ? 16 : 11, final ? 4.5f : 3.8f, Vector3.forward * .8f);
                     if (wall.Parts == 3)
-                        FxDebrisBurst(center + Vector3.left * 2.4f, matWallRed, final ? 6 : 4, 3.2f);
+                        FxDebrisBurst(center + Vector3.left * 2.4f, matWallRed, final ? 6 : 4, 3.2f, Vector3.forward * .5f);
                     if (final)
                     {
                         FxDebrisBurst(center, matGold, 9, 4.8f);
@@ -172,8 +173,8 @@ namespace PolarityFacility
                 Vector3 center = ship.position + ship.forward * (DetachPodCourse.ShipNose + .25f) + Vector3.up * .25f;
                 FxFlash(center, new Color(1f, .68f, .3f, .9f), new Vector2(2.7f, 2.0f), .16f);
                 FxRing(center, new Color(1f, .62f, .25f, 1f), .8f, 3.5f, .36f, true);
-                FxDebrisBurst(center, matSteelDark, 10, 4.3f);
-                FxDebrisBurst(center, matGold, 4, 3.2f);
+                FxDebrisBurst(center, matSteelDark, 10, 4.3f, Vector3.forward * .9f);
+                FxDebrisBurst(center, matGold, 4, 3.2f, Vector3.forward * .6f);
                 fovKick = Mathf.Max(fovKick, .55f);
                 Shake(.62f);
                 Flash(new Color(1f, .86f, .6f), .26f);
@@ -249,7 +250,7 @@ namespace PolarityFacility
                 Vector3 p = ship.position + Vector3.up * .4f;
                 FxRing(p, WarmLight, 1.4f, 8.2f, .7f);
                 FxRing(p, GoldColor, 1.0f, 5.6f, .55f, true);
-                FxDebrisBurst(p + Vector3.forward * 3f, matGold, 10, 4.4f);
+                FxDebrisBurst(p + Vector3.forward * 3f, matGold, 10, 4.4f, Vector3.forward * .8f);
                 fovKick = Mathf.Max(fovKick, .9f);
                 Shake(.8f);
                 Flash(new Color(1f, .95f, .82f), .55f);

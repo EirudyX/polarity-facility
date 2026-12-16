@@ -35,7 +35,15 @@ namespace PolarityFacility
             float half = length * .5f;
 
             // 磁轨主梁 + 侧梁 + 下层弦杆
-            Solid("Track spine", route, new Vector3(0f, -.62f, half), new Vector3(10.4f, .22f, length), matSteelDark, .08f);
+            // 甲板分段板（交替钢色 + 倒角缝，避免整块 10m 平板）
+            int plateIndex = 0;
+            for (float z = 0f; z < length; z += 10.5f, plateIndex++)
+            {
+                float len = Mathf.Min(10.44f, length - z);
+                Solid("Track plate", route, new Vector3(0f, -.62f, z + len * .5f), new Vector3(10.4f, .22f, Mathf.Max(.2f, len - .07f)),
+                    plateIndex % 2 == 0 ? matSteelDark : matHullDark, .08f);
+            }
+            var hazardMat = SignalMat("hazard-band", new Color(1f, .58f, .16f), .72f);
             for (int side = -1; side <= 1; side += 2)
             {
                 Solid("Guide girder", route, new Vector3(side * 5.3f, -.3f, half), new Vector3(.42f, .72f, length), matHullDark, .09f);
@@ -81,6 +89,8 @@ namespace PolarityFacility
                 }
                 Solid("Gate lintel", portal, new Vector3(0f, 3.26f, 0f), new Vector3(13.4f, .5f, .92f), matHullDark, .1f);
                 Solid("Gate lintel plate", portal, new Vector3(0f, 3.5f, -.08f), new Vector3(6.2f, .22f, .5f), matSteel, .05f);
+                FlatStrip("Gate hazard band", portal, 0f, -1.55f, -.88f, 10.3f, hazardMat);
+                FlatStrip("Gate hazard band thin", portal, 0f, -2.12f, -1.88f, 10.3f, hazardMat);
                 for (int lane = -1; lane <= 1; lane++)
                 {
                     float x = lane * DetachPodCourse.LaneOffset;
@@ -128,6 +138,8 @@ namespace PolarityFacility
                         new Vector3(side * 7.05f, height + 1.02f, .1f), .17f, coreRed);
                 }
                 Solid("Wall lintel", wall, new Vector3(0f, height + .38f, .08f), new Vector3(14.9f, .5f, 1.0f), matSteelDark, .1f);
+                FlatStrip("Wall hazard band", wall, 0f, -1.75f, -1.05f, 11.6f, hazardMat);
+                FlatStrip("Wall hazard band thin", wall, 0f, -2.32f, -2.06f, 11.6f, hazardMat);
                 for (int part = 0; part < 2; part++)
                 {
                     int bit = part == 0 ? 1 : 2;
@@ -237,7 +249,7 @@ namespace PolarityFacility
                 };
                 chargePads[i] = Sheet("Charge pool", route, new Vector3(0f, -.44f, z), new Vector2(7.8f, 8.6f), chargeMats[i],
                     Quaternion.Euler(90f, 0f, 0f));
-                chargeShafts[i] = Sheet("Charge shaft", route, new Vector3(0f, 3.2f, z), new Vector2(7.2f, 6.2f), shaftWarm);
+                chargeShafts[i] = Sheet("Charge shaft", route, new Vector3(0f, 3.4f, z), new Vector2(4.6f, 4.4f), shaftWarm);
                 Cyl("Lamp rod", route, new Vector3(0f, 7.8f, z), .04f, 4.8f, matSpine, 0, null, 12);
                 Solid("Lamp housing", route, new Vector3(0f, 5.2f, z), new Vector3(1.0f, .22f, .5f), matSpine, .07f);
                 Solid("Lamp trim", route, new Vector3(0f, 5.33f, z), new Vector3(1.12f, .05f, .6f), matGold, .02f);
@@ -246,12 +258,16 @@ namespace PolarityFacility
             }
 
             // 底台 / 接收台落地区
-            Cyl("Landing pad", route, new Vector3(0f, -.52f, DetachPodCourse.FinishTravel + 5f), 4.7f, .16f, matSteelDark, 0, null, 40);
-            Cyl("Landing ring", route, new Vector3(0f, -.42f, DetachPodCourse.FinishTravel + 5f), 4.15f, .07f, matGold, 0, null, 40);
-            Cyl("Landing hub", route, new Vector3(0f, -.4f, DetachPodCourse.FinishTravel + 5f), 1.5f, .07f, matSteel, 0, null, 30);
+            Cyl("Landing pad", route, new Vector3(0f, -.52f, DetachPodCourse.FinishTravel + 5f), 4.05f, .16f, matSteelDark, 0, null, 40);
+            Cyl("Landing hub", route, new Vector3(0f, -.4f, DetachPodCourse.FinishTravel + 5f), 1.25f, .07f, matSteel, 0, null, 30);
+            Sheet("Landing gold ring", route, new Vector3(0f, -.44f, DetachPodCourse.FinishTravel + 5f), new Vector2(6.9f, 6.9f),
+                SignalRingMat("landing-gold", GoldColor, .72f), Quaternion.Euler(90f, 0f, 0f));
+            Sheet("Landing gold ring inner", route, new Vector3(0f, -.445f, DetachPodCourse.FinishTravel + 5f), new Vector2(3.5f, 3.5f),
+                SignalRingMat("landing-inner", GoldColor, .5f), Quaternion.Euler(90f, 0f, 0f));
             finishRing = Sheet("Finish ring", route, new Vector3(0f, -.36f, DetachPodCourse.FinishTravel + 5f),
-                new Vector2(10.4f, 10.4f), SignalRingMat("finish-ring", MintColor, .8f), Quaternion.Euler(90f, 0f, 0f));
-            FlatStrip("Finish gate line", route, 0f, DetachPodCourse.FinishTravel - 1.2f, DetachPodCourse.FinishTravel + 1.2f, 9.6f, sigMint);
+                new Vector2(6.6f, 6.6f), SignalRingMat("finish-ring", MintColor, .42f), Quaternion.Euler(90f, 0f, 0f));
+            FlatStrip("Finish gate line", route, 0f, DetachPodCourse.FinishTravel - .45f, DetachPodCourse.FinishTravel + .45f, 7.6f,
+                SignalMat("finish-line", MintColor, .34f));
             for (int side = -1; side <= 1; side += 2)
             {
                 Solid("Landing beacon", route, new Vector3(side * 5.9f, 2.4f, DetachPodCourse.FinishTravel + 5f),
@@ -348,6 +364,13 @@ namespace PolarityFacility
                         Solid("Shaft window", scenery, new Vector3(wx - side * 3.46f, 3.2f + k * 3.4f + index % 2, wz - 4f + k * 4.2f),
                             new Vector3(.08f, .5f, 1.5f), (k + index) % 2 == 0 ? coreWarm : coreCyan, .02f);
                 }
+            }
+            // 轨道下层弦杆警示灯：给“悬空轨道”一点向下的纵深线索
+            for (float z = 44f; z < length; z += 46f)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                    Sphere("Lower chord beacon", scenery, new Vector3(side * 4.1f, -1.38f, z), .075f,
+                        ((int)(z / 46f) & 1) == 0 ? coreWarm : coreCyan);
             }
             // 远景巨型风扇（缓慢旋转增加生气）
             BuildFarFan(scenery, new Vector3(-17f, 5.5f, 300f), 3.0f, 1);
@@ -449,12 +472,12 @@ namespace PolarityFacility
                     slotRings[cabin, slot].sharedMaterial = ring;
                     // 入槽进度反馈：候选槽随坐稳进度长大提亮
                     float progress = !occupied && ball.Candidate == slot ? Mathf.Clamp01(ball.Dwell / DetachPodCourse.SlotSettleTime) : 0f;
-                    if (progress > .05f)
+                    if (progress > .01f)
                     {
                         slotRings[cabin, slot].sharedMaterial = ringLive[slot];
                         slotCores[cabin, slot].sharedMaterial = ball.Charge > 0 ? corePos : coreNeg;
                     }
-                    float pulse = occupied ? 1.06f + .05f * Mathf.Sin(Time.unscaledTime * 8f) : 1f + progress * .16f;
+                    float pulse = occupied ? 1.06f + .05f * Mathf.Sin(Time.unscaledTime * 8f) : 1f + progress * .22f;
                     slotRings[cabin, slot].transform.localScale = new Vector3(.98f * pulse, .98f * pulse, 1f);
                     slotCores[cabin, slot].transform.localScale = Vector3.one * (occupied ? .2f : .12f + progress * .12f);
                 }
@@ -533,11 +556,11 @@ namespace PolarityFacility
                 float alpha = .05f + near * (.10f + .06f * pulse);
                 chargeMats[i].color = new Color(1f, .84f, .58f, alpha);
                 chargePads[i].transform.localScale = new Vector3(7.8f * (1f + near * .05f * pulse), 8.6f * (1f + near * .05f * pulse), 1f);
-                chargeShafts[i].enabled = near > .02f;
+                chargeShafts[i].enabled = near > .35f;
                 if (chargeShafts[i].enabled)
                 {
-                    float s = .8f + near * .45f + .05f * pulse;
-                    chargeShafts[i].transform.localScale = new Vector3(7.2f * s, 6.2f * s, 1f);
+                    float s = .75f + near * .3f + .05f * pulse;
+                    chargeShafts[i].transform.localScale = new Vector3(4.6f * s, 4.4f * s, 1f);
                 }
                 chargeLamps[i].transform.localScale = Vector3.one * (.22f * 2f) * (1f + near * .25f);
             }
@@ -551,7 +574,7 @@ namespace PolarityFacility
             if (finishRing != null)
             {
                 float pulse = 1f + .04f * Mathf.Sin(Time.unscaledTime * 2.6f);
-                finishRing.transform.localScale = new Vector3(10.6f * pulse, 10.6f * pulse, 1f);
+                finishRing.transform.localScale = new Vector3(6.6f * pulse, 6.6f * pulse, 1f);
             }
         }
     }

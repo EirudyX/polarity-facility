@@ -9,7 +9,7 @@ namespace PolarityFacility
     //  Facility Signal、Magnetic Glow、Collapse Shaft Light）与倒角几何，统一「废弃磁力工厂」的冷钢 + 铜管 + 暖白灯语言。
     public sealed partial class DetachPodRun
     {
-        [SerializeField] private Shader surfaceShader, steelShader, plateShader, coreShader, signalShader, glowShader, shaftLightShader;
+        [SerializeField] private Shader surfaceShader, steelShader, plateShader, coreShader, signalShader, glowShader, shaftLightShader, backdropShader;
 
         private static readonly Color ZoneLightPos = new Color32(255, 36, 71, 255);
         private static readonly Color ZoneLightNeg = new Color32(41, 132, 255, 255);
@@ -29,8 +29,8 @@ namespace PolarityFacility
         };
         private static readonly Color[] ZoneFog =
         {
-            new Color(.085f, .12f, .165f), new Color(.07f, .135f, .16f), new Color(.16f, .125f, .09f),
-            new Color(.12f, .10f, .17f), new Color(.075f, .095f, .125f), new Color(.06f, .07f, .09f)
+            new Color(.045f, .065f, .095f), new Color(.035f, .075f, .09f), new Color(.10f, .08f, .055f),
+            new Color(.075f, .06f, .11f), new Color(.04f, .052f, .07f), new Color(.032f, .04f, .052f)
         };
         private static readonly Color[] ZoneKeyColor =
         {
@@ -41,7 +41,7 @@ namespace PolarityFacility
 
         private Camera view;
         private Light keyLight, warmLight, shipLight, rimLight;
-        private float currentFov = 52f, currentKeyIntensity = 1.2f, fogEnd = 78f;
+        private float currentFov = 50f, currentKeyIntensity = 1.2f, fogEnd = 78f;
         private Color ambientColor, fogColor, keyColor = Color.white;
         private Vector3 camFocus;
         private float camRoll, camShake;
@@ -49,6 +49,10 @@ namespace PolarityFacility
         private float fovKick, respawnFade;
         private Renderer horizonBand;
         private Material horizonMat;
+        private Material skyMat;
+        private Texture2D skyTex;
+        private float skyTimer, respawnPull;
+        private Color skyCached;
 
         private Material matHullDark, matHullMid, matHullLight, matDeck, matPlate, matGold, matCopper, matSpine,
             matSteel, matSteelDark, matWallRed, matWallBlue, matRubber, matWallFrame;
@@ -98,21 +102,57 @@ namespace PolarityFacility
             BuildHorizonBand();
         }
 
-        // 远景大气光带：常驻镜头前方的软渐变光墙，避免纯黑虚空，制造纵深雾感
+        // 大气：镜头前方巨幅渐变背景板（CollapseBackdrop 着色器 + 实时生成的竖向渐变贴图），
+        // 不依赖内置 skybox；顶暗、地平线雾亮、下部沉入深井 → 取代死黑虚空与灰带接缝
         private void BuildHorizonBand()
         {
-            horizonMat = SignalMat("horizon-band", new Color(.30f, .44f, .58f), .8f, false, true);
+            if (backdropShader == null) return;
+            skyTex = new Texture2D(8, 48, TextureFormat.RGBA32, false)
+            {
+                wrapModeU = TextureWrapMode.Clamp,
+                wrapModeV = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            skyMat = new Material(backdropShader) { color = Color.white };
+            if (skyMat.HasProperty("_MainTex")) skyMat.SetTexture("_MainTex", skyTex);
+            if (skyMat.HasProperty("_Color")) skyMat.SetColor("_Color", new Color(1f, 1f, 1f, .98f));
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            go.name = "Horizon glow";
+            go.name = "Atmosphere backdrop";
             Destroy(go.GetComponent<Collider>());
             go.transform.SetParent(view.transform, false);
-            go.transform.localPosition = new Vector3(0f, -6f, 150f);
+            go.transform.localPosition = new Vector3(0f, 0f, 155f);
             go.transform.localRotation = Quaternion.identity;
-            go.transform.localScale = new Vector3(420f, 240f, 1f);
+            go.transform.localScale = new Vector3(470f, 300f, 1f);
             horizonBand = go.GetComponent<Renderer>();
-            horizonBand.sharedMaterial = horizonMat;
+            horizonBand.sharedMaterial = skyMat;
             horizonBand.shadowCastingMode = ShadowCastingMode.Off;
             horizonBand.receiveShadows = false;
+            view.clearFlags = CameraClearFlags.SolidColor;
+            view.backgroundColor = new Color(.012f, .018f, .028f);
+            ApplySky(ambientColor, fogColor, keyColor, 0f);
+        }
+
+        private void ApplySky(Color ambient, Color fog, Color key, float open)
+        {
+            if (skyTex == null) return;
+            const int h = 48;
+            var pixels = new Color32[8 * h];
+            Color top = Color.Lerp(fog * .34f, ambient * .2f, .5f);
+            Color bottom = Color.Lerp(fog * .24f, new Color(.012f, .018f, .028f), .55f);
+            Color horizon = Color.Lerp(fog * 1.9f, key * .26f, .14f);
+            if (open > .01f) horizon = Color.Lerp(horizon, new Color(.78f, .64f, .48f), open * .5f);
+            for (int y = 0; y < h; y++)
+            {
+                float v = y / (h - 1f);
+                float band = Mathf.Exp(-Mathf.Pow((v - .47f) / .11f, 2f));
+                Color row = Color.Lerp(v >= .47f ? top : bottom, horizon, Mathf.Clamp01(band * .88f));
+                row.a = 1f;
+                Color32 c = row;
+                for (int x = 0; x < 8; x++) pixels[y * 8 + x] = c;
+            }
+            skyTex.SetPixels32(pixels);
+            skyTex.Apply(false, false);
         }
 
         private void BuildMaterials()
@@ -120,12 +160,12 @@ namespace PolarityFacility
             matHullDark = Surface("hull-dark", 0, new Color32(30, 44, 56, 255), .55f, .5f);
             matHullMid = Surface("hull-mid", 1, new Color32(48, 66, 80, 255), .6f, .55f);
             matHullLight = Surface("hull-light", 1, new Color32(74, 96, 110, 255), .5f, .58f);
-            matDeck = Surface("deck-plate", 2, new Color32(56, 72, 82, 255), .32f, .42f);
+            matDeck = Surface("deck-plate", 2, new Color32(50, 66, 78, 255), .5f, .56f);
             matPlate = Surface("ivory-plate", 2, new Color32(132, 140, 138, 255), .18f, .5f);
             matGold = Surface("trim-gold", 0, new Color32(196, 134, 48, 255), .75f, .66f);
             matCopper = Surface("copper", 0, new Color32(140, 78, 44, 255), .68f, .55f);
             matSpine = Surface("spine", 0, new Color32(14, 22, 30, 255), .5f, .42f);
-            matSteel = Surface("steel", 1, new Color32(64, 84, 98, 255), .7f, .48f);
+            matSteel = Surface("steel", 1, new Color32(62, 82, 98, 255), .72f, .55f);
             matSteelDark = Surface("steel-dark", 0, new Color32(24, 34, 44, 255), .5f, .4f);
             matWallRed = Surface("wall-red", 0, new Color32(128, 36, 50, 255), .45f, .5f);
             matWallBlue = Surface("wall-blue", 0, new Color32(32, 70, 128, 255), .45f, .5f);
@@ -466,7 +506,7 @@ namespace PolarityFacility
             UpdateEnvironment(realDt);
             UpdateShip(realDt);
             UpdateWorld(realDt);
-            UpdateFx(realDt);
+            UpdateFx(hitStop > 0f ? realDt * .2f : realDt); // 顿帧期间特效也近乎冻结
             UpdateCamera(realDt);
         }
 
@@ -496,11 +536,16 @@ namespace PolarityFacility
             view.backgroundColor = new Color(fogColor.r * .72f, fogColor.g * .72f, fogColor.b * .78f, 1f);
             keyLight.color = keyColor;
             keyLight.intensity = currentKeyIntensity;
-            if (horizonMat != null)
+            skyTimer += realDt;
+            if (skyMat != null && skyTimer > .12f &&
+                (Mathf.Abs(fogColor.r - skyCached.r) + Mathf.Abs(fogColor.g - skyCached.g) + Mathf.Abs(fogColor.b - skyCached.b) > .004f))
             {
-                Color glow = Color.Lerp(fogColor * 2.6f, keyColor, .25f);
-                float pulse = .82f + .18f * Mathf.Sin(Time.unscaledTime * .35f);
-                horizonMat.color = new Color(glow.r, glow.g, glow.b, .5f * pulse);
+                skyTimer = 0f;
+                skyCached = fogColor;
+                float open = 0f;
+                if (zone == 5)
+                    open = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1192f, 1254f, course.Travel));
+                ApplySky(ambientColor, fogColor, keyColor, open);
             }
             if (rimLight != null) rimLight.intensity = .35f + .1f * Mathf.Sin(Time.time * .7f);
 
@@ -525,32 +570,35 @@ namespace PolarityFacility
             float shipX = course.Lateral * DetachPodCourse.LaneOffset;
             float boostZ = course.DashTimer > 0f ? 1.4f : 0f;
             float lookAhead = course.SteerDirection * DetachPodCourse.LaneOffset * .22f;
-            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.2f + boostZ);
+            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.4f + boostZ);
             float dz = Mathf.Abs(camFocus.z - desiredFocus.z);
             bool snap = !camReady || proving || dz > 90f;
+            // 回检查点/长跳：不改注视点本身，短暂把目标后拉 4.6m 再随计时器平滑归位（不再跳变）
+            respawnPull = Mathf.Max(0f, respawnPull - realDt * 1.8f);
+            if (!snap && dz > 6f && respawnPull <= 0f) respawnPull = 1.3f;
+            float pull = 4.6f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(respawnPull / 1.3f));
+            desiredFocus.z -= pull;
             if (snap) camFocus = desiredFocus;
             else
             {
-                // 回检查点/长跳：先退后 4.5m 再平滑追回（避免硬切），其余高速横向跟船 + 纵向弹性
-                if (dz > 14f) camFocus.z = desiredFocus.z - 4.5f;
                 camFocus.x = Mathf.Lerp(camFocus.x, desiredFocus.x, 1f - Mathf.Exp(-14f * realDt));
                 camFocus.z = Mathf.Lerp(camFocus.z, desiredFocus.z, 1f - Mathf.Exp(-7f * realDt));
             }
             camFocus.y = Mathf.Lerp(camFocus.y, desiredFocus.y, 1f - Mathf.Exp(-4f * realDt));
 
             // 第三人称跟随：约 30° 俯角，镜头低于灯柱顶、露出远景塔楼与纵深
-            Vector3 offset = new Vector3(0f, 8.2f, -15.0f);
+            Vector3 offset = new Vector3(0f, 8.9f, -16.0f);
             if (course.SharpTurned && course.SharpTurnedAt >= 0f)
             {
                 float since = course.Elapsed - course.SharpTurnedAt;
                 if (since >= 0f && since < .55f)
                 {
                     float k = Mathf.SmoothStep(0f, 1f, since / .55f);
-                    offset = Quaternion.Euler(0f, Mathf.Lerp(16f, 0f, k), 0f) * offset;
+                    offset = Quaternion.Euler(0f, Mathf.Lerp(10f, 0f, k), 0f) * offset + new Vector3(0f, 1.2f, -1.8f) * k;
                 }
             }
             fovKick = Mathf.Max(0f, fovKick - realDt * 20f);
-            float targetFov = 52f + (course.DashTimer > 0f ? 8f : 0f);
+            float targetFov = 50f + (course.DashTimer > 0f ? 7f : 0f);
             if (course.SharpTurned) targetFov += 2.5f;
             targetFov += fovKick;
             float fovRate = targetFov > currentFov ? 18f : 6f; // 升快落慢：冲刺瞬间拉阔、恢复柔和
@@ -568,13 +616,13 @@ namespace PolarityFacility
             }
             Vector3 desiredPosition = camFocus + offset + shake;
             // 机位限制在航道走廊内，避免转向甩镜时扎进两侧灯柱/斜撑
-            desiredPosition.x = Mathf.Clamp(desiredPosition.x, -6.0f, 6.0f);
+            desiredPosition.x = Mathf.Clamp(desiredPosition.x, -4.2f, 4.2f);
             if (snap || view.transform.position == Vector3.zero || course.Travel < 1f)
                 view.transform.position = desiredPosition;
             else
                 view.transform.position = Vector3.Lerp(view.transform.position, desiredPosition, 1f - Mathf.Exp(-9f * realDt));
             camReady = true;
-            Vector3 look = camFocus + new Vector3(0f, .0f, 2.0f);
+            Vector3 look = camFocus + new Vector3(0f, .4f, 2.2f);
             view.transform.rotation = Quaternion.LookRotation(look - view.transform.position, Vector3.up)
                 * Quaternion.Euler(0f, 0f, roll + camRoll);
         }
