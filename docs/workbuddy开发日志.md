@@ -148,4 +148,5 @@ HUD 右上角标出「◀ 操控」的当前球；Ready 画面与底部操作行
 
 - 配套文案：Ready 屏、首段指引、状态栏底行改为「按住任意方向 0.2 秒即可离开」；README 同步。
 - 自检更新：`VerifySlots` 改为验证「任意方向 0.2s 脱槽 + 脱槽后不立刻回吸 + 走出范围后可重新吸附」。
-- 校验状态：改完时代码放在 Unity 编辑器里试玩，项目被编辑器占用，批处理验证与 Windows 重打包**待编辑器关闭后补跑**。
+- 校验补齐（16:10 编辑器关闭后）：`VerifyOnly` 全 PASS（含新脱槽用例）；`BuildWindows` 重建 `Build/Windows-DetachPod` 成功；`-detachProof` 在成品包内跑通（T=205，41.0s，余电 65）并新增 HUD 全屏截图 `Logs/detach-proof-hud.png`，确认 6 个槽位中文标签（充能槽/转向槽/炮位）、三色分色、球标 `A+ 操控中 / B−` 与提示条显示正常。
+- 踩坑：`ScreenCapture` 在批处理编译下报 CS0103（缺模块引用），改用 `WaitForEndOfFrame` + `Texture2D.ReadPixels` 抓全屏（含 IMGUI）成功。

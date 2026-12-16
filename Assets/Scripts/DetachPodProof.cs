@@ -15,12 +15,7 @@ namespace PolarityFacility
             proving = true;
             state = State.Running;
             yield return null;
-            if (!string.IsNullOrEmpty(prefix))
-            {
-                ScreenCapture.CaptureScreenshot(prefix + "-hud.png");
-                yield return new WaitForEndOfFrame();
-                yield return null;
-            }
+            yield return CaptureScreen(prefix, "-hud.png");
             try { VerifyDetachPod(); }
             catch (Exception error)
             {
@@ -64,6 +59,17 @@ namespace PolarityFacility
             Debug.Log("PASS detach pod proof: graybox route finished in " + course.Elapsed.ToString("F1") +
                 "s with " + Mathf.CeilToInt(course.Energy) + " energy");
             Application.Quit(0);
+        }
+
+        private IEnumerator CaptureScreen(string prefix, string suffix)
+        {
+            if (string.IsNullOrEmpty(prefix)) yield break;
+            yield return new WaitForEndOfFrame();
+            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+            image.Apply();
+            File.WriteAllBytes(prefix + suffix, image.EncodeToPNG());
+            Destroy(image);
         }
 
         private void CaptureFrame(string prefix, string suffix)
