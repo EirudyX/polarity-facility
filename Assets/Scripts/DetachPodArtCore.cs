@@ -41,7 +41,7 @@ namespace PolarityFacility
 
         private Camera view;
         private Light keyLight, warmLight, shipLight, rimLight;
-        private float currentFov = 50f, currentKeyIntensity = 1.2f, fogEnd = 78f;
+        private float currentFov = 50f, currentKeyIntensity = 1.2f, fogEnd = 72f;
         private Color ambientColor, fogColor, keyColor = Color.white;
         private Vector3 camFocus;
         private float camRoll, camShake;
@@ -69,7 +69,7 @@ namespace PolarityFacility
             RenderSettings.ambientLight = ZoneAmbient[0];
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = 34f;
+            RenderSettings.fogStartDistance = 22f;
             RenderSettings.fogEndDistance = fogEnd;
             RenderSettings.fogColor = ZoneFog[0];
             ambientColor = ZoneAmbient[0];
@@ -98,6 +98,7 @@ namespace PolarityFacility
             BuildShip();
             BuildRoute();
             BuildScenery();
+            BuildLab();
             BuildFx();
             BuildHorizonBand();
         }
@@ -506,6 +507,7 @@ namespace PolarityFacility
             UpdateEnvironment(realDt);
             UpdateShip(realDt);
             UpdateWorld(realDt);
+            UpdateLab(realDt);
             UpdateFx(hitStop > 0f ? realDt * .2f : realDt); // 顿帧期间特效也近乎冻结
             UpdateCamera(realDt);
         }
@@ -514,7 +516,7 @@ namespace PolarityFacility
         {
             int zone = course.ZoneIndex;
             Color ambient = ZoneAmbient[zone], fog = ZoneFog[zone], key = ZoneKeyColor[zone];
-            float intensity = ZoneKeyIntensity[zone], targetFogEnd = 78f;
+            float intensity = ZoneKeyIntensity[zone], targetFogEnd = 72f;
             if (zone == 5)
             {
                 float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1192f, 1254f, course.Travel));
@@ -522,7 +524,7 @@ namespace PolarityFacility
                 fog = Color.Lerp(fog, new Color(.82f, .70f, .54f), t * .7f);
                 key = Color.Lerp(key, new Color(1f, .93f, .82f), t);
                 intensity = Mathf.Lerp(intensity, 1.55f, t);
-                targetFogEnd = Mathf.Lerp(96f, 168f, t);
+                targetFogEnd = Mathf.Lerp(58f, 140f, t);
             }
             float blend = 1f - Mathf.Exp(-1.8f * realDt);
             ambientColor = Color.Lerp(ambientColor, ambient, blend);
@@ -570,7 +572,7 @@ namespace PolarityFacility
             float shipX = course.Lateral * DetachPodCourse.LaneOffset;
             float boostZ = course.DashTimer > 0f ? 1.4f : 0f;
             float lookAhead = course.SteerDirection * DetachPodCourse.LaneOffset * .22f;
-            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.4f + boostZ);
+            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.2f + boostZ);
             float dz = Mathf.Abs(camFocus.z - desiredFocus.z);
             bool snap = !camReady || proving || dz > 90f;
             // 回检查点/长跳：不改注视点本身，短暂把目标后拉 4.6m 再随计时器平滑归位（不再跳变）
@@ -587,7 +589,7 @@ namespace PolarityFacility
             camFocus.y = Mathf.Lerp(camFocus.y, desiredFocus.y, 1f - Mathf.Exp(-4f * realDt));
 
             // 第三人称跟随：约 30° 俯角，镜头低于灯柱顶、露出远景塔楼与纵深
-            Vector3 offset = new Vector3(0f, 8.9f, -16.0f);
+            Vector3 offset = new Vector3(0f, 11.6f, -14.0f);
             if (course.SharpTurned && course.SharpTurnedAt >= 0f)
             {
                 float since = course.Elapsed - course.SharpTurnedAt;
@@ -622,7 +624,7 @@ namespace PolarityFacility
             else
                 view.transform.position = Vector3.Lerp(view.transform.position, desiredPosition, 1f - Mathf.Exp(-9f * realDt));
             camReady = true;
-            Vector3 look = camFocus + new Vector3(0f, .4f, 2.2f);
+            Vector3 look = camFocus + new Vector3(0f, .1f, 1.6f);
             view.transform.rotation = Quaternion.LookRotation(look - view.transform.position, Vector3.up)
                 * Quaternion.Euler(0f, 0f, roll + camRoll);
         }

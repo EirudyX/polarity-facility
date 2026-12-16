@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &541978521
+--- !u!1 &734496868
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 541978523}
-  - component: {fileID: 541978522}
+  - component: {fileID: 734496870}
+  - component: {fileID: 734496869}
   m_Layer: 0
   m_Name: Detach Pod prototype
   m_TagString: Untagged
@@ -136,13 +136,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &541978522
+--- !u!114 &734496869
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 541978521}
+  m_GameObject: {fileID: 734496868}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 73f337b485dfada4d9f8eeeced9c0f08, type: 3}
@@ -156,13 +156,13 @@ MonoBehaviour:
   glowShader: {fileID: 4800000, guid: d2a5bbb998d02bc4381525c3004b7860, type: 3}
   shaftLightShader: {fileID: 4800000, guid: 5349b8595e0e49b894f0a5428d4a0db0, type: 3}
   backdropShader: {fileID: 4800000, guid: 2bd5d042bf1042f3956070d00af34889, type: 3}
---- !u!4 &541978523
+--- !u!4 &734496870
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 541978521}
+  m_GameObject: {fileID: 734496868}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -175,4 +175,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 541978523}
+  - {fileID: 734496870}
