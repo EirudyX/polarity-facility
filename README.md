@@ -1,8 +1,20 @@
 # 极性失控 Polarity Facility
 
-《极性失控》前期策划案的 Unity 3D 双球物理解谜切片。场景、美术与程序在工程内可编辑。原切片使用 Unity 2022.3.58f1c1，无第三方运行时插件。
+《极性失控》前期策划案的 Unity 3D 双球物理解谜切片。场景、美术与程序在工程内可编辑。原切片使用 Unity 2022.3.58f1c1，无第三方运行时插件；当前关卡分支使用 Unity 6000.3.25f1。
 
-当前五项机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。
+**当前进度（2026-12-16）**：第 1 关「坍塌」短路线可玩；**第 2 关「脱轨舱」已完成 1260m 六段完整原型**（槽位 / 电量 / 电池 / 冲刺 / 裂纹障碍 / 单双色墙 / 终点双色门 / 急转脱出 / 落地结算 / 9 检查点 / 单人可测 + 双人键位），并经过 6 轮子 Agent 评分驱动打磨（美术 5.0→7.5 建模、3.0→6.4 氛围；手感 5.0→6.5 响应、6.5→7.9 打击）。`VerifyOnly` 全 PASS、自动通关 41 秒级校准中（251s 完整路线）、Windows 包与 8 张验证截图已产出。
+
+### 当前版本截图
+
+| 充能槽 + 单人 HUD | 急转 + 双人提示 |
+| --- | --- |
+| ![充能槽与 HUD](docs/screenshots/charge-hud.jpg) | ![急转与提示](docs/screenshots/sharpturn-hud.jpg) |
+
+| 双色墙破门 | 落地结算区 |
+| --- | --- |
+| ![双色墙](docs/screenshots/doublewall.jpg) | ![落地](docs/screenshots/finish.jpg) |
+
+项目进度、完整验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)；六轮打磨与子 Agent 评分轨迹见 [docs/workbuddy开发日志.md](docs/workbuddy开发日志.md)。
 
 ## 坍塌关卡原型
 
