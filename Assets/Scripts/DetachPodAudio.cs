@@ -3,10 +3,12 @@ using UnityEngine;
 
 namespace PolarityFacility
 {
-    // 程序合成音效 + 5 层氛围音乐（按 6 段推进叠层）。无外部音频资源。
+    // 程序合成音效（6 路音源轮询 + 多段包络/低通噪声）与分层氛围底乐（8s 整周期无缝循环）+ 引擎底噪。
     public sealed partial class DetachPodRun
     {
-        private AudioSource sfxSource, humSource, bedSource;
+        private AudioSource[] sfxPool;
+        private AudioSource humSource, bedSource, engineSource;
+        private int sfxCursor;
         private AudioClip clipSnap, clipRelease, clipFlip, clipShoot, clipBoom, clipHalf, clipFault, clipCheck,
             clipPickup, clipDash, clipNear, clipWin, clipDeny, clipChargeStart, clipSharp, clipShootDeny;
         private bool muteAudio;
@@ -18,9 +20,13 @@ namespace PolarityFacility
 
         private void InitAudio()
         {
-            sfxSource = gameObject.AddComponent<AudioSource>();
-            sfxSource.playOnAwake = false;
-            sfxSource.spatialBlend = 0f;
+            sfxPool = new AudioSource[6];
+            for (int i = 0; i < sfxPool.Length; i++)
+            {
+                sfxPool[i] = gameObject.AddComponent<AudioSource>();
+                sfxPool[i].playOnAwake = false;
+                sfxPool[i].spatialBlend = 0f;
+            }
 
             humSource = gameObject.AddComponent<AudioSource>();
             humSource.loop = true;
@@ -29,51 +35,64 @@ namespace PolarityFacility
             humSource.clip = Hum();
             humSource.Play();
 
+            engineSource = gameObject.AddComponent<AudioSource>();
+            engineSource.loop = true;
+            engineSource.playOnAwake = false;
+            engineSource.volume = .05f;
+            engineSource.clip = EngineLoop();
+            engineSource.Play();
+
             bedSource = gameObject.AddComponent<AudioSource>();
             bedSource.loop = true;
             bedSource.playOnAwake = false;
-            bedSource.volume = .12f;
+            bedSource.volume = .11f;
             bedSource.clip = Bed();
             bedSource.Play();
 
-            clipSnap = Tone(920f, .05f, .5f);
-            clipRelease = Tone(420f, .06f, .35f, .4f);
-            clipFlip = Tone(660f, .09f, .4f, .6f);
-            clipShoot = Tone(160f, .14f, .6f, -.45f, true);
-            clipBoom = Tone(90f, .35f, .65f, -.7f, true);
-            clipHalf = Tone(520f, .08f, .4f);
-            clipCheck = Tone(1040f, .07f, .4f, .25f);
-            clipPickup = Tone(780f, .16f, .45f, .7f);
-            clipDash = Tone(240f, .22f, .45f, 1.4f, true);
-            clipNear = Tone(1320f, .06f, .4f);
-            clipWin = Tone(590f, .5f, .5f, .35f);
-            clipFault = Tone(300f, .3f, .5f, -.8f);
-            clipDeny = Tone(210f, .12f, .35f, -.1f);
-            clipShootDeny = Tone(180f, .06f, .25f);
-            clipChargeStart = Tone(330f, .25f, .35f, .8f);
-            clipSharp = Tone(130f, .3f, .55f, 1.8f, true);
+            clipSnap = Tone(1500f, .045f, .55f, -.35f, false, .7f);
+            clipRelease = Tone(520f, .06f, .32f, .5f, false, .2f);
+            clipFlip = Tone(700f, .08f, .4f, .65f, false, .25f);
+            clipShoot = Tone(200f, .17f, .72f, -.68f, true, .55f, .45f);
+            clipBoom = Tone(120f, .42f, .82f, -.74f, true, .7f, .5f);
+            clipHalf = Tone(560f, .09f, .4f, .2f, false, .35f);
+            clipCheck = Tone(1040f, .08f, .4f, .25f, false, .3f);
+            clipPickup = Tone(760f, .18f, .5f, .75f, false, .3f);
+            clipDash = Tone(300f, .3f, .45f, .4f, true, .25f, .7f);
+            clipNear = Tone(1480f, .06f, .4f, -.2f, false, .4f);
+            clipWin = Tone(600f, .55f, .55f, .4f, false, .4f);
+            clipFault = Tone(280f, .34f, .5f, -.8f, true, .6f, .3f);
+            clipDeny = Tone(190f, .14f, .35f, -.15f, false, .5f);
+            clipShootDeny = Tone(160f, .06f, .25f);
+            clipChargeStart = Tone(360f, .24f, .36f, .8f, false, .25f);
+            clipSharp = Tone(150f, .32f, .58f, 1.8f, true, .4f, .55f);
         }
 
-        private static AudioClip Tone(float freq, float duration, float volume, float slide = 0f, bool noise = false)
+        // freq 基频；slide 频率斜率（负=下坠）；noiseTone>0 混入一阶低通噪声；sub 叠加低八度
+        private static AudioClip Tone(float freq, float duration, float volume, float slide = 0f, bool noise = false,
+            float sub = 0f, float noiseTone = .55f)
         {
             const int rate = 22050;
             int count = Mathf.Max(16, Mathf.RoundToInt(rate * Mathf.Max(.02f, duration)));
             var samples = new float[count];
-            float phase = 0f;
+            float phase = 0f, low = 0f;
             uint seed = 2166136261u ^ (uint)(freq * 31f + count * 17);
+            float attack = Mathf.Min(1f, rate * .004f);
             for (int i = 0; i < count; i++)
             {
                 float t = i / (float)count;
                 float f = Mathf.Max(30f, freq * (1f + slide * t));
                 phase += 2f * Mathf.PI * f / rate;
-                float env = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t)) * (1f - t * .4f);
                 float s = Mathf.Sin(phase);
+                if (sub > 0f) s = s * .7f + Mathf.Sin(phase * .5f) * sub * .55f;
                 if (noise)
                 {
                     seed = seed * 1664525u + 1013904223u;
-                    s = ((seed >> 9) & 0xFFFF) / 32768f - 1f;
+                    float rnd = ((seed >> 9) & 0xFFFF) / 32768f - 1f;
+                    low += (rnd - low) * (.16f + t * .22f);
+                    s = s * (1f - noiseTone) + low * noiseTone * 1.9f;
                 }
-                samples[i] = s * env * volume;
+                float env = Mathf.Pow(1f - t, 1.75f) * Mathf.Min(1f, i / attack);
+                samples[i] = Mathf.Clamp(s * env * volume, -1f, 1f);
             }
             var clip = AudioClip.Create("sfx", count, 1, rate, false);
             clip.SetData(samples, 0);
@@ -88,31 +107,59 @@ namespace PolarityFacility
             {
                 float t = i / (float)rate;
                 float wobble = 1f + .06f * Mathf.Sin(2f * Mathf.PI * 5f * t);
-                samples[i] = (Mathf.Sin(2f * Mathf.PI * 120f * t) * .5f +
-                              Mathf.Sin(2f * Mathf.PI * 181f * t) * .3f * wobble) * .5f;
+                samples[i] = (Mathf.Sin(2f * Mathf.PI * 120f * t) * .45f +
+                              Mathf.Sin(2f * Mathf.PI * 181f * t) * .3f * wobble +
+                              Mathf.Sin(2f * Mathf.PI * 240f * t) * .12f) * .52f;
             }
             var clip = AudioClip.Create("charge hum", count, 1, rate, false);
             clip.SetData(samples, 0);
             return clip;
         }
 
-        // 4 秒循环底乐：低音脉冲 + 4 音琶音，音量/音高随段推进叠层
-        private static AudioClip Bed()
+        // 引擎底噪：1s 循环的低频 + 滤波噪声（音量/音高随冲刺变化）
+        private static AudioClip EngineLoop()
         {
-            const int rate = 22050, count = rate * 4;
+            const int rate = 22050, count = rate;
             var samples = new float[count];
-            float[] bass = { 55f, 55f, 65.4f, 73.4f };
-            float[] arp = { 220f, 261.6f, 329.6f, 392f, 329.6f, 261.6f, 293.7f, 220f };
+            float low = 0f;
+            uint seed = 12345u;
             for (int i = 0; i < count; i++)
             {
                 float t = i / (float)rate;
-                float beat = t % .5f;
-                float env = Mathf.Exp(-beat * 9f);
-                int bar = (int)(t / 1f) % 4;
-                float s = Mathf.Sin(2f * Mathf.PI * bass[bar] * t) * env * .6f;
+                seed = seed * 1664525u + 1013904223u;
+                float rnd = ((seed >> 9) & 0xFFFF) / 32768f - 1f;
+                low += (rnd - low) * .03f;
+                float drone = Mathf.Sin(2f * Mathf.PI * 58f * t) * .35f + Mathf.Sin(2f * Mathf.PI * 87f * t) * .18f;
+                samples[i] = (drone + low * 1.4f) * .5f;
+            }
+            var clip = AudioClip.Create("engine loop", count, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        // 8 秒整周期分层底乐：低音脉冲 + 琶音（所有频率取 1/8Hz 整数倍，首尾无缝）
+        private static AudioClip Bed()
+        {
+            const int rate = 22050, seconds = 8, count = rate * seconds;
+            const float unit = 1f / seconds;
+            var samples = new float[count];
+            float[] bass = { 55f, 55f, 65.5f, 73.5f };
+            float[] arp = { 220f, 261.5f, 329.5f, 392f, 329.5f, 261.5f, 293.5f, 220f };
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)rate;
+                float beat = (t % .5f);
+                float bassEnv = Mathf.Exp(-beat * 8.5f);
+                int bar = (int)(t / 1f) % bass.Length;
+                float bf = Mathf.Round(bass[bar] / unit) * unit;
+                float s = Mathf.Sin(2f * Mathf.PI * bf * t) * bassEnv * .55f;
+                float stepT = t % .25f;
                 int step = (int)(t / .25f) % arp.Length;
-                float arpEnv = Mathf.Exp(-(t % .25f) * 12f);
-                s += Mathf.Sin(2f * Mathf.PI * arp[step] * t) * arpEnv * .16f;
+                float af = Mathf.Round(arp[step] / unit) * unit;
+                float arpEnv = Mathf.Exp(-stepT * 10f);
+                s += Mathf.Sin(2f * Mathf.PI * af * t) * arpEnv * .17f;
+                // 高频铺底：缓慢起伏的整周期正弦
+                s += Mathf.Sin(2f * Mathf.PI * 110f * t) * (.04f + .03f * Mathf.Sin(2f * Mathf.PI * (2f * unit) * t));
                 samples[i] = s * .5f;
             }
             var clip = AudioClip.Create("ambient bed", count, 1, rate, false);
@@ -122,17 +169,18 @@ namespace PolarityFacility
 
         private void Play(AudioClip clip, float volume = .5f, float pitch = 1f)
         {
-            if (muteAudio || clip == null || sfxSource == null) return;
-            sfxSource.pitch = pitch;
-            sfxSource.PlayOneShot(clip, volume);
+            if (muteAudio || clip == null || sfxPool == null) return;
+            sfxCursor = (sfxCursor + 1) % sfxPool.Length;
+            AudioSource source = sfxPool[sfxCursor];
+            source.pitch = Mathf.Clamp(pitch, .5f, 1.6f);
+            source.PlayOneShot(clip, Mathf.Clamp01(volume));
         }
 
         private void UpdateAudio()
         {
-            if (sfxSource == null) return;
+            if (sfxPool == null) return;
             if (Input.GetKeyDown(KeyCode.M)) muteAudio = !muteAudio;
 
-            // 重置/回检查点：静默同步基线，不播旧事件
             if (course.Travel < prevTravel - .5f)
             {
                 SyncAudioBaseline();
@@ -153,7 +201,7 @@ namespace PolarityFacility
                 if (course.NearMisses > prevNear) Play(clipNear, .35f);
                 if (course.BatteriesTaken > prevBatteries) Play(clipPickup, .5f);
                 if (course.DashesUsed > prevDashes) Play(clipDash, .45f);
-                if (course.DashDenyPulse > .45f && course.DashTimer <= 0f) Play(clipDeny, .25f, 1.3f);
+                if (course.DashDenyPulse > .45f && course.DashTimer <= 0f) Play(clipShootDeny, .3f, 1.3f);
                 if (course.CracksSmashed > prevCracks) Play(clipBoom, .55f, 1.25f);
                 if (course.SharpTurned && !prevSharp) Play(clipSharp, .6f);
                 if (course.CheckpointIndex > prevCheckpoint) Play(clipCheck, .35f);
@@ -181,11 +229,17 @@ namespace PolarityFacility
 
             float humTarget = muteAudio ? 0f : course.Charging ? .16f : 0f;
             humSource.volume = Mathf.MoveTowards(humSource.volume, humTarget, Time.unscaledDeltaTime * .8f);
+            bool dashing = course.DashTimer > 0f;
+            if (engineSource != null)
+            {
+                engineSource.volume = muteAudio ? 0f : Mathf.MoveTowards(engineSource.volume, dashing ? .22f : .06f, Time.unscaledDeltaTime * 1.4f);
+                engineSource.pitch = Mathf.MoveTowards(engineSource.pitch, dashing ? 1.42f : .92f, Time.unscaledDeltaTime * 2.4f);
+            }
             if (bedSource != null)
             {
                 int zone = course.ZoneIndex;
-                bedSource.volume = muteAudio ? 0f : Mathf.MoveTowards(bedSource.volume, .10f + zone * .035f, Time.unscaledDeltaTime * .15f);
-                bedSource.pitch = .94f + zone * .03f + (course.DashTimer > 0f ? .05f : 0f);
+                bedSource.volume = muteAudio ? 0f : Mathf.MoveTowards(bedSource.volume, .10f + zone * .038f, Time.unscaledDeltaTime * .15f);
+                bedSource.pitch = .95f + zone * .022f + (dashing ? .06f : 0f);
             }
         }
 

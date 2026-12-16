@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1023153281
+--- !u!1 &905232272
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,8 +127,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1023153283}
-  - component: {fileID: 1023153282}
+  - component: {fileID: 905232274}
+  - component: {fileID: 905232273}
   m_Layer: 0
   m_Name: Detach Pod prototype
   m_TagString: Untagged
@@ -136,25 +136,32 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1023153282
+--- !u!114 &905232273
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1023153281}
+  m_GameObject: {fileID: 905232272}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 73f337b485dfada4d9f8eeeced9c0f08, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PolarityFacility.DetachPodRun
---- !u!4 &1023153283
+  surfaceShader: {fileID: 4800000, guid: ce63d3e41fe440678d2dab5b6c9d2900, type: 3}
+  steelShader: {fileID: 4800000, guid: 45528c51c6697da4697e62d2182e3747, type: 3}
+  plateShader: {fileID: 4800000, guid: aa47139cd536365488affc063b7b0d4e, type: 3}
+  coreShader: {fileID: 4800000, guid: dfc6d7ee64c5bce4cbb3298c80c207e5, type: 3}
+  signalShader: {fileID: 4800000, guid: 1ba30ba710a81a04a8ed958699aff8d4, type: 3}
+  glowShader: {fileID: 4800000, guid: d2a5bbb998d02bc4381525c3004b7860, type: 3}
+  shaftLightShader: {fileID: 4800000, guid: 5349b8595e0e49b894f0a5428d4a0db0, type: 3}
+--- !u!4 &905232274
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1023153281}
+  m_GameObject: {fileID: 905232272}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -167,4 +174,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1023153283}
+  - {fileID: 905232274}

@@ -263,7 +263,7 @@ namespace PolarityFacility
 
             // 未打开就撞墙 → 失败
             course = new DetachPodCourse();
-            course.Travel = 598.8f;
+            course.Travel = 595f;
             Steps(course, 20);
             Require(course.FaultType == DetachPodCourse.FaultKind.Wall && !course.Finished,
                 "reaching a closed wall must fault");
@@ -294,7 +294,7 @@ namespace PolarityFacility
 
             // 冲刺撞碎裂纹障碍
             var course = new DetachPodCourse();
-            course.Travel = 745f;
+            course.Travel = 742f;
             course.Lateral = -1f;
             course.Energy = 100f;
             Steps(course, 1, dash);
@@ -307,21 +307,21 @@ namespace PolarityFacility
 
             // 不冲刺撞上 → 失败
             course = new DetachPodCourse();
-            course.Travel = 745f;
+            course.Travel = 742f;
             course.Lateral = -1f;
             Steps(course, 40);
             Require(course.FaultType == DetachPodCourse.FaultKind.Crack, "hitting the crack without dashing must fault");
 
             // 变道绕开
             course = new DetachPodCourse();
-            course.Travel = 745f;
+            course.Travel = 742f;
             course.Lateral = 0f;
             Steps(course, 40);
             Require(course.Fault == null && course.Cracks[0].Alive, "staying out of the blocked lane must pass safely");
 
             // 电量不足 / 槽内 → 冲刺无效
             course = new DetachPodCourse();
-            course.Travel = 745f;
+            course.Travel = 742f;
             course.Lateral = -1f;
             course.Energy = 10f;
             Steps(course, 1, dash);
@@ -436,6 +436,11 @@ namespace PolarityFacility
             for (int i = 0; i < snapshot.Length; i++) snapshot[i] = course.Walls[i].Open;
 
             course.Energy = .05f;
+            for (int i = 0; i < 2; i++)
+            {
+                course.Balls[i].Slot = -1;
+                course.Balls[i].Position = DetachPodCourse.HomeSlot;
+            }
             Steps(course, 10);
             Require(course.Fault != null && course.FaultType == DetachPodCourse.FaultKind.Energy,
                 "zero energy must trigger an energy fault");
@@ -549,7 +554,7 @@ namespace PolarityFacility
                 DetachPodCourse.Crack crack = NextCrackInLane(c, travel, lat);
                 if (crack != null)
                 {
-                    float d = crack.Travel - travel;
+                    float d = crack.Travel - (travel + DetachPodCourse.ShipNose);
                     if (d > 2.6f && d <= 3.25f) a.Dash = true;
                 }
             }
@@ -578,7 +583,7 @@ namespace PolarityFacility
                 for (int i = 0; i < c.Cracks.Length; i++)
                 {
                     DetachPodCourse.Crack crack = c.Cracks[i];
-                    if (!crack.Alive || travel > crack.Travel + .5f) continue;
+                    if (!crack.Alive || travel + DetachPodCourse.ShipNose > crack.Travel + .5f) continue;
                     if (Mathf.Abs(lat - crack.Lane) > DetachPodCourse.CrackHalfWidth) continue;
                     float s = crack.Travel - 12f;
                     if (s < best.Start) best = new Task(4, s, crack.Travel, crack.Lane, i);

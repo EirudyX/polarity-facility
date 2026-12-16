@@ -23,32 +23,33 @@ namespace PolarityFacility
         internal const float ShipSpeed = 5f;
         internal const float SteerSpeed = 1.6f;
         internal const float LaneSpan = 1f;
-        internal const float LaneOffset = 2.2f;        // 一条航道对应的世界横向偏移
+        internal const float LaneOffset = 3.9f;        // 一条航道对应的世界横向偏移（航道宽 > 船宽）
+        internal const float ShipNose = 3.15f;         // 船头到船体中心的距离：闸/墙/裂纹/急转按船头判定
         internal const float GateTolerance = .45f;
-        internal const float SlotSettleTime = .2f;
-        internal const float SlotReleaseTime = .2f;
-        internal const float BallRadius = .42f;
-        internal const float SlotRadius = .45f;
+        internal const float SlotSettleTime = .16f;    // 坐稳吸附（缩短死区，配合环进度反馈）
+        internal const float SlotReleaseTime = .12f;   // 按住任意方向脱槽
+        internal const float BallRadius = .34f;
+        internal const float SlotRadius = .38f;
         internal const float BallSpeed = 4.2f;
         internal const float CannonCooldown = .35f;
         internal const float CannonRange = 30f;
         internal const float DoubleWallWindow = 1.5f;
         internal const float ChargePulse = .6f;
-        internal const float CabinHalfWidth = 1.15f;
-        internal const float CabinHalfLength = 3.3f;
-        internal const float CabinOffset = 1.7f;
+        internal const float CabinHalfWidth = 1f;
+        internal const float CabinHalfLength = 2.9f;
+        internal const float CabinOffset = 1.08f;
         internal const float FinishTravel = 1260f;     // 落地 / 结算
-        internal const float DeadEndTravel = 1264f;    // 死路视觉墙
-        internal const float SharpTravel = 1180f;      // 急转判定点
+        internal const float DeadEndTravel = 1268f;    // 死路视觉墙
+        internal const float SharpTravel = 1180f;      // 急转判定点（船头触到）
         internal const float SharpWarnDistance = 25f;  // 急转提前预警距离
         internal const float AutoResetDelay = 1.1f;
-        internal const float CrackHalfWidth = .72f;    // 裂纹障碍挡道半宽（横向单位）
+        internal const float CrackHalfWidth = .78f;    // 裂纹障碍挡道半宽（横向单位）
 
         internal const int SlotCharge = 0, SlotSteer = 1, SlotCannon = 2;
-        internal static readonly Vector2 ChargeSlot = new Vector2(-.85f, -2.4f);
-        internal static readonly Vector2 SteerSlot = new Vector2(.85f, 0f);
-        internal static readonly Vector2 CannonSlot = new Vector2(0f, 2.9f);
-        internal static readonly Vector2 HomeSlot = new Vector2(0f, -.8f);
+        internal static readonly Vector2 ChargeSlot = new Vector2(-.72f, -2.05f);
+        internal static readonly Vector2 SteerSlot = new Vector2(.72f, 0f);
+        internal static readonly Vector2 CannonSlot = new Vector2(0f, 2.45f);
+        internal static readonly Vector2 HomeSlot = new Vector2(0f, -.7f);
 
         internal static Vector2 SlotCenter(int slot) =>
             slot == SlotCharge ? ChargeSlot : slot == SlotSteer ? SteerSlot :
@@ -263,8 +264,8 @@ namespace PolarityFacility
 
         internal void PlaceBalls()
         {
-            Assign(Balls[0], new Vector2(-.45f, -1.3f), 1);
-            Assign(Balls[1], new Vector2(.45f, -1.3f), -1);
+            Assign(Balls[0], new Vector2(-.38f, -1.15f), 1);
+            Assign(Balls[1], new Vector2(.38f, -1.15f), -1);
         }
 
         private static void Assign(Ball ball, Vector2 position, int charge)
@@ -344,11 +345,12 @@ namespace PolarityFacility
 
             bool dashing = DashTimer > 0f;
             Travel += (dashing ? DashSpeed : ShipSpeed) * dt;
+            float prevNose = previousTravel + ShipNose, nose = Travel + ShipNose;
 
-            // 过闸：偏差 > 0.45 擦闸；0.20–0.45 贴边擦过 +2 电量
+            // 过闸：偏差 > 0.45 擦闸；0.20–0.45 贴边擦过 +2 电量（按船头触碰判定，船身不穿闸）
             foreach (Gate gate in Gates)
             {
-                if (previousTravel >= gate.Travel || Travel < gate.Travel) continue;
+                if (prevNose >= gate.Travel || nose < gate.Travel) continue;
                 float diff = Mathf.Abs(Lateral - gate.Lane);
                 if (diff > GateTolerance)
                 {
@@ -366,7 +368,7 @@ namespace PolarityFacility
             // 撞墙 / 终点门
             foreach (Wall wall in Walls)
             {
-                if (previousTravel < wall.Travel && Travel >= wall.Travel && !wall.Open)
+                if (prevNose < wall.Travel && nose >= wall.Travel && !wall.Open)
                 {
                     Fail(FaultKind.Wall, $"撞上{WallName(wall)} · 用对应船仓开炮");
                     return;
@@ -376,7 +378,7 @@ namespace PolarityFacility
             // 裂纹障碍：冲刺中撞碎，否则撞上失败
             foreach (Crack crack in Cracks)
             {
-                if (!crack.Alive || previousTravel >= crack.Travel || Travel < crack.Travel) continue;
+                if (!crack.Alive || prevNose >= crack.Travel || nose < crack.Travel) continue;
                 if (!InRange(crack, Lateral)) continue;
                 if (dashing)
                 {
@@ -399,8 +401,8 @@ namespace PolarityFacility
                 BatteryPulse = .7f;
             }
 
-            // 急转判定：两球同号坐进转向槽
-            if (!SharpTurned && previousTravel < SharpTravel && Travel >= SharpTravel)
+            // 急转判定：两球同号坐进转向槽（船头触到无路判定线）
+            if (!SharpTurned && prevNose < SharpTravel && nose >= SharpTravel)
             {
                 if (!SharpSteer)
                 {
@@ -469,7 +471,7 @@ namespace PolarityFacility
                         ball.CanSnap = false; // 走出槽位范围前不会再被吸回
                     }
                 }
-                else ball.Release = 0f;
+                else ball.Release = Mathf.Max(0f, ball.Release - dt * 2.5f); // 松手回落而不是瞬间清零
                 return;
             }
 
@@ -499,8 +501,9 @@ namespace PolarityFacility
             }
             if (candidate == ball.Candidate)
             {
-                // 只有松开方向键（稳定停驻）时才开始累计坐稳时间，路过不触发。
+                // 只有松开方向键（稳定停驻）时才开始累计坐稳时间，路过不触发；滑走时进度回落。
                 if (halted) ball.Dwell += dt;
+                else ball.Dwell = Mathf.Max(0f, ball.Dwell - dt * 2.5f);
                 if (ball.Dwell >= SlotSettleTime - .0005f)
                 {
                     ball.Slot = candidate;

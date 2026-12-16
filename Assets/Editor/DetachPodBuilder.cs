@@ -17,7 +17,16 @@ namespace PolarityFacility
         public static void RebuildScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            new GameObject("Detach Pod prototype", typeof(DetachPodRun));
+            var root = new GameObject("Detach Pod prototype", typeof(DetachPodRun));
+            var serialized = new SerializedObject(root.GetComponent<DetachPodRun>());
+            AssignShader(serialized, "surfaceShader", "Assets/Art/CollapseClean.shader");
+            AssignShader(serialized, "steelShader", "Assets/Art/FacilitySteel.shader");
+            AssignShader(serialized, "plateShader", "Assets/Art/FacilityPlate.shader");
+            AssignShader(serialized, "coreShader", "Assets/Art/FacilityCore.shader");
+            AssignShader(serialized, "signalShader", "Assets/Art/FacilitySignal.shader");
+            AssignShader(serialized, "glowShader", "Assets/Art/MagneticGlow.shader");
+            AssignShader(serialized, "shaftLightShader", "Assets/Art/CollapseShaftLight.shader");
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.SaveScene(scene, ScenePath);
             var scenes = EditorBuildSettings.scenes;
             if (!Array.Exists(scenes, entry => entry.path == ScenePath))
@@ -37,6 +46,13 @@ namespace PolarityFacility
             RebuildScene();
             FacilityLab.Verify();
             BuildPlayer(new[] { "Assets/Scenes/LevelMenu.unity", ScenePath }, "Windows-DetachPod");
+        }
+
+        private static void AssignShader(SerializedObject serialized, string property, string assetPath)
+        {
+            Shader shader = AssetDatabase.LoadAssetAtPath<Shader>(assetPath);
+            if (shader == null) throw new InvalidOperationException("Shader not found: " + assetPath);
+            serialized.FindProperty(property).objectReferenceValue = shader;
         }
 
         internal static void BuildPlayer(string[] scenes, string folder)
