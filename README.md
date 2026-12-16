@@ -2,7 +2,7 @@
 
 《极性失控》前期策划案的 Unity 3D 双球物理解谜切片。场景、美术与程序在工程内可编辑。原切片使用 Unity 2022.3.58f1c1，无第三方运行时插件；当前关卡分支使用 Unity 6000.3.25f1。
 
-**当前进度（2026-12-16）**：第 1 关「坍塌」短路线可玩；**第 2 关「脱轨舱」已完成 1260m 六段完整原型**（槽位 / 电量 / 电池 / 冲刺 / 裂纹障碍 / 单双色墙 / 终点双色门 / 急转脱出 / 落地结算 / 9 检查点 / 单人可测 + 双人键位），并经过 6 轮子 Agent 评分驱动打磨（美术 5.0→7.5 建模、3.0→6.4 氛围；手感 5.0→6.5 响应、6.5→7.9 打击）。`VerifyOnly` 全 PASS、自动通关 41 秒级校准中（251s 完整路线）、Windows 包与 8 张验证截图已产出。
+**当前进度（2026-12-16）**：第 1 关「坍塌」短路线可玩；**第 2 关「脱轨舱」已完成 1260m 六段完整原型**（槽位 / 电量 / 电池 / 冲刺 / 裂纹障碍 / 单双色墙 / 终点双色门 / 急转脱出 / 落地结算 / 9 检查点 / 单人可测 + 双人键位），并经过 6 轮子 Agent 评分驱动打磨（美术 5.0→7.5 建模、3.0→6.4 氛围；手感 5.0→6.5 响应、6.5→7.9 打击）。`VerifyOnly` 全 PASS、251s 完整路线自动通关（S 评价）、Windows 包与 8 张验证截图已产出。
 
 ### 当前版本截图
 
@@ -30,7 +30,7 @@
 - 槽位按类型分色并有中文世界标签：青色 = 充能槽、橙色 = 转向槽、紫色 = 炮位。滚进槽位松开方向键停 0.16 秒吸附（环随进度变大提亮）；按住**任意方向** 0.12 秒脱槽（松手进度回落），走出槽位范围前不再吸回。
 - 规则：充能槽两球异号同槽回电（同号提示不充、单球不回）；转向槽正电左变道、负电右变道，双球同号急转；A 仓固定正电炮、B 仓固定负电炮，每发扣 10% 电量；双色墙两处机关须在 1.5 秒窗口内先后命中；**电池**经过即 +50%（封顶 100）；**裂纹障碍**需按 `左 Shift / 右 Ctrl` 过载冲刺（扣 15%）撞碎或变道绕开；**贴边擦过**闸门（离道 0.20–0.45）奖励 +2 电量；电量耗尽、擦闸、撞墙、撞裂纹、未急转都会回最近检查点（9 个检查点）；破终点门后落地结算（用时 / 剩余电量 / S·A·B 评价）。
 - 美术复用第一关（坍塌）的材质着色器族（Workshop Finish / Weathered Steel / Facility Plate / Luminous Core / Facility Signal / Magnetic Glow / Collapse Shaft Light）与倒角几何：船体/槽位/墙/终点门/灯柱/远景塔楼/跨线电缆/氛围光带；6 段环境包（环境光/雾/主光按段过渡，2-6 由暗窄转亮阔）；程序合成音效（6 路音源）与 8s 整周期叠层底乐 + 引擎底噪；HUD 按 1280×720 等比缩放。
-- 参数与路线集中在 `Assets/Scripts/DetachPodCourse.cs` 顶部（初值待试玩标定）；程序化美术与场景 `DetachPodFoundry.cs`，控制器与 HUD `DetachPodRun.cs`，音频 `DetachPodAudio.cs`，无头检查与自动试玩 `DetachPodProof.cs`。设计见 `docs/小关二-脱轨舱-细化设计稿.md`（v0.3）。
+- 参数与路线集中在 `Assets/Scripts/DetachPodCourse.cs` 顶部（初值待试玩标定）；程序化美术与场景 `DetachPodArtCore.cs` / `DetachPodArtShip.cs` / `DetachPodArtWorld.cs` / `DetachPodLabArt.cs` / `DetachPodArtFx.cs`，控制器与 HUD `DetachPodRun.cs`，打击反馈 `DetachPodFeel.cs`，音频 `DetachPodAudio.cs`，无头检查与自动试玩 `DetachPodProof.cs`。设计见 `docs/小关二-脱轨舱-细化设计稿.md`（v0.3）。
 - 编辑器：**Tools → Polarity Facility → Rebuild Detach Pod Scene** / **Build Detach Pod for Windows**；**Physics Lab** 可单跑 T2 规则检查（T2-01～T2-10）。构建后可用 PowerShell 跑自动通关验证与截图：
 
 ```powershell
@@ -46,7 +46,7 @@ $prefix = Join-Path $env:TEMP 'detach-proof'
 
 ## 选关与功能演示
 
-- 完整试玩包构建到 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页的「第 1 关」进入坍塌原型，「第 2 关」显示「待制作」。
+- 完整试玩包构建到 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页的「第 1 关」进入坍塌原型，「第 2 关」进入脱轨舱（原型）。
 - 点击「进入功能演示」或按 `D` 打开演示列表。点击项目或按上下键切换实机预览，按 Enter 或点击「进入演示」打开所选项目。数字 `1` 到 `5` 可直达双球磁力、配重转移、可翻转磁轨、泵涌和磁吸攀壁。进入房间后按 Enter 开始。
 - 演示内按 Esc 返回演示列表，按 `R` 重开。完成后可点击「返回演示列表」或「重试」，也可以用相应快捷键。在列表按 Esc 或点击「返回选关」回到启动页。
 - 在 Unity 中使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成五个带美术的场景并打开选关页，再按 Play。通过 **Build Demo Menu for Windows** 可生成完整试玩包。
