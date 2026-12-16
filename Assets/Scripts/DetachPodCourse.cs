@@ -94,6 +94,7 @@ namespace PolarityFacility
             internal int Slot = -1;
             internal int Candidate = -1;
             internal float Dwell, Release, Cooldown;
+            internal bool CanSnap = true; // 离开槽位范围后重新允许吸附
             internal bool Snapped => Slot >= 0;
         }
 
@@ -172,6 +173,7 @@ namespace PolarityFacility
             ball.Charge = charge;
             ball.Slot = -1;
             ball.Candidate = -1;
+            ball.CanSnap = true;
             ball.Dwell = ball.Release = ball.Cooldown = 0f;
         }
 
@@ -294,30 +296,30 @@ namespace PolarityFacility
 
         private void MoveBall(Ball ball, Input input, float dt)
         {
+            Vector2 direction = input.Move;
+            if (direction.sqrMagnitude > 1f) direction.Normalize();
+            bool halted = direction.sqrMagnitude < .01f;
+
             if (ball.Slot >= 0)
             {
-                Vector2 center = SlotCenter(ball.Slot);
-                ball.Position = center;
+                ball.Position = SlotCenter(ball.Slot);
                 ball.Dwell = 0f;
                 ball.Candidate = -1;
-                Vector2 move = input.Move.sqrMagnitude > .0001f ? input.Move.normalized : Vector2.zero;
-                float away = Vector2.Dot(move, SlotOutward(ball.Slot));
-                if (away > .5f)
+                // 脱槽：按住任意方向 0.2 秒即可离开（不限定“向外”方向，避免按想去方向反而出不来）
+                if (!halted)
                 {
                     ball.Release += dt;
                     if (ball.Release >= SlotReleaseTime - .0005f)
                     {
                         ball.Slot = -1;
                         ball.Release = 0f;
+                        ball.CanSnap = false; // 走出槽位范围前不会再被吸回
                     }
                 }
                 else ball.Release = 0f;
                 return;
             }
 
-            Vector2 direction = input.Move;
-            if (direction.sqrMagnitude > 1f) direction.Normalize();
-            bool halted = direction.sqrMagnitude < .01f;
             ball.Position += direction * (BallSpeed * dt);
             ball.Position.x = Mathf.Clamp(ball.Position.x, -CabinHalfWidth, CabinHalfWidth);
             ball.Position.y = Mathf.Clamp(ball.Position.y, -CabinHalfLength, CabinHalfLength);
@@ -329,7 +331,20 @@ namespace PolarityFacility
                     candidate = s;
                     break;
                 }
-            if (candidate >= 0 && candidate == ball.Candidate)
+            if (candidate < 0)
+            {
+                ball.CanSnap = true; // 离开所有槽位范围后重新武装
+                ball.Candidate = -1;
+                ball.Dwell = 0f;
+                return;
+            }
+            if (!ball.CanSnap)
+            {
+                ball.Candidate = -1;
+                ball.Dwell = 0f;
+                return;
+            }
+            if (candidate == ball.Candidate)
             {
                 // 只有松开方向键（稳定停驻）时才开始累计坐稳时间，路过不触发。
                 if (halted) ball.Dwell += dt;
@@ -339,6 +354,7 @@ namespace PolarityFacility
                     ball.Position = SlotCenter(candidate);
                     ball.Dwell = 0f;
                     ball.Release = 0f;
+                    ball.CanSnap = false;
                 }
             }
             else

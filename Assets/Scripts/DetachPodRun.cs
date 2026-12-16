@@ -21,7 +21,7 @@ namespace PolarityFacility
         private bool flipA, flipB, fireA, fireB;
         private bool hasCharged, hasFired;
         private Font font;
-        private GUIStyle titleStyle, bodyStyle, smallStyle, hintStyle, bannerStyle, boldStyle;
+        private GUIStyle titleStyle, bodyStyle, smallStyle, hintStyle, bannerStyle, boldStyle, labelStyle;
 
         private void Awake()
         {
@@ -123,12 +123,14 @@ namespace PolarityFacility
             smallStyle = FacilityConsole.TextStyle(font, 12, FacilityConsole.Muted);
             hintStyle = FacilityConsole.TextStyle(font, 17, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
             bannerStyle = FacilityConsole.TextStyle(font, 20, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
+            labelStyle = FacilityConsole.TextStyle(font, 14, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
         }
 
         private void OnGUI()
         {
             EnsureStyles();
             if (state == State.Ready) { DrawReady(); return; }
+            DrawWorldLabels();
             DrawEnergyPanel();
             DrawStatusPanel();
             DrawHintBanners();
@@ -157,10 +159,12 @@ namespace PolarityFacility
             GUI.Label(new Rect(panel.x + 28, panel.y + 190, w - 56, 24),
                 "移动：WASD（或方向键）    切极：Q    开火：E    切换操控球：Tab", bodyStyle);
             GUI.Label(new Rect(panel.x + 28, panel.y + 220, w - 56, 24),
-                "滚进发光槽位后松开方向键，停 0.2 秒吸附；按住离槽方向 0.2 秒脱槽。", bodyStyle);
+                "滚动球进槽位后松开方向键停 0.2 秒吸附；吸附后按住任意方向 0.2 秒即可离开。", bodyStyle);
             GUI.Label(new Rect(panel.x + 28, panel.y + 250, w - 56, 24),
-                "双色墙：正、负两处机关须在 1.5 秒窗口内先后命中，单边只解锁一半。", bodyStyle);
+                "槽位颜色与标签：青色=充能槽（一正一负）  橙色=转向槽（正左负右）  紫色=炮位。", bodyStyle);
             GUI.Label(new Rect(panel.x + 28, panel.y + 280, w - 56, 24),
+                "双色墙：正、负两处机关须在 1.5 秒窗口内先后命中，单边只解锁一半。", bodyStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 310, w - 56, 24),
                 "急转：前方无路时，两球同号坐进转向槽。", bodyStyle);
             GUI.Label(new Rect(panel.x + 28, panel.y + 322, w - 56, 22),
                 "R 重开    F2 切换单人 / 双人    Esc 返回选关", smallStyle);
@@ -231,7 +235,45 @@ namespace PolarityFacility
                 y += 26;
             }
             GUI.Label(new Rect(panel.x + 14, panel.y + h - 26, w - 28, 20),
-                soloMode ? "单人：Tab 切换操控球 · F2 切双人" : "双人：F2 切回单人 / Tab 切换", smallStyle);
+                (soloMode ? "单人：Tab 切球 · F2 双人" : "双人：F2 切回单人") + " · 槽内按住方向 0.2s 脱槽", smallStyle);
+        }
+
+        private void DrawWorldLabels()
+        {
+            if (view == null || ship == null) return;
+            for (int cabin = 0; cabin < 2; cabin++)
+            {
+                float cx = cabin == 0 ? -DetachPodCourse.CabinOffset : DetachPodCourse.CabinOffset;
+                DetachPodCourse.Ball ball = course.Balls[cabin];
+                for (int slot = 0; slot < 3; slot++)
+                {
+                    bool occupied = ball.Slot == slot;
+                    string name = slot == DetachPodCourse.SlotCharge ? "充能槽" :
+                        slot == DetachPodCourse.SlotSteer ? "转向槽" : "炮位";
+                    Color accent = slot == DetachPodCourse.SlotCharge ? ChargeColor :
+                        slot == DetachPodCourse.SlotSteer ? SteerColor : CannonColor;
+                    Vector2 at = DetachPodCourse.SlotCenter(slot);
+                    Vector3 world = ship.TransformPoint(new Vector3(cx + at.x, .14f, at.y - .66f));
+                    DrawWorldLabel(world, name + (occupied ? " · 已吸附" : ""), accent, occupied);
+                }
+                Vector3 ballWorld = ship.TransformPoint(new Vector3(cx + ball.Position.x, 1.02f, ball.Position.y));
+                string tag = (cabin == 0 ? "A" : "B") + (ball.Charge > 0 ? "+" : "−");
+                if (state == State.Running && soloMode && controlled == cabin) tag += " 操控中";
+                DrawWorldLabel(ballWorld, tag, ball.Charge > 0 ? new Color(1f, .42f, .48f) : new Color(.48f, .72f, 1f), false);
+            }
+        }
+
+        private void DrawWorldLabel(Vector3 world, string text, Color accent, bool strong)
+        {
+            Vector3 screen = view.WorldToScreenPoint(world);
+            if (screen.z <= 0f) return;
+            float width = 18f + text.Length * 15f;
+            float x = Mathf.Clamp(screen.x - width * .5f, 4f, Screen.width - width - 4f);
+            float y = Mathf.Clamp(Screen.height - screen.y - 11f, 4f, Screen.height - 26f);
+            var rect = new Rect(x, y, width, 22);
+            FacilityConsole.Fill(rect, strong ? new Color(.08f, .16f, .24f, .94f) : new Color(.03f, .06f, .10f, .80f));
+            FacilityConsole.Fill(new Rect(rect.x, rect.yMax - 2, rect.width, 2), accent);
+            GUI.Label(rect, text, labelStyle);
         }
 
         private void DrawHintBanners()
@@ -241,11 +283,11 @@ namespace PolarityFacility
 
             string guide = null;
             if (!hasCharged && course.Travel < 22f)
-                guide = "滚进发光槽位后松开方向键，停 0.2 秒吸附；按住离槽方向 0.2 秒脱槽";
+                guide = "滚进带标签的槽位后松开方向键停 0.2 秒吸附；按住任意方向 0.2 秒可离开槽位";
             else if (!hasCharged && course.Travel >= 42f && course.Travel < 76f)
-                guide = "首充：两球同时坐进充能槽，一正一负才会持续回电（同号不充）";
+                guide = "首充：两球同时坐进青色充能槽，一正一负才会持续回电（同号不充）";
             else if (!hasFired && course.Travel >= 76f && course.Travel < 104f)
-                guide = "进炮位开火：A 仓固定正电炮（E），B 仓固定负电炮（/），每发扣 10% 电量";
+                guide = "进紫色炮位开火：A 仓固定正电炮（E），B 仓固定负电炮（/），每发扣 10% 电量";
             if (guide != null && course.Fault == null && state == State.Running)
             {
                 var g = new Rect(center - width * .5f, Screen.height - 140, width, 36);

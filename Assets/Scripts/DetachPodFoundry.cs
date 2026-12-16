@@ -26,8 +26,9 @@ namespace PolarityFacility
         private readonly Renderer[,] wallSlabs = new Renderer[4, 2];
 
         private Material matPos, matNeg, matDeck, matEdge, matDivider, matLaneLine, matGate, matOpenLane,
-            matCheckpoint, matFinish, matDeadEnd, matPadIdle, matPadCharge, matPadSteer, matPadCannon,
-            matPadWarn, matPadSharp, matBallPos, matBallNeg, matWallPos, matWallNeg;
+            matCheckpoint, matFinish, matDeadEnd, matPadIdleCharge, matPadIdleSteer, matPadIdleCannon,
+            matPadCharge, matPadSteer, matPadCannon, matPadWarn, matPadSharp,
+            matBallPos, matBallNeg, matWallPos, matWallNeg;
 
         private void BuildGraybox()
         {
@@ -64,7 +65,9 @@ namespace PolarityFacility
             matCheckpoint = Solid(new Color32(52, 132, 156, 255), true);
             matFinish = Solid(MintColor, true);
             matDeadEnd = Solid(new Color32(120, 44, 56, 255));
-            matPadIdle = Solid(new Color32(88, 100, 108, 255));
+            matPadIdleCharge = Solid(new Color32(28, 82, 104, 255));
+            matPadIdleSteer = Solid(new Color32(102, 72, 30, 255));
+            matPadIdleCannon = Solid(new Color32(68, 46, 100, 255));
             matPadCharge = Solid(ChargeColor, true);
             matPadSteer = Solid(SteerColor, true);
             matPadCannon = Solid(CannonColor, true);
@@ -96,7 +99,9 @@ namespace PolarityFacility
                 {
                     Vector2 at = DetachPodCourse.SlotCenter(slot);
                     slotPads[cabin, slot] = Disc("Slot " + (cabin == 0 ? "A" : "B") + " " + slot, ship,
-                        new Vector3(cx + at.x, .055f, at.y), .98f, matPadIdle);
+                        new Vector3(cx + at.x, .055f, at.y), 1.02f,
+                        slot == DetachPodCourse.SlotCharge ? matPadIdleCharge :
+                        slot == DetachPodCourse.SlotSteer ? matPadIdleSteer : matPadIdleCannon);
                 }
                 Renderer ball = Sphere("Sphere " + (cabin == 0 ? "A" : "B"), ship,
                     new Vector3(cx, .45f, -1.3f), DetachPodCourse.BallRadius, matBallNeg);
@@ -174,7 +179,8 @@ namespace PolarityFacility
                 ballRenderers[cabin].sharedMaterial = ball.Charge > 0 ? matBallPos : matBallNeg;
                 for (int slot = 0; slot < 3; slot++)
                 {
-                    Material material = matPadIdle;
+                    Material material = slot == DetachPodCourse.SlotCharge ? matPadIdleCharge :
+                        slot == DetachPodCourse.SlotSteer ? matPadIdleSteer : matPadIdleCannon;
                     if (ball.Slot == slot)
                         material = slot == DetachPodCourse.SlotCharge ? matPadCharge :
                             slot == DetachPodCourse.SlotSteer ? matPadSteer : matPadCannon;

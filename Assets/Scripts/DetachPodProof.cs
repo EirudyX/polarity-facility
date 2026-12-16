@@ -15,6 +15,12 @@ namespace PolarityFacility
             proving = true;
             state = State.Running;
             yield return null;
+            if (!string.IsNullOrEmpty(prefix))
+            {
+                ScreenCapture.CaptureScreenshot(prefix + "-hud.png");
+                yield return new WaitForEndOfFrame();
+                yield return null;
+            }
             try { VerifyDetachPod(); }
             catch (Exception error)
             {
@@ -130,13 +136,19 @@ namespace PolarityFacility
             Require(ball.Slot == DetachPodCourse.SlotSteer, "ball must snap after settling 0.2s in the steer alcove");
             Require(course.Lateral < -.05f, "positive charge in the steer slot must steer left");
 
-            // 非离槽方向不脱槽
-            Steps(course, 20, new DetachPodCourse.Input(new Vector2(0f, 1f)));
-            Require(ball.Slot == DetachPodCourse.SlotSteer, "holding a non-outward direction must not release a snapped ball");
-
-            // 按住离槽方向 0.2 秒脱槽
-            Steps(course, 10, new DetachPodCourse.Input(new Vector2(1f, 0f)));
-            Require(ball.Slot < 0, "holding the outward direction 0.2s must release the steer slot");
+            // 脱槽：按住任意方向 0.2 秒即可离开（包括按向想去方向，不要求“向外”）
+            Steps(course, 10, new DetachPodCourse.Input(new Vector2(0f, 1f)));
+            Require(ball.Slot < 0, "holding any direction 0.2s must release a snapped ball");
+            // 刚脱槽停在槽心：松开方向键不会立刻被吸回去
+            Steps(course, 30);
+            Require(ball.Slot < 0, "a released ball must not snap back while resting inside the alcove");
+            // 走出槽位范围后，再回到槽心停住可以重新吸附
+            Steps(course, 14, new DetachPodCourse.Input(new Vector2(0f, 1f)));
+            Require((ball.Position - DetachPodCourse.SteerSlot).magnitude > DetachPodCourse.SlotRadius,
+                "holding the direction must carry a released ball out of the slot radius");
+            ball.Position = DetachPodCourse.SteerSlot;
+            Steps(course, 14);
+            Require(ball.Slot == DetachPodCourse.SlotSteer, "after leaving the alcove the ball must be able to settle again");
 
             // 负电 = 右变道
             course.Reset();
