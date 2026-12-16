@@ -7,10 +7,11 @@ namespace PolarityFacility
     public sealed partial class DetachPodRun
     {
         private AudioSource[] sfxPool;
-        private AudioSource humSource, bedSource, engineSource;
+        private AudioSource humSource, bedSource, engineSource, rumbleSource;
+        private float alarmTimer;
         private int sfxCursor;
         private AudioClip clipSnap, clipRelease, clipFlip, clipShoot, clipBoom, clipHalf, clipFault, clipCheck,
-            clipPickup, clipDash, clipNear, clipWin, clipDeny, clipChargeStart, clipSharp, clipShootDeny, clipFinalOpen;
+            clipPickup, clipDash, clipNear, clipWin, clipDeny, clipChargeStart, clipSharp, clipShootDeny, clipFinalOpen, clipAlarm;
         private bool muteAudio;
         private readonly int[] prevSlots = { -1, -1 };
         private readonly int[] prevCharges = { 1, -1 };
@@ -43,6 +44,13 @@ namespace PolarityFacility
             engineSource.clip = EngineLoop();
             engineSource.Play();
 
+            rumbleSource = gameObject.AddComponent<AudioSource>();
+            rumbleSource.loop = true;
+            rumbleSource.playOnAwake = false;
+            rumbleSource.volume = .045f;
+            rumbleSource.clip = Rumble();
+            rumbleSource.Play();
+
             bedSource = gameObject.AddComponent<AudioSource>();
             bedSource.loop = true;
             bedSource.playOnAwake = false;
@@ -67,6 +75,7 @@ namespace PolarityFacility
             clipChargeStart = Tone(360f, .24f, .36f, .8f, false, .25f);
             clipSharp = Tone(150f, .32f, .58f, 1.8f, true, .4f, .55f);
             clipFinalOpen = Tone(260f, .55f, .6f, 1.1f, false, .5f);
+            clipAlarm = AlarmClip();
         }
 
         // freq 基频；slide 频率斜率（负=下坠）；noiseTone>0 混入一阶低通噪声；sub 叠加低八度
@@ -135,6 +144,46 @@ namespace PolarityFacility
                 samples[i] = (drone + low * 1.4f) * .5f;
             }
             var clip = AudioClip.Create("engine loop", count, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        // 大厅低频隆隆：42Hz 基频 + 低通棕噪（1s 循环）
+        private static AudioClip Rumble()
+        {
+            const int rate = 22050, count = rate;
+            var samples = new float[count];
+            float low = 0f;
+            uint seed = 987654321u;
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)rate;
+                seed = seed * 1664525u + 1013904223u;
+                float rnd = ((seed >> 9) & 0xFFFF) / 32768f - 1f;
+                low += (rnd - low) * .015f;
+                samples[i] = (Mathf.Sin(2f * Mathf.PI * 42f * t) * .5f + low * 2.2f) * .5f;
+            }
+            var clip = AudioClip.Create("rumble", count, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        // 应急警报：双音（392/294Hz）方波感，短促两声 + 间隔（1.0s）
+        private static AudioClip AlarmClip()
+        {
+            const int rate = 22050, count = rate;
+            var samples = new float[count];
+            for (int i = 0; i < count; i++)
+            {
+                float t = i / (float)rate;
+                float f = (t < .3f || (t >= .42f && t < .72f)) ? 392f : 0f;
+                float env = 0f;
+                if (t < .3f) env = Mathf.Min(1f, t * 40f) * (1f - Mathf.Clamp01((t - .24f) / .06f));
+                else if (t >= .42f && t < .72f) env = Mathf.Min(1f, (t - .42f) * 40f) * (1f - Mathf.Clamp01((t - .66f) / .06f));
+                float s = f > 0f ? Mathf.Sign(Mathf.Sin(2f * Mathf.PI * f * t)) * .45f + Mathf.Sin(2f * Mathf.PI * f * t) * .4f : 0f;
+                samples[i] = s * env * .55f;
+            }
+            var clip = AudioClip.Create("alarm", count, 1, rate, false);
             clip.SetData(samples, 0);
             return clip;
         }
@@ -251,6 +300,17 @@ namespace PolarityFacility
             {
                 engineSource.volume = muteAudio ? 0f : Mathf.MoveTowards(engineSource.volume, dashing ? .22f : .06f, Time.unscaledDeltaTime * 1.4f);
                 engineSource.pitch = Mathf.MoveTowards(engineSource.pitch, dashing ? 1.42f : .92f, Time.unscaledDeltaTime * 2.4f);
+            }
+            if (rumbleSource != null)
+            {
+                float rumbleTarget = muteAudio ? 0f : course.Finished ? .02f : .045f + course.ZoneIndex * .008f;
+                rumbleSource.volume = Mathf.MoveTowards(rumbleSource.volume, rumbleTarget, Time.unscaledDeltaTime * .1f);
+                rumbleSource.pitch = .92f + course.ZoneIndex * .025f;
+            }
+            if (!muteAudio && state == State.Running)
+            {
+                alarmTimer += Time.unscaledDeltaTime;
+                if (alarmTimer >= 2.1f) { alarmTimer = 0f; Play(clipAlarm, .34f, 1f); }
             }
             if (bedSource != null)
             {

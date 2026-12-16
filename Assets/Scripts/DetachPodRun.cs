@@ -306,12 +306,12 @@ namespace PolarityFacility
             GUI.Label(new Rect(panel.x + 16, panel.y + 64, panel.width - 32, 22), status, smallStyle);
             string dash = course.DashLeft > 0f ? $"冲刺冷却 {course.DashLeft:0.0}s" : course.Energy < DetachPodCourse.DashCost ? "冲刺：电量不足" : "冲刺就绪";
             GUI.Label(new Rect(panel.x + 16, panel.y + 88, panel.width - 32, 22),
-                $"{dash}（−{DetachPodCourse.DashCost:0}%）      贴边擦过 x{course.NearMisses}      电量耗竭/撞墙/未急转 → 回检查点", smallStyle);
+                $"{dash}（−{DetachPodCourse.DashCost:0}%）    贴边擦过 x{course.NearMisses}", smallStyle);
         }
 
         private void DrawStatusPanel()
         {
-            float w = 356, h = 182;
+            float w = 356, h = 200;
             var panel = new Rect(UiWidth - w - 24, 18, w, h);
             FacilityConsole.Panel(panel);
             float y = panel.y + 22;
@@ -348,8 +348,8 @@ namespace PolarityFacility
                     bodyStyle);
                 y += 26;
             }
-            GUI.Label(new Rect(panel.x + 14, panel.y + h - 26, w - 28, 20),
-                (soloMode ? "单人：Tab 切球 · F2 双人" : "双人：F2 切回单人") + $" · 槽内按住方向 {DetachPodCourse.SlotReleaseTime:0.00}s 脱槽 · M 静音", smallStyle);
+            GUI.Label(new Rect(panel.x + 14, panel.y + h - 28, w - 28, 20),
+                (soloMode ? "Tab 切球 · F2 双人" : "F2 切单人") + $" · 槽内按方向 {DetachPodCourse.SlotReleaseTime:0.00}s 脱槽 · M 静音", smallStyle);
         }
 
         private void DrawWorldLabels()

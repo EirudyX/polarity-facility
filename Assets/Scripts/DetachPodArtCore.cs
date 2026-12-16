@@ -54,6 +54,7 @@ namespace PolarityFacility
         private float skyTimer, respawnPull;
         private Color skyCached;
 
+        private Material matFxShard;
         private Material matHullDark, matHullMid, matHullLight, matDeck, matPlate, matGold, matCopper, matSpine,
             matSteel, matSteelDark, matWallRed, matWallBlue, matRubber, matWallFrame;
         private Material[] matPillar = new Material[6];
@@ -201,6 +202,7 @@ namespace PolarityFacility
         {
             matWallFrame = Surface("wall-frame", 0, new Color32(36, 48, 58, 255), .65f, .48f);
             matRubber = Surface("rubber", 0, new Color32(22, 30, 38, 255), .1f, .3f);
+            matFxShard = Surface("fx-shard", 2, new Color32(196, 206, 214, 255), .3f, .72f);
             float[] lum = { .82f, .84f, .86f, .88f, .78f, .8f };
             for (int i = 0; i < matPillar.Length; i++)
                 matPillar[i] = Surface("pillar" + i, 0, new Color(
@@ -570,9 +572,8 @@ namespace PolarityFacility
         private void UpdateCamera(float realDt)
         {
             float shipX = course.Lateral * DetachPodCourse.LaneOffset;
-            float boostZ = course.DashTimer > 0f ? 1.4f : 0f;
             float lookAhead = course.SteerDirection * DetachPodCourse.LaneOffset * .22f;
-            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.2f + boostZ);
+            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.2f);
             float dz = Mathf.Abs(camFocus.z - desiredFocus.z);
             bool snap = !camReady || proving || dz > 90f;
             // 回检查点/长跳：不改注视点本身，短暂把目标后拉 4.6m 再随计时器平滑归位（不再跳变）
@@ -588,8 +589,9 @@ namespace PolarityFacility
             }
             camFocus.y = Mathf.Lerp(camFocus.y, desiredFocus.y, 1f - Mathf.Exp(-4f * realDt));
 
-            // 第三人称跟随：约 30° 俯角，镜头低于灯柱顶、露出远景塔楼与纵深
+            // 第三人称跟随：约 40° 俯角（在 30° 基础上按试玩反馈再抬 10°），俯视更足且能看到舱顶/甲板
             Vector3 offset = new Vector3(0f, 11.6f, -14.0f);
+            if (course.DashTimer > 0f) offset.z -= 1.2f; // 冲刺时相机后撤，不再前移注视点把舱尾顶出画面
             if (course.SharpTurned && course.SharpTurnedAt >= 0f)
             {
                 float since = course.Elapsed - course.SharpTurnedAt;
@@ -624,7 +626,7 @@ namespace PolarityFacility
             else
                 view.transform.position = Vector3.Lerp(view.transform.position, desiredPosition, 1f - Mathf.Exp(-9f * realDt));
             camReady = true;
-            Vector3 look = camFocus + new Vector3(0f, .1f, 1.6f);
+            Vector3 look = camFocus + new Vector3(0f, .1f, -.8f);
             view.transform.rotation = Quaternion.LookRotation(look - view.transform.position, Vector3.up)
                 * Quaternion.Euler(0f, 0f, roll + camRoll);
         }

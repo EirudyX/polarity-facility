@@ -42,6 +42,8 @@ namespace PolarityFacility
                     SyncVisuals();
                     yield return null;
                     CaptureFrame(prefix, "-" + tag + ".png");
+                    if (tag == "charge" || tag == "sharpturn")
+                        yield return CaptureScreen(prefix, "-" + tag + "-hud.png");
                 }
             }
             if (!course.Finished)

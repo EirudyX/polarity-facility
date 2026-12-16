@@ -132,12 +132,13 @@ namespace PolarityFacility
                     Vector3 center = new Vector3(0f, height * .5f, wall.Travel - .45f);
                     FxRing(center, c, 1.0f, final ? 7.6f : 5.0f, final ? .6f : .45f, true);
                     FxFlash(center, new Color(1f, 1f, 1f, .9f), new Vector2(final ? 10f : 7.4f, final ? 5.2f : 3.4f), .16f);
-                    FxDebrisBurst(center, wall.Parts == 1 ? matWallRed : matWallBlue, final ? 16 : 11, final ? 4.5f : 3.8f, Vector3.forward * .8f);
+                    FxDebrisBurst(center, matFxShard, final ? 15 : 10, final ? 4.5f : 3.8f, Vector3.forward * .8f);
+                    FxDebrisBurst(center, wall.Parts == 1 ? matWallRed : matWallBlue, final ? 6 : 4, final ? 3.8f : 3.2f, Vector3.forward * .7f);
                     if (wall.Parts == 3)
-                        FxDebrisBurst(center + Vector3.left * 2.4f, matWallRed, final ? 6 : 4, 3.2f, Vector3.forward * .5f);
+                        FxDebrisBurst(center + Vector3.left * 2.4f, matWallRed, final ? 5 : 3, 3.2f, Vector3.forward * .5f);
                     if (final)
                     {
-                        FxDebrisBurst(center, matGold, 9, 4.8f);
+                        FxDebrisBurst(center, matGold, 6, 4.8f, Vector3.forward * .8f);
                         fovKick = Mathf.Max(fovKick, 1.2f);
                         Shake(.95f);
                         Flash(new Color(1f, .96f, .86f), .6f);
@@ -173,8 +174,8 @@ namespace PolarityFacility
                 Vector3 center = ship.position + ship.forward * (DetachPodCourse.ShipNose + .25f) + Vector3.up * .25f;
                 FxFlash(center, new Color(1f, .68f, .3f, .9f), new Vector2(2.7f, 2.0f), .16f);
                 FxRing(center, new Color(1f, .62f, .25f, 1f), .8f, 3.5f, .36f, true);
-                FxDebrisBurst(center, matSteelDark, 10, 4.3f, Vector3.forward * .9f);
-                FxDebrisBurst(center, matGold, 4, 3.2f, Vector3.forward * .6f);
+                FxDebrisBurst(center, matFxShard, 10, 4.3f, Vector3.forward * .9f);
+                FxDebrisBurst(center, matGold, 3, 3.2f, Vector3.forward * .6f);
                 fovKick = Mathf.Max(fovKick, .55f);
                 Shake(.62f);
                 Flash(new Color(1f, .86f, .6f), .26f);
@@ -237,7 +238,7 @@ namespace PolarityFacility
                 Vector3 p = ship.position + ship.forward * DetachPodCourse.ShipNose + Vector3.up * .4f;
                 FxFlash(p, new Color(1f, .35f, .38f, .95f), new Vector2(3.0f, 2.4f), .22f);
                 FxRing(p, WarnColor, .8f, 3.8f, .4f, true);
-                FxDebrisBurst(p, matSteelDark, 8, 3.4f);
+                FxDebrisBurst(p, matFxShard, 8, 3.4f, Vector3.back * .4f);
                 Shake(.85f);
                 Flash(new Color(1f, .3f, .34f), .42f);
                 hitStop = .08f;
@@ -250,7 +251,8 @@ namespace PolarityFacility
                 Vector3 p = ship.position + Vector3.up * .4f;
                 FxRing(p, WarmLight, 1.4f, 8.2f, .7f);
                 FxRing(p, GoldColor, 1.0f, 5.6f, .55f, true);
-                FxDebrisBurst(p + Vector3.forward * 3f, matGold, 10, 4.4f, Vector3.forward * .8f);
+                FxDebrisBurst(p + Vector3.forward * 3f, matFxShard, 10, 4.4f, Vector3.forward * .8f);
+                FxDebrisBurst(p + Vector3.forward * 3f, matGold, 6, 4.0f, Vector3.forward * .7f);
                 fovKick = Mathf.Max(fovKick, .9f);
                 Shake(.8f);
                 Flash(new Color(1f, .95f, .82f), .55f);
