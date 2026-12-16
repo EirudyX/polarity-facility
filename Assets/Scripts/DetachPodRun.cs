@@ -4,29 +4,31 @@ using UnityEngine.SceneManagement;
 
 namespace PolarityFacility
 {
-    // 小关二《脱轨舱》灰盒控制器：输入、状态、HUD。规则全部在 DetachPodCourse。
-    // 默认单人可测：同一套按键（WASD / Q / E）控「当前操控球」，Tab 在 A 球与 B 球之间切换；
-    // 按 F2 可切到双人并行键位（A: WASD/Q/E，B: 方向键/右Shift、/）。
+    // 小关二《脱轨舱》控制器：输入、状态机、HUD、结算。
+    // 原型默认单人可测：同一套按键（WASD / Q / E / 左Shift）控当前操控球，Tab 切 A/B；F2 切双人并行键位。
     public sealed partial class DetachPodRun : MonoBehaviour
     {
         internal const string SceneName = "DetachPod";
 
-        private enum State { Ready, Running, Finished }
+        private enum State { Ready, Running, Breakout, Result }
 
         private readonly DetachPodCourse course = new DetachPodCourse();
         private State state = State.Ready;
         private bool soloMode = true;
         private int controlled;
-        private Vector2 moveA, moveB;
-        private bool flipA, flipB, fireA, fireB;
         private bool hasCharged, hasFired;
+        private float breakoutUntil;
+        private Vector2 moveA, moveB;
+        private bool flipA, flipB, fireA, fireB, dashA, dashB;
         private Font font;
-        private GUIStyle titleStyle, bodyStyle, smallStyle, hintStyle, bannerStyle, boldStyle, labelStyle;
+        private GUIStyle titleStyle, headingStyle, bodyStyle, smallStyle, hintStyle, bannerStyle, boldStyle,
+            labelStyle, cellTextStyle, resultStyle;
 
         private void Awake()
         {
             font = LevelNavigation.FindChineseFont();
             BuildGraybox();
+            InitAudio();
             SyncVisuals();
         }
 
@@ -41,6 +43,7 @@ namespace PolarityFacility
         private void Update()
         {
             if (proving) return;
+            UpdateAudio();
             if (Input.GetKeyDown(KeyCode.Escape) && LevelNavigation.MenuAvailable)
             {
                 SceneManager.LoadScene("LevelMenu");
@@ -58,6 +61,12 @@ namespace PolarityFacility
             }
             if (Input.GetKeyDown(KeyCode.R)) { Restart(); state = State.Running; return; }
             if (Input.GetKeyDown(KeyCode.F2)) { soloMode = !soloMode; controlled = 0; }
+            if (state == State.Breakout)
+            {
+                if (Time.unscaledTime >= breakoutUntil) state = State.Result;
+                return;
+            }
+            if (state != State.Running) return;
 
             if (soloMode)
             {
@@ -65,8 +74,15 @@ namespace PolarityFacility
                 Vector2 move = new Vector2(Axis(KeyCode.D, KeyCode.A), Axis(KeyCode.W, KeyCode.S));
                 bool flip = Input.GetKeyDown(KeyCode.Q);
                 bool fire = Input.GetKeyDown(KeyCode.E);
-                if (controlled == 0) { moveA = move; flipA |= flip; fireA |= fire; moveB = Vector2.zero; }
-                else { moveB = move; flipB |= flip; fireB |= fire; moveA = Vector2.zero; }
+                bool dash = Input.GetKeyDown(KeyCode.LeftShift);
+                if (controlled == 0)
+                {
+                    moveA = move; flipA |= flip; fireA |= fire; dashA |= dash; moveB = Vector2.zero;
+                }
+                else
+                {
+                    moveB = move; flipB |= flip; fireB |= fire; dashB |= dash; moveA = Vector2.zero;
+                }
             }
             else
             {
@@ -76,6 +92,8 @@ namespace PolarityFacility
                 flipB |= Input.GetKeyDown(KeyCode.RightShift);
                 fireA |= Input.GetKeyDown(KeyCode.E);
                 fireB |= Input.GetKeyDown(KeyCode.Slash);
+                dashA |= Input.GetKeyDown(KeyCode.LeftShift);
+                dashB |= Input.GetKeyDown(KeyCode.RightControl);
             }
         }
 
@@ -84,11 +102,15 @@ namespace PolarityFacility
             if (proving || state != State.Running) return;
             if (fireA || fireB) hasFired = true;
             course.Step(Time.fixedDeltaTime,
-                new DetachPodCourse.Input(moveA, flipA, fireA),
-                new DetachPodCourse.Input(moveB, flipB, fireB));
-            flipA = flipB = fireA = fireB = false;
+                new DetachPodCourse.Input(moveA, flipA, fireA, dashA),
+                new DetachPodCourse.Input(moveB, flipB, fireB, dashB));
+            flipA = flipB = fireA = fireB = dashA = dashB = false;
             if (course.Charging) hasCharged = true;
-            if (course.Finished) state = State.Finished;
+            if (course.Finished && state == State.Running)
+            {
+                state = State.Breakout;
+                breakoutUntil = Time.unscaledTime + 1.3f;
+            }
         }
 
         private void LateUpdate()
@@ -100,8 +122,9 @@ namespace PolarityFacility
         {
             course.Reset();
             hasCharged = hasFired = false;
-            flipA = flipB = fireA = fireB = false;
+            flipA = flipB = fireA = fireB = dashA = dashB = false;
             moveA = moveB = Vector2.zero;
+            SyncAudioBaseline();
         }
 
         private static int Axis(KeyCode positive, KeyCode negative) =>
@@ -118,111 +141,138 @@ namespace PolarityFacility
         {
             if (titleStyle != null) return;
             titleStyle = FacilityConsole.TextStyle(font, 24, FacilityConsole.Text, FontStyle.Bold);
+            headingStyle = FacilityConsole.TextStyle(font, 21, FacilityConsole.Text, FontStyle.Bold);
             bodyStyle = FacilityConsole.TextStyle(font, 15, FacilityConsole.Text);
-            boldStyle = FacilityConsole.TextStyle(font, 16, FacilityConsole.Text, FontStyle.Bold);
+            boldStyle = FacilityConsole.TextStyle(font, 15, FacilityConsole.Text, FontStyle.Bold);
             smallStyle = FacilityConsole.TextStyle(font, 12, FacilityConsole.Muted);
             hintStyle = FacilityConsole.TextStyle(font, 17, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
             bannerStyle = FacilityConsole.TextStyle(font, 20, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
-            labelStyle = FacilityConsole.TextStyle(font, 14, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
+            labelStyle = FacilityConsole.TextStyle(font, 13, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
+            cellTextStyle = FacilityConsole.TextStyle(font, 12, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
+            resultStyle = FacilityConsole.TextStyle(font, 19, FacilityConsole.Text, FontStyle.Bold);
         }
+
+        private const float UiWidth = 1280f, UiHeight = 720f;
+        private float uiScale = 1f, uiOffsetX, uiOffsetY;
 
         private void OnGUI()
         {
             EnsureStyles();
-            if (state == State.Ready) { DrawReady(); return; }
+            uiScale = Mathf.Min(Screen.width / UiWidth, Screen.height / UiHeight);
+            uiOffsetX = (Screen.width - UiWidth * uiScale) * .5f;
+            uiOffsetY = (Screen.height - UiHeight * uiScale) * .5f;
+            Matrix4x4 previousMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(uiOffsetX, uiOffsetY, 0f), Quaternion.identity,
+                new Vector3(uiScale, uiScale, 1f));
+            if (state == State.Ready) { DrawReady(); GUI.matrix = previousMatrix; return; }
             DrawWorldLabels();
             DrawEnergyPanel();
             DrawStatusPanel();
+            if (state == State.Result) { DrawResult(); GUI.matrix = previousMatrix; return; }
             DrawHintBanners();
             DrawControls();
+            GUI.matrix = previousMatrix;
         }
 
         private void DrawReady()
         {
-            FacilityConsole.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, .62f));
-            float w = Mathf.Min(760, Screen.width - 60), h = 430;
-            var panel = new Rect((Screen.width - w) * .5f, (Screen.height - h) * .5f, w, h);
-            FacilityConsole.Fill(panel, new Color(.035f, .065f, .10f, .95f));
+            FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(0f, 0f, 0f, .62f));
+            float w = 860f, h = 470f;
+            var panel = new Rect((UiWidth - w) * .5f, (UiHeight - h) * .5f, w, h);
+            FacilityConsole.Fill(panel, new Color(.035f, .065f, .10f, .96f));
             FacilityConsole.Fill(new Rect(panel.x, panel.y, panel.width, 3), FacilityConsole.Cyan);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 22, w - 56, 34), "《极性失控》小关二 · 脱轨舱（灰盒原型）", titleStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 66, w - 56, 24),
-                "灰盒验证：3 槽位（转向 / 充能 / 炮位）· 电量共同成绩 · 单色墙 · 双色墙窗口 · 急转脱出", bodyStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 100, w - 56, 24),
-                "不含美术、音乐与剧情；数值全部为待标定初值。", smallStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 20, w - 56, 34), "《极性失控》小关二 · 脱轨舱（原型）", titleStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 62, w - 56, 24),
+                "6 段 1260m：2-1 起飞 → 2-2 首充 → 2-3 单色墙 → 2-4 双色墙 ★ → 2-5 混合压力 → 2-6 急转脱出", bodyStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 94, w - 56, 24),
+                "3 槽（青=充能 / 橙=转向 / 紫=炮位）· 电量共同成绩 · 电池 +50% · 裂纹障碍 + 过载冲刺 · 终点双色门", bodyStyle);
 
             string mode = soloMode
-                ? "当前模式：单人可测 —— 一套按键同时控当前球，Tab 切换 A / B 球"
-                : "当前模式：双人并行 —— A: WASD/Q/E，B: 方向键/右 Shift、/";
-            FacilityConsole.Fill(new Rect(panel.x + 28, panel.y + 138, w - 56, 38), new Color(.05f, .10f, .15f, .9f));
-            GUI.Label(new Rect(panel.x + 40, panel.y + 144, w - 80, 26), mode, boldStyle);
+                ? "当前模式：单人可测 —— 一套按键控当前球（WASD/Q/E/左Shift），Tab 切 A/B 球"
+                : "当前模式：双人并行 —— A: WASD/Q/E/左Shift，B: 方向键/右Shift/`/`/右Ctrl";
+            FacilityConsole.Fill(new Rect(panel.x + 28, panel.y + 132, w - 56, 38), new Color(.05f, .10f, .15f, .9f));
+            GUI.Label(new Rect(panel.x + 40, panel.y + 138, w - 80, 26), mode, boldStyle);
 
-            GUI.Label(new Rect(panel.x + 28, panel.y + 190, w - 56, 24),
-                "移动：WASD（或方向键）    切极：Q    开火：E    切换操控球：Tab", bodyStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 220, w - 56, 24),
-                "滚动球进槽位后松开方向键停 0.2 秒吸附；吸附后按住任意方向 0.2 秒即可离开。", bodyStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 250, w - 56, 24),
-                "槽位颜色与标签：青色=充能槽（一正一负）  橙色=转向槽（正左负右）  紫色=炮位。", bodyStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 280, w - 56, 24),
-                "双色墙：正、负两处机关须在 1.5 秒窗口内先后命中，单边只解锁一半。", bodyStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 310, w - 56, 24),
-                "急转：前方无路时，两球同号坐进转向槽。", bodyStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 322, w - 56, 22),
-                "R 重开    F2 切换单人 / 双人    Esc 返回选关", smallStyle);
-            GUI.Label(new Rect(panel.x + 28, panel.y + 372, w - 56, 34),
-                "Enter 开始", titleStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 186, w - 56, 24),
+                "入槽：滚进带标签的槽位后松开方向键停 0.2 秒吸附；按住任意方向 0.2 秒离开（出圈前不再吸回）", bodyStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 216, w - 56, 24),
+                "转向槽：正电=左变道、负电=右变道；双球同号坐进 = 急转。充能槽：两球异号同槽才回电。", bodyStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 246, w - 56, 24),
+                "炮位：A 仓正电炮（E），B 仓负电炮（/），每发 −10%；双色墙两处机关须在 1.5 秒内先后命中。", bodyStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 276, w - 56, 24),
+                "过载冲刺（左Shift / 右Ctrl）：−15% 电量，撞碎裂纹障碍或变道绕开。电量 0%、擦闸、撞墙、未急转回检查点。", bodyStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 316, w - 56, 22),
+                "R 重开    F2 单人 / 双人    M 静音（若无声卡/介意音效）    Esc 返回选关", smallStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 362, w - 56, 24),
+                "段目标：转向 → 首充 → 单色墙 → 双色墙（记忆点）→ 三拍混合压力 → 急转 + 终点双色门破门落地", smallStyle);
+            GUI.Label(new Rect(panel.x + 28, panel.y + 406, w - 56, 34), "Enter 开始", titleStyle);
         }
 
         private void DrawEnergyPanel()
         {
-            var panel = new Rect(24, 20, 372, 104);
-            FacilityConsole.Fill(panel, new Color(.035f, .065f, .10f, .88f));
-            bool low = course.Energy < DetachPodCourse.LowEnergy;
+            var panel = new Rect(24, 18, 404, 124);
+            FacilityConsole.Fill(panel, new Color(.035f, .065f, .10f, .9f));
+            bool low = course.Energy < DetachPodCourse.LowEnergy && course.BatteryPulse <= 0f;
             bool blink = Mathf.PingPong(Time.unscaledTime * 4f, 1f) > .5f;
             Color energyColor = low ? FacilityConsole.Red : course.Charging ? FacilityConsole.Cyan :
                 course.Energy >= DetachPodCourse.MaxEnergy - .01f ? MintColor : FacilityConsole.Text;
+            if (course.BatteryPulse > 0f) energyColor = new Color(1f, .82f, .4f);
             FacilityConsole.Fill(new Rect(panel.x, panel.y, panel.width, 2),
                 low && blink ? FacilityConsole.Red : energyColor);
-            GUI.Label(new Rect(panel.x + 16, panel.y + 10, 160, 26), "电量", boldStyle);
-            GUI.Label(new Rect(panel.x + panel.width - 170, panel.y + 8, 154, 28),
+            GUI.Label(new Rect(panel.x + 16, panel.y + 8, 150, 26), "电量", boldStyle);
+            GUI.Label(new Rect(panel.x + panel.width - 176, panel.y + 6, 160, 28),
                 $"{Mathf.CeilToInt(course.Energy)} / {DetachPodCourse.MaxEnergy:0}", titleStyle);
-            var bar = new Rect(panel.x + 16, panel.y + 48, panel.width - 32, 16);
-            FacilityConsole.Fill(bar, new Color(.12f, .17f, .22f, .95f));
-            FacilityConsole.Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(course.Energy / DetachPodCourse.MaxEnergy), bar.height),
-                low && blink ? new Color(1f, .35f, .37f, 1f) : energyColor);
+            const int cells = 20;
+            float barX = panel.x + 16, barW = panel.width - 32, gap = 2f;
+            float cellW = (barW - (cells - 1) * gap) / cells;
+            for (int i = 0; i < cells; i++)
+            {
+                bool filled = course.Energy >= (i + 1) * 5f - .01f;
+                Color cellColor = filled ? (low ? (blink ? FacilityConsole.Red : new Color(1f, .42f, .48f)) : energyColor)
+                    : new Color(.10f, .15f, .20f, .95f);
+                FacilityConsole.Fill(new Rect(barX + i * (cellW + gap), panel.y + 42, cellW, 16), cellColor);
+            }
             string status;
-            if (course.Charging) status = $"充电中  +{DetachPodCourse.ChargePerSecond:0}/s（两球异号坐稳充能槽）";
+            if (course.BatteryPulse > 0f) status = $"电池拾取  +{DetachPodCourse.BatteryBonus:0}%（封顶 {DetachPodCourse.MaxEnergy:0}）";
+            else if (course.Charging) status = $"充电中  +{DetachPodCourse.ChargePerSecond:0}/s（两球异号坐稳充能槽）";
             else if (course.ChargeMismatch) status = "同号不充 · 需要一正一负";
             else if (course.Energy >= DetachPodCourse.MaxEnergy - .01f) status = "满电";
             else if (low) status = $"低电预警 · 去充能槽（每秒 -{DetachPodCourse.DrainPerSecond:0.0}）";
             else status = $"耗电 -{DetachPodCourse.DrainPerSecond:0.0}/s · 等待充电";
-            GUI.Label(new Rect(panel.x + 16, panel.y + 70, panel.width - 32, 24), status, smallStyle);
+            GUI.Label(new Rect(panel.x + 16, panel.y + 64, panel.width - 32, 22), status, smallStyle);
+            string dash = course.DashLeft > 0f ? $"冲刺冷却 {course.DashLeft:0.0}s" : course.Energy < DetachPodCourse.DashCost ? "冲刺：电量不足" : "冲刺就绪";
+            GUI.Label(new Rect(panel.x + 16, panel.y + 88, panel.width - 32, 22),
+                $"{dash}（−{DetachPodCourse.DashCost:0}%）      贴边擦过 x{course.NearMisses}      电量耗竭/撞墙/未急转 → 回检查点", smallStyle);
         }
 
         private void DrawStatusPanel()
         {
-            float w = 320, h = 154;
-            var panel = new Rect(Screen.width - w - 24, 20, w, h);
-            FacilityConsole.Fill(panel, new Color(.035f, .065f, .10f, .88f));
-            float y = panel.y + 10;
+            float w = 356, h = 178;
+            var panel = new Rect(UiWidth - w - 24, 18, w, h);
+            FacilityConsole.Fill(panel, new Color(.035f, .065f, .10f, .9f));
+            float y = panel.y + 8;
+            GUI.Label(new Rect(panel.x + 14, y, w - 28, 24),
+                $"段 {DetachPodCourse.ZoneNames[course.ZoneIndex]}    检查点 {course.CheckpointIndex}/{DetachPodCourse.Checkpoints.Length - 1}", boldStyle);
+            y += 26;
             string steer;
             Color steerColor = FacilityConsole.Muted;
             if (course.SharpSteer) { steer = "急转就绪（双球同号）"; steerColor = MintColor; }
             else if (course.SteerDirection < 0) { steer = "左变道"; steerColor = FacilityConsole.Amber; }
             else if (course.SteerDirection > 0) { steer = "右变道"; steerColor = FacilityConsole.Amber; }
             else steer = "直行";
-            GUI.Label(new Rect(panel.x + 14, y, w - 28, 24),
-                $"转向：{steer}   航道：{DetachPodCourse.LaneName(course.Lateral)}", boldStyle);
-            y += 28;
+            GUI.Label(new Rect(panel.x + 14, y, w - 28, 22),
+                $"转向：{steer} · 航道：{DetachPodCourse.LaneName(course.Lateral)}", bodyStyle);
+            y += 24;
             string charge = course.Charging ? "充电中" : course.ChargeMismatch ? "同号不充（需要一正一负）" :
                 course.Balls[0].Slot == DetachPodCourse.SlotCharge && course.Balls[1].Slot == DetachPodCourse.SlotCharge
                     ? "两端已就位" : "未就绪（需两球同坐充能槽）";
             GUI.Label(new Rect(panel.x + 14, y, w - 28, 22), "充能：" + charge, bodyStyle);
-            y += 26;
+            y += 28;
             for (int cabin = 0; cabin < 2; cabin++)
             {
                 DetachPodCourse.Ball ball = course.Balls[cabin];
                 Color pole = ball.Charge > 0 ? new Color(1f, .42f, .48f) : new Color(.48f, .72f, 1f);
-                bool active = soloMode && controlled == cabin;
+                bool active = soloMode && controlled == cabin && state == State.Running;
                 var row = new Rect(panel.x + 14, y, w - 28, 24);
                 if (active) FacilityConsole.Fill(row, new Color(.10f, .22f, .32f, .95f));
                 FacilityConsole.Fill(new Rect(row.x + 2, row.y + 4, 5, 16), pole);
@@ -230,12 +280,12 @@ namespace PolarityFacility
                     ball.Slot == DetachPodCourse.SlotSteer ? "转向槽" :
                     ball.Slot == DetachPodCourse.SlotCannon ? (cabin == 0 ? "炮位 · 正电炮" : "炮位 · 负电炮") : "自由滚动";
                 GUI.Label(new Rect(row.x + 14, row.y, row.width - 14, 24),
-                    $"{(cabin == 0 ? "A" : "B")} 球  {(ball.Charge > 0 ? "正电 +" : "负电 −")}  ·  {slot}" +
-                    (active ? "  ◀ 操控" : ""), bodyStyle);
+                    $"{(cabin == 0 ? "A" : "B")} 球  {(ball.Charge > 0 ? "正电 +" : "负电 −")}  ·  {slot}" + (active ? "  ◀ 操控" : ""),
+                    bodyStyle);
                 y += 26;
             }
             GUI.Label(new Rect(panel.x + 14, panel.y + h - 26, w - 28, 20),
-                (soloMode ? "单人：Tab 切球 · F2 双人" : "双人：F2 切回单人") + " · 槽内按住方向 0.2s 脱槽", smallStyle);
+                (soloMode ? "单人：Tab 切球 · F2 双人" : "双人：F2 切回单人") + " · 槽内按住方向 0.2s 脱槽 · M 静音", smallStyle);
         }
 
         private void DrawWorldLabels()
@@ -253,7 +303,7 @@ namespace PolarityFacility
                     Color accent = slot == DetachPodCourse.SlotCharge ? ChargeColor :
                         slot == DetachPodCourse.SlotSteer ? SteerColor : CannonColor;
                     Vector2 at = DetachPodCourse.SlotCenter(slot);
-                    Vector3 world = ship.TransformPoint(new Vector3(cx + at.x, .14f, at.y - .66f));
+                    Vector3 world = ship.TransformPoint(new Vector3(cx + at.x, .14f, at.y - .68f));
                     DrawWorldLabel(world, name + (occupied ? " · 已吸附" : ""), accent, occupied);
                 }
                 Vector3 ballWorld = ship.TransformPoint(new Vector3(cx + ball.Position.x, 1.02f, ball.Position.y));
@@ -261,15 +311,33 @@ namespace PolarityFacility
                 if (state == State.Running && soloMode && controlled == cabin) tag += " 操控中";
                 DrawWorldLabel(ballWorld, tag, ball.Charge > 0 ? new Color(1f, .42f, .48f) : new Color(.48f, .72f, 1f), false);
             }
+            foreach (DetachPodCourse.Crack crack in course.Cracks)
+            {
+                if (!crack.Alive) continue;
+                float d = crack.Travel - course.Travel;
+                if (d < -2f || d > 42f) continue;
+                bool inLane = course.InRange(crack, course.Lateral);
+                Vector3 world = new Vector3(crack.Lane * DetachPodCourse.LaneOffset, 1.7f, crack.Travel);
+                DrawWorldLabel(world, "裂纹障碍" + (inLane ? " · 当前道" : ""), new Color(1f, .62f, .24f), inLane);
+            }
+            foreach (DetachPodCourse.Battery battery in course.Batteries)
+            {
+                if (battery.Taken) continue;
+                float d = battery.Travel - course.Travel;
+                if (d < -2f || d > 42f) continue;
+                DrawWorldLabel(new Vector3(0f, 1.75f, battery.Travel), "电池 +50%", new Color(1f, .84f, .42f), false);
+            }
         }
 
         private void DrawWorldLabel(Vector3 world, string text, Color accent, bool strong)
         {
             Vector3 screen = view.WorldToScreenPoint(world);
             if (screen.z <= 0f) return;
-            float width = 18f + text.Length * 15f;
-            float x = Mathf.Clamp(screen.x - width * .5f, 4f, Screen.width - width - 4f);
-            float y = Mathf.Clamp(Screen.height - screen.y - 11f, 4f, Screen.height - 26f);
+            float lx = (screen.x - uiOffsetX) / uiScale;
+            float ly = ((Screen.height - screen.y) - uiOffsetY) / uiScale;
+            float width = 18f + text.Length * 14.5f;
+            float x = Mathf.Clamp(lx - width * .5f, 4f, UiWidth - width - 4f);
+            float y = Mathf.Clamp(ly - 11f, 4f, UiHeight - 26f);
             var rect = new Rect(x, y, width, 22);
             FacilityConsole.Fill(rect, strong ? new Color(.08f, .16f, .24f, .94f) : new Color(.03f, .06f, .10f, .80f));
             FacilityConsole.Fill(new Rect(rect.x, rect.yMax - 2, rect.width, 2), accent);
@@ -278,60 +346,64 @@ namespace PolarityFacility
 
         private void DrawHintBanners()
         {
-            float center = Screen.width * .5f;
-            float width = Mathf.Min(680, Screen.width - 40);
-
-            string guide = null;
-            if (!hasCharged && course.Travel < 22f)
-                guide = "滚进带标签的槽位后松开方向键停 0.2 秒吸附；按住任意方向 0.2 秒可离开槽位";
-            else if (!hasCharged && course.Travel >= 42f && course.Travel < 76f)
-                guide = "首充：两球同时坐进青色充能槽，一正一负才会持续回电（同号不充）";
-            else if (!hasFired && course.Travel >= 76f && course.Travel < 104f)
-                guide = "进紫色炮位开火：A 仓固定正电炮（E），B 仓固定负电炮（/），每发扣 10% 电量";
-            if (guide != null && course.Fault == null && state == State.Running)
-            {
-                var g = new Rect(center - width * .5f, Screen.height - 140, width, 36);
-                FacilityConsole.Fill(g, new Color(.035f, .065f, .10f, .88f));
-                FacilityConsole.Fill(new Rect(g.x, g.y, 3, g.height), FacilityConsole.Cyan);
-                GUI.Label(g, guide, bodyStyle);
-            }
+            float center = UiWidth * .5f;
+            float width = 720f;
 
             if (course.Fault != null)
             {
-                var b = new Rect(center - width * .5f, Screen.height * .42f, width, 52);
+                var b = new Rect(center - width * .5f, UiHeight * .40f, width, 56);
                 FacilityConsole.Fill(b, new Color(.16f, .03f, .05f, .95f));
                 FacilityConsole.Fill(new Rect(b.x, b.y, b.width, 2), FacilityConsole.Red);
                 GUI.Label(b, $"{course.Fault}  ·  {Mathf.Max(0f, course.ResetTimer):0.0}s 后回到检查点（R 立即重开）", bannerStyle);
                 return;
             }
-            if (state == State.Finished)
+            if (state == State.Breakout)
             {
-                var b = new Rect(center - width * .5f, Screen.height * .42f, width, 52);
+                var b = new Rect(center - width * .5f, UiHeight * .40f, width, 56);
                 FacilityConsole.Fill(b, new Color(.03f, .12f, .11f, .95f));
                 FacilityConsole.Fill(new Rect(b.x, b.y, b.width, 2), MintColor);
-                GUI.Label(b, $"灰盒路线完成 · 用时 {course.Elapsed:0.0}s · R 重玩 / Esc 返回", bannerStyle);
+                GUI.Label(b, "终点双色门已破 · 冲出脱轨舱！", bannerStyle);
                 return;
+            }
+
+            float travel = course.Travel;
+            string guide = null;
+            if (state == State.Running)
+            {
+                if (travel < 18f) guide = "滚进带中文标签的槽位后松开方向键停 0.2 秒吸附；按住任意方向 0.2 秒可离开槽位";
+                else if (!hasCharged && travel >= 196f && travel < 246f) guide = "首充：两球同时坐进青色充能槽，一正一负才会持续回电（同号不充）";
+                else if (!hasFired && travel >= 310f && travel < 354f) guide = "进紫色炮位开火：A 仓正电炮（E）、B 仓负电炮（/），每发扣 10% 电量";
+                else if (travel >= 552f && travel < 608f) guide = "双色墙：正、负两处机关须在 1.5 秒内先后命中，单边只解锁一半";
+                else if (travel >= 706f && travel < 758f) guide = "裂纹障碍：按 左Shift / 右Ctrl 过载冲刺（扣 15%）撞碎，或变道绕开";
+                else if (travel >= 1132f && travel < 1186f) guide = "前方无路：两球同号同时坐进转向槽急转；转后打破终点双色门冲出";
+            }
+            if (guide != null)
+            {
+                var g = new Rect(center - width * .5f, UiHeight - 146, width, 36);
+                FacilityConsole.Fill(g, new Color(.035f, .065f, .10f, .88f));
+                FacilityConsole.Fill(new Rect(g.x, g.y, 3, g.height), FacilityConsole.Cyan);
+                GUI.Label(g, guide, bodyStyle);
             }
 
             var (hint, hintColor) = NextHint();
             if (hint == null) return;
-            var hintPanel = new Rect(center - width * .5f, Screen.height - 92, width, 40);
-            FacilityConsole.Fill(hintPanel, new Color(.035f, .065f, .10f, .9f));
+            var hintPanel = new Rect(center - width * .5f, UiHeight - 96, width, 42);
+            FacilityConsole.Fill(hintPanel, new Color(.035f, .065f, .10f, .92f));
             FacilityConsole.Fill(new Rect(hintPanel.x, hintPanel.y, 3, hintPanel.height), hintColor);
             GUI.Label(hintPanel, hint, hintStyle);
         }
 
         private (string text, Color color) NextHint()
         {
-            float t = course.Travel;
+            float travel = course.Travel;
             float best = float.MaxValue;
             string text = null;
             Color color = FacilityConsole.Muted;
 
-            foreach (var gate in DetachPodCourse.Gates)
+            foreach (DetachPodCourse.Gate gate in DetachPodCourse.Gates)
             {
-                float d = gate.Travel - t;
-                if (d < -1f || d > 34f || d >= best) continue;
+                float d = gate.Travel - travel;
+                if (d < -.5f || d > 38f || d >= best) continue;
                 best = d;
                 text = $"航道闸 {d:0}m · 须走{DetachPodCourse.LaneName(gate.Lane)}道（当前：{DetachPodCourse.LaneName(course.Lateral)}）";
                 color = FacilityConsole.Amber;
@@ -339,34 +411,53 @@ namespace PolarityFacility
             foreach (DetachPodCourse.Wall wall in course.Walls)
             {
                 if (wall.Open) continue;
-                float d = wall.Travel - t;
-                if (d < -1f || d > 34f || d >= best) continue;
+                float d = wall.Travel - travel;
+                if (d < -.5f || d > 38f || d >= best) continue;
                 best = d;
+                string name = DetachPodCourse.WallName(wall);
                 if (wall.Parts == 1)
                 {
-                    text = $"正电墙 {d:0}m · 需 A 球进 A 仓炮位按 E（正电炮）";
+                    text = $"{name} {d:0}m · 需 A 球进 A 仓炮位按 E（正电炮）";
                     color = PosColor;
                 }
                 else if (wall.Parts == 2)
                 {
-                    text = $"负电墙 {d:0}m · 需 B 球进 B 仓炮位按 /（负电炮）";
+                    text = $"{name} {d:0}m · 需 B 球进 B 仓炮位按 /（负电炮）";
                     color = NegColor;
                 }
                 else if (wall.Broken == 0)
                 {
-                    text = $"双色墙 {d:0}m · 正、负两处机关须在 {DetachPodCourse.DoubleWallWindow:0.0}s 内先后命中";
+                    text = $"{name} {d:0}m · 正、负两处机关须在 {DetachPodCourse.DoubleWallWindow:0.0}s 内先后命中";
                     color = FacilityConsole.Cyan;
                 }
                 else
                 {
-                    text = $"双色墙 · 已命中 1 处 · 窗口还剩 {wall.WindowLeft(course.Elapsed):0.0}s，另一球补炮";
+                    text = $"{name} · 已命中 1 处 · 窗口还剩 {wall.WindowLeft(course.Elapsed):0.0}s，另一球补炮";
                     color = FacilityConsole.Red;
                 }
             }
-            float finish = DetachPodCourse.FinishTravel - t;
-            if (finish >= -.5f && finish <= DetachPodCourse.SharpWarnDistance && finish < best)
+            foreach (DetachPodCourse.Crack crack in course.Cracks)
             {
-                text = $"前方无路 {finish:0}m · 两球同号坐进转向槽急转" + (course.SharpSteer ? "（已就绪）" : "");
+                if (!crack.Alive) continue;
+                float d = crack.Travel - travel;
+                if (d < -.5f || d > 38f || d >= best) continue;
+                bool inLane = course.InRange(crack, course.Lateral);
+                if (!inLane) continue;
+                best = d;
+                text = $"裂纹障碍 {d:0}m 挡在当前道 · 冲刺撞碎（左Shift / 右Ctrl）或变道绕开";
+                color = new Color(1f, .62f, .24f);
+            }
+            float sharp = DetachPodCourse.SharpTravel - travel;
+            if (!course.SharpTurned && sharp >= -.5f && sharp <= DetachPodCourse.SharpWarnDistance && sharp < best)
+            {
+                best = sharp;
+                text = $"前方无路 {sharp:0}m · 两球同号坐进转向槽急转" + (course.SharpSteer ? "（已就绪）" : "");
+                color = MintColor;
+            }
+            float finish = DetachPodCourse.FinishTravel - travel;
+            if (finish >= -.5f && finish <= 38f && finish < best)
+            {
+                text = course.SharpTurned ? $"冲向接收台 {finish:0}m · 落地结算" : $"终点双色门 {finish:0}m · 破门后冲出落地";
                 color = MintColor;
             }
             return (text, color);
@@ -375,9 +466,36 @@ namespace PolarityFacility
         private void DrawControls()
         {
             string controls = soloMode
-                ? "单人：WASD/方向键 移动 · Q 切极 · E 开火 · Tab 切换 A/B 球 · F2 双人 · R 重开 · Esc 返回"
-                : "A: WASD 移动 · Q 切极 · E 开火    B: 方向键 移动 · 右Shift 切极 · / 开火 · F2 单人 · R 重开 · Esc 返回";
-            GUI.Label(new Rect(0, Screen.height - 30, Screen.width, 24), controls, smallStyle);
+                ? "单人：WASD/方向键 移动 · Q 切极 · E 开火 · 左Shift 冲刺 · Tab 切换 A/B 球 · F2 双人 · R 重开 · Esc 返回"
+                : "A: WASD 移动 · Q 切极 · E 开火 · 左Shift 冲刺    B: 方向键 移动 · 右Shift 切极 · / 开火 · 右Ctrl 冲刺 · F2 单人 · R 重开";
+            GUI.Label(new Rect(0, UiHeight - 30, UiWidth, 24), controls, smallStyle);
+        }
+
+        private void DrawResult()
+        {
+            FacilityConsole.Fill(new Rect(0, 0, UiWidth, UiHeight), new Color(0f, 0f, 0f, .55f));
+            float w = 620, h = 356;
+            var panel = new Rect((UiWidth - w) * .5f, (UiHeight - h) * .5f, w, h);
+            FacilityConsole.Fill(panel, new Color(.035f, .07f, .105f, .97f));
+            FacilityConsole.Fill(new Rect(panel.x, panel.y, panel.width, 3), MintColor);
+            GUI.Label(new Rect(panel.x + 30, panel.y + 22, w - 60, 36), "脱轨舱 · 完成", titleStyle);
+            GUI.Label(new Rect(panel.x + 30, panel.y + 66, w - 60, 24),
+                $"2-1 起飞 → 2-6 脱轨舱冲出   ·   用时 {Mathf.FloorToInt(course.TotalTime / 60f):00}:{Mathf.Floor(course.TotalTime % 60f):00}（{course.TotalTime:0.0}s）", bodyStyle);
+            float y = panel.y + 106;
+            string[] lines =
+            {
+                $"剩余电量    {Mathf.CeilToInt(course.Energy)} / {DetachPodCourse.MaxEnergy:0}",
+                $"评价        {course.Grade}{((course.Faults == 0) ? "（全程无失误）" : $"（失误 {course.Faults} 次）")}",
+                $"贴边擦过    {course.NearMisses} 次（每次 +{DetachPodCourse.NearMissReward:0} 电量）",
+                $"撞碎裂纹    {course.CracksSmashed} / {course.Cracks.Length}    ·    过载冲刺 {course.DashesUsed} 次",
+                $"开炮        {course.ShotsFired} 发    ·    到达检查点 {course.CheckpointIndex} / {DetachPodCourse.Checkpoints.Length - 1}"
+            };
+            foreach (string line in lines)
+            {
+                GUI.Label(new Rect(panel.x + 36, y, w - 72, 28), line, resultStyle);
+                y += 32;
+            }
+            GUI.Label(new Rect(panel.x + 30, panel.y + h - 52, w - 60, 26), "R 重玩整关    Esc 返回选关", boldStyle);
         }
     }
 }

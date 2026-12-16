@@ -6,7 +6,7 @@
 
 - 五项独立机制演示已经实现。提交 `9876be0` 是这五项演示的玩法和美术基线，包含废弃磁力工厂美术、选关页、演示列表与实机预览图、试玩 HUD 和完成界面。
 - 「第 1 关 · 坍塌」接入了双人分屏实验室和小关一的短路线。主题、机制和后续路段的规划见[坍塌关卡策划案](docs/坍塌关卡策划案.md)。小关一的 7–10 分钟正式路线、小关二和小关三仍待开发。选关页的「第 2 关」保留为待制作入口。
-- 小关二《脱轨舱》灰盒原型已接入选关页「第 2 关 · 脱轨舱（灰盒）」（`Assets/Scenes/DetachPod.unity`）：3 槽位、电量、单/双色墙窗口、急转 6 段路线，默认**单人可测**（Tab 切操控球，F2 切双人键位）。规则与参数在 `DetachPodCourse.cs`，无头检查 `DetachPodProof.cs`，构建包 `Build/Windows-DetachPod`。设计依据见 `docs/workbuddy开发日志.md` 与修订稿。
+- 小关二《脱轨舱》原型已完成 v0.3 全要素实现，选关页「第 2 关 · 脱轨舱（原型）」（`Assets/Scenes/DetachPod.unity`）：6 段 1260m、3 槽位、电量/电池、单/双色墙 + 终点双色门、裂纹障碍 + 过载冲刺、贴边奖励、9 检查点、急转脱出与落地结算、程序化美术/6 段环境包/合成音效、默认单人可测（Tab 切球，F2 双人）。规则 `DetachPodCourse.cs`，检查与自动试玩 `DetachPodProof.cs`（T2-01～10 全 PASS + 自动通关），构建包 `Build/Windows-DetachPod`。设计见 `docs/小关二-脱轨舱-细化设计稿.md`。
 - 玩法原型强调发现机制后的可见回报。泵涌用「单次弹射滚回」和「积累速度后飞越断口」区分成败。磁吸攀壁用墙面、顶棚和切极落台打开另一颗球的路线。
 
 | 键 | 演示与原始场景 | 试玩目标 |
@@ -42,8 +42,8 @@
 | [FacilityConsole.cs](Assets/Scripts/FacilityConsole.cs)、[FacilityHud.cs](Assets/Scripts/FacilityHud.cs)、[FacilityCompletionMenu.cs](Assets/Scripts/FacilityCompletionMenu.cs) | 共用 IMGUI 绘制、试玩 HUD 与通关操作。 |
 | [MagnetRules.cs](Assets/Scripts/MagnetRules.cs)、[FacilityLevel.cs](Assets/Scripts/FacilityLevel.cs) | 磁力、锁定和牵制规则，以及前三项演示的物理、输入、出口与自动试玩。配重和磁轨各有独立机关组件。 |
 | [PumpSurgeDemo.cs](Assets/Scripts/PumpSurgeDemo.cs)、[MagneticClimbDemo.cs](Assets/Scripts/MagneticClimbDemo.cs) | 泵涌与攀壁各自的玩法控制器和自动验证。轨道、落台或路径尺寸在相应文件的顶部定义。 |
-| [DetachPodCourse.cs](Assets/Scripts/DetachPodCourse.cs)、[DetachPodFoundry.cs](Assets/Scripts/DetachPodFoundry.cs) | 小关二灰盒的纯模拟（路线、参数常量、槽位/电量/墙/检查点规则）与纯几何灰盒场景。 |
-| [DetachPodRun.cs](Assets/Scripts/DetachPodRun.cs)、[DetachPodProof.cs](Assets/Scripts/DetachPodProof.cs)、[DetachPodBuilder.cs](Assets/Editor/DetachPodBuilder.cs) | 灰盒控制器 / 单人可测（Tab 切换）与 HUD、T2 无头检查 + 自动试玩截图、场景重建与 Windows 构建菜单。 |
+| [DetachPodCourse.cs](Assets/Scripts/DetachPodCourse.cs)、[DetachPodFoundry.cs](Assets/Scripts/DetachPodFoundry.cs) | 小关二规则模拟（6 段路线/参数常量/槽位/电量/电池/冲刺/裂纹/墙/急转/终点门/检查点）与程序化美术场景（船体/槽位/闸墙/道具/背景/6 段环境包）。 |
+| [DetachPodRun.cs](Assets/Scripts/DetachPodRun.cs)、[DetachPodAudio.cs](Assets/Scripts/DetachPodAudio.cs)、[DetachPodProof.cs](Assets/Scripts/DetachPodProof.cs)、[DetachPodBuilder.cs](Assets/Editor/DetachPodBuilder.cs) | 控制器 + HUD/结算（单人 Tab 切球）、程序合成音效与分层氛围、T2 检查 + 自动试玩截图、场景重建与 Windows 构建菜单。 |
 | [FacilityArtBuilder.cs](Assets/Editor/FacilityArtBuilder.cs)、[FacilityFoundryDemos.cs](Assets/Editor/FacilityFoundryDemos.cs) | 工厂场景生成。前者负责入口、配重场景和共用美术，后者布置其余四个演示。 |
 | [FacilityBuilder.cs](Assets/Editor/FacilityBuilder.cs)、[EditorBuildSettings.asset](ProjectSettings/EditorBuildSettings.asset) | Windows 构建与编辑器场景登记。Windows 完整包使用生成后的工厂场景数组，编辑器构建设置登记菜单和原型场景。 |
 

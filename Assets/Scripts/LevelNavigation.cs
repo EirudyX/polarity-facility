@@ -362,7 +362,7 @@ namespace PolarityFacility
                 }
                 if (i == 1 && Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
                 {
-                    if (FacilityConsole.Action(row, Local("第 2 关 · 脱轨舱（灰盒）", "Level 2 · Detach Pod (graybox)"),
+                    if (FacilityConsole.Action(row, Local("第 2 关 · 脱轨舱（原型）", "Level 2 · Detach Pod (prototype)"),
                             "2", button, centered, false))
                         OpenDetachPod();
                     continue;

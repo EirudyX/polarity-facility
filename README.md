@@ -11,14 +11,15 @@
 - 双球接力处，两球保持负电，前球蓄力并在临近断口时释放，后球靠近提供排斥助力。前球落在接收区后点亮电场，后球保持负电滑入场区。按 R 从最近的检查点重试，Esc 返回选关页。
 - **Tools → Polarity Facility → Build Collapse Prototype for Windows** 构建至 `Build/Windows-Collapse`。路线尺寸和场区规则集中在 `Assets/Scripts/CollapseCourse.cs`，分屏与对白由 `CollapseRun` 管理。首版采用短路线连通所有机制，正式版的 7–10 分钟节奏见[坍塌关卡策划案](docs/坍塌关卡策划案.md)。
 
-## 小关二 · 脱轨舱（灰盒原型）
+## 小关二 · 脱轨舱（原型，v0.3 全要素实现）
 
-- 灰盒场景 `Assets/Scenes/DetachPod.unity`。从选关页点「第 2 关 · 脱轨舱（灰盒）」或按 `2` 进入，`Enter` 开始。
-- **默认单人可测**：同一套按键只控「当前操控球」（WASD 移动、Q 切极、E 开火），`Tab` 在 A 球与 B 球之间切换；`F2` 切到双人并行键位（A: WASD/Q/E，B: 方向键移动、右 Shift 切极、`/` 开火）。`R` 重开，`Esc` 返回选关。
-- 槽位有中文世界标签并按类型分色：青色 = 充能槽、橙色 = 转向槽、紫色 = 炮位。滚进槽位后松开方向键停 0.2 秒吸附；吸附后按住**任意方向** 0.2 秒脱槽，走出槽位范围前不会被重新吸回。
-- 规则：充能槽需两球同槽且一正一负才回电（同号不充并提示）；转向槽正电左变道、负电右变道，双球同号 = 急转；A 仓固定正电炮、B 仓固定负电炮，每发扣 10% 电量；双色墙两处机关须在 1.5 秒窗口内先后命中；电量耗尽、擦到航道闸、撞墙或未急转都会回到最近检查点。
-- 参数与路线集中在 `Assets/Scripts/DetachPodCourse.cs` 顶部（全部为待标定初值）；灰盒场景 `DetachPodFoundry.cs`，控制器与 HUD `DetachPodRun.cs`，无头检查 `DetachPodProof.cs`。
-- 编辑器：**Tools → Polarity Facility → Rebuild Detach Pod Scene** / **Build Detach Pod for Windows**；**Physics Lab** 可单跑 T2 规则检查。构建后可用 PowerShell 跑自动验证与截图：
+- 场景 `Assets/Scenes/DetachPod.unity`。从选关页点「第 2 关 · 脱轨舱（原型）」或按 `2` 进入，`Enter` 开始。六段共 1260m：2-1 起飞 → 2-2 首充 → 2-3 单色墙 → 2-4 双色墙 ★ → 2-5 混合压力 → 2-6 急转脱出（终点双色门破门 → 落地结算）。
+- **默认单人可测**：同一套按键控「当前操控球」——WASD 移动、Q 切极、E 开火、`左 Shift` 过载冲刺，`Tab` 在 A / B 球之间切换；`F2` 切到双人并行键位（A: WASD/Q/E/左 Shift，B: 方向键/右 Shift/`/`/右 Ctrl）。`R` 重开，`M` 静音，`Esc` 返回选关。
+- 槽位按类型分色并有中文世界标签：青色 = 充能槽、橙色 = 转向槽、紫色 = 炮位。滚进槽位松开方向键停 0.2 秒吸附；按住**任意方向** 0.2 秒脱槽，走出槽位范围前不再吸回。
+- 规则：充能槽两球异号同槽回电（同号提示不充、单球不回）；转向槽正电左变道、负电右变道，双球同号急转；A 仓固定正电炮、B 仓固定负电炮，每发扣 10% 电量；双色墙两处机关须在 1.5 秒窗口内先后命中；**电池**经过即 +50%（封顶 100）；**裂纹障碍**需按 `左 Shift / 右 Ctrl` 过载冲刺（扣 15%）撞碎或变道绕开；**贴边擦过**闸门（离道 0.20–0.45）奖励 +2 电量；电量耗尽、擦闸、撞墙、撞裂纹、未急转都会回最近检查点（9 个检查点）；破终点门后落地结算（用时 / 剩余电量 / S·A·B 评价）。
+- 程序合成音效（入槽咔哒、电弧嗡鸣、开炮、破门、警报等）与随段叠层的氛围底乐；6 段环境包（环境光/雾/主光按段过渡，2-6 末段由暗窄转亮阔）；HUD 按 1280×720 布局等比缩放。
+- 参数与路线集中在 `Assets/Scripts/DetachPodCourse.cs` 顶部（初值待试玩标定）；程序化美术与场景 `DetachPodFoundry.cs`，控制器与 HUD `DetachPodRun.cs`，音频 `DetachPodAudio.cs`，无头检查与自动试玩 `DetachPodProof.cs`。设计见 `docs/小关二-脱轨舱-细化设计稿.md`（v0.3）。
+- 编辑器：**Tools → Polarity Facility → Rebuild Detach Pod Scene** / **Build Detach Pod for Windows**；**Physics Lab** 可单跑 T2 规则检查（T2-01～T2-10）。构建后可用 PowerShell 跑自动通关验证与截图：
 
 ```powershell
 $prefix = Join-Path $env:TEMP 'detach-proof'

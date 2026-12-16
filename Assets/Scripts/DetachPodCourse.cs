@@ -2,46 +2,57 @@ using UnityEngine;
 
 namespace PolarityFacility
 {
-    // 《脱轨舱》小关二灰盒规则模拟：不依赖 Unity 渲染，可无头验证。
-    // 局部坐标 (x = 舱内左右、y = 船头方向)；航程 Travel 沿船头方向自动前进。
-    // 所有数值均为灰盒初值，待试玩标定（修订稿 §2.7）。
+    // 《脱轨舱》小关二模拟层：纯规则，不依赖 Unity 渲染，可无头验证。
+    // 舱内局部坐标 (x = 左右、y = 船头方向)；航程 Travel 沿船头方向自动前进。
+    // 数值为 v0.3 细化稿初值，集中在本文件顶部。
     internal sealed class DetachPodCourse
     {
-        // ── 灰盒可调参数 ────────────────────────────────────────────────
+        // ── 可调参数 ────────────────────────────────────────────────────
         internal const float MaxEnergy = 100f;
-        internal const float ShotCost = 10f;          // 开炮扣最大电量 10%
-        internal const float DrainPerSecond = 1.6f;   // 未充电时每秒耗电（待标定）
-        internal const float ChargePerSecond = 24f;   // 双球异号同槽时每秒回电
-        internal const float LowEnergy = 20f;         // 低电预警阈值
-        internal const float ShipSpeed = 5f;          // 航线自动前进速度
-        internal const float SteerSpeed = 1.6f;       // 转向槽横向变道速度（横向单位/秒）
-        internal const float LaneSpan = 1f;           // 横向变道范围 [-1, +1]
-        internal const float LaneOffset = 2.2f;       // 一条航道对应的世界横向偏移
-        internal const float GateTolerance = .45f;    // 过闸允许的横向偏差
-        internal const float SlotSettleTime = .2f;    // 入槽坐稳时间
-        internal const float SlotReleaseTime = .2f;   // 按住离槽方向脱槽时间
-        internal const float BallRadius = .42f;       // 球半径（灰盒表现用）
-        internal const float SlotRadius = .45f;       // 槽心捕获半径
-        internal const float BallSpeed = 4.2f;        // 舱内滚动速度
-        internal const float CannonCooldown = .35f;   // 开炮冷却
-        internal const float CannonRange = 30f;       // 炮可命中的前方墙距
-        internal const float DoubleWallWindow = 1.5f; // 双色墙窗口 W
-        internal const float ChargePulse = .6f;       // 同号充能失败的短提示时长
-        internal const float CabinHalfWidth = 1.15f;  // 舱内横向边界
-        internal const float CabinHalfLength = 3.3f;  // 舱内纵向边界
-        internal const float CabinOffset = 1.7f;      // 两船仓中心距船体中线的距离
-        internal const float FinishTravel = 205f;     // 急转判定点 / 终点
-        internal const float DeadEndTravel = 207.5f;  // 死路墙位置（视觉）
-        internal const float SharpWarnDistance = 22f; // 急转提前预警距离
-        internal const float AutoResetDelay = 1.1f;   // 失败后自动回检查点等待时间
+        internal const float ShotCost = 10f;           // 每炮扣最大电量 10%
+        internal const float DrainPerSecond = 1.6f;    // 未充电时每秒耗电
+        internal const float ChargePerSecond = 24f;    // 双球异号同槽每秒回电
+        internal const float LowEnergy = 20f;          // 低电预警阈值
+        internal const float DashCost = 15f;           // 过载冲刺耗电
+        internal const float DashSpeed = 9f;           // 冲刺时船速
+        internal const float DashTime = .4f;           // 冲刺持续
+        internal const float DashCooldown = 3f;        // 冲刺冷却
+        internal const float BatteryBonus = 50f;       // 电池回电（封顶 100）
+        internal const float NearMissEdge = .20f;      // 贴边区间下界（上界 = GateTolerance）
+        internal const float NearMissReward = 2f;      // 贴边奖励电量
+        internal const float ShipSpeed = 5f;
+        internal const float SteerSpeed = 1.6f;
+        internal const float LaneSpan = 1f;
+        internal const float LaneOffset = 2.2f;        // 一条航道对应的世界横向偏移
+        internal const float GateTolerance = .45f;
+        internal const float SlotSettleTime = .2f;
+        internal const float SlotReleaseTime = .2f;
+        internal const float BallRadius = .42f;
+        internal const float SlotRadius = .45f;
+        internal const float BallSpeed = 4.2f;
+        internal const float CannonCooldown = .35f;
+        internal const float CannonRange = 30f;
+        internal const float DoubleWallWindow = 1.5f;
+        internal const float ChargePulse = .6f;
+        internal const float CabinHalfWidth = 1.15f;
+        internal const float CabinHalfLength = 3.3f;
+        internal const float CabinOffset = 1.7f;
+        internal const float FinishTravel = 1260f;     // 落地 / 结算
+        internal const float DeadEndTravel = 1264f;    // 死路视觉墙
+        internal const float SharpTravel = 1180f;      // 急转判定点
+        internal const float SharpWarnDistance = 25f;  // 急转提前预警距离
+        internal const float AutoResetDelay = 1.1f;
+        internal const float CrackHalfWidth = .72f;    // 裂纹障碍挡道半宽（横向单位）
 
         internal const int SlotCharge = 0, SlotSteer = 1, SlotCannon = 2;
         internal static readonly Vector2 ChargeSlot = new Vector2(-.85f, -2.4f);
         internal static readonly Vector2 SteerSlot = new Vector2(.85f, 0f);
         internal static readonly Vector2 CannonSlot = new Vector2(0f, 2.9f);
+        internal static readonly Vector2 HomeSlot = new Vector2(0f, -.8f);
 
         internal static Vector2 SlotCenter(int slot) =>
-            slot == SlotCharge ? ChargeSlot : slot == SlotSteer ? SteerSlot : CannonSlot;
+            slot == SlotCharge ? ChargeSlot : slot == SlotSteer ? SteerSlot :
+            slot == SlotCannon ? CannonSlot : HomeSlot;
 
         internal static Vector2 SlotOutward(int slot)
         {
@@ -49,31 +60,51 @@ namespace PolarityFacility
             return at.sqrMagnitude > .0001f ? at.normalized : Vector2.up;
         }
 
-        // 航道闸：通过时横向必须落在 Lane 航道（-1 左 / 0 中 / +1 右）容忍范围内。
+        // ── 路线 ────────────────────────────────────────────────────────
         internal readonly struct Gate
         {
-            internal readonly float Travel;
-            internal readonly float Lane;
+            internal readonly float Travel, Lane;
             internal Gate(float travel, float lane) { Travel = travel; Lane = lane; }
         }
 
+        // 闸：开放道（-1 左 / 0 中 / +1 右）。
         internal static readonly Gate[] Gates =
         {
-            new Gate(24f, -1f),
-            new Gate(44f, 1f),
-            new Gate(172f, -1f)
+            new Gate(24f, -1f), new Gate(48f, 1f), new Gate(76f, -1f), new Gate(104f, 1f),
+            new Gate(132f, -1f), new Gate(162f, 1f),                                    // 2-1 起飞
+            new Gate(706f, -1f),                                                         // 2-5 拍1
+            new Gate(806f, 1f), new Gate(832f, 0f),                                      // 2-5 拍2
+            new Gate(1006f, -1f),                                                        // 2-5 拍3
+            new Gate(1076f, 1f)                                                          // 2-6
         };
+
+        internal enum WallKind { Block, FinalGate }
 
         // 墙：Parts 位掩码 1 = 正电机关、2 = 负电机关、3 = 双色墙。
-        internal static readonly (float Travel, int Parts)[] WallSpecs =
+        internal static readonly (float Travel, int Parts, WallKind Kind)[] WallSpecs =
         {
-            (92f, 1),
-            (112f, 2),
-            (132f, 3),
-            (184f, 2)
+            (340f, 1, WallKind.Block), (425f, 2, WallKind.Block),
+            (480f, 1, WallKind.Block), (505f, 2, WallKind.Block),
+            (600f, 3, WallKind.Block),                                                     // 2-4 双色墙 ★
+            (736f, 1, WallKind.Block), (858f, 2, WallKind.Block), (940f, 3, WallKind.Block), // 2-5
+            (1106f, 2, WallKind.Block),                                                    // 2-6
+            (1225f, 3, WallKind.FinalGate)                                                 // 终点双色门
         };
 
-        internal static readonly float[] Checkpoints = { 0f, 72f, 116f, 142f };
+        // 裂纹障碍（仅冲刺可撞碎；否则须绕开）：2-5 喘息窗前。
+        internal static readonly (float Travel, float Lane)[] CrackSpecs =
+        {
+            (748f, -1f), (872f, 0f), (1016f, -1f)
+        };
+
+        internal static readonly float[] BatterySpecs = { 300f, 886f };
+        internal static readonly float[] Checkpoints = { 0f, 190f, 310f, 370f, 455f, 540f, 680f, 780f, 910f, 1050f };
+        internal static readonly float[] ChargeWindows = { 230f, 280f, 395f, 565f, 760f, 886f, 1030f, 1130f };
+        // 场景分段边界：2-1 / 2-2 / 2-3 / 2-4 / 2-5 / 2-6
+        internal static readonly float[] ZoneBounds = { 0f, 190f, 310f, 540f, 680f, 1050f, 1260f };
+        internal static readonly string[] ZoneNames = { "2-1 起飞", "2-2 首充", "2-3 单色墙", "2-4 双色墙", "2-5 混合压力", "2-6 急转脱出" };
+
+        internal enum FaultKind { None, Energy, Gate, Wall, Sharp, Crack }
 
         internal sealed class Wall
         {
@@ -81,10 +112,22 @@ namespace PolarityFacility
             internal int Parts, Broken;
             internal float FirstHit;
             internal bool Open;
+            internal WallKind Kind;
             internal bool HalfOpen => !Open && Broken != 0 && Broken != Parts;
-            internal int NeedSecond => Parts == 3 && Broken != 0 && !Open ? 1 : 0;
             internal float WindowLeft(float elapsed) =>
                 !Open && Broken != 0 ? Mathf.Max(0f, DoubleWallWindow - (elapsed - FirstHit)) : 0f;
+        }
+
+        internal sealed class Crack
+        {
+            internal float Travel, Lane;
+            internal bool Alive = true;
+        }
+
+        internal sealed class Battery
+        {
+            internal float Travel;
+            internal bool Taken;
         }
 
         internal sealed class Ball
@@ -94,27 +137,29 @@ namespace PolarityFacility
             internal int Slot = -1;
             internal int Candidate = -1;
             internal float Dwell, Release, Cooldown;
-            internal bool CanSnap = true; // 离开槽位范围后重新允许吸附
+            internal bool CanSnap = true; // 走出槽位范围前不再吸附
             internal bool Snapped => Slot >= 0;
         }
 
         internal readonly struct Input
         {
             internal readonly Vector2 Move;
-            internal readonly bool Flip, Fire;
-            internal Input(Vector2 move, bool flip = false, bool fire = false)
+            internal readonly bool Flip, Fire, Dash;
+            internal Input(Vector2 move, bool flip = false, bool fire = false, bool dash = false)
             {
-                Move = move; Flip = flip; Fire = fire;
+                Move = move; Flip = flip; Fire = fire; Dash = dash;
             }
         }
 
-        internal enum FaultKind { None, Energy, Gate, Wall, Sharp }
-
+        // ── 状态 ────────────────────────────────────────────────────────
         internal readonly Ball[] Balls = { new Ball(), new Ball() };
         internal Wall[] Walls = new Wall[0];
+        internal Crack[] Cracks = new Crack[0];
+        internal Battery[] Batteries = new Battery[0];
         internal float Travel, Energy, Lateral, Elapsed;
-        internal bool Charging, ChargeMismatch, Finished;
-        internal float MismatchPulse;
+        internal bool Charging, ChargeMismatch, Finished, SharpTurned;
+        internal float MismatchPulse, NearMissPulse, BatteryPulse, DashDenyPulse;
+        internal float DashTimer, DashLeft;
         internal int SteerDirection;
         internal string Fault;
         internal FaultKind FaultType;
@@ -122,22 +167,70 @@ namespace PolarityFacility
         internal int CheckpointIndex;
         internal float CheckpointEnergy;
         internal int CheckpointWallMask;
+        internal int ShotsFired, NearMisses, CracksSmashed, DashesUsed, Faults;
+        internal float SharpTurnedAt = -1f;
+        internal float TotalTime;
 
         internal DetachPodCourse() => Reset();
 
         internal bool SharpSteer =>
             Balls[0].Slot == SlotSteer && Balls[1].Slot == SlotSteer && Balls[0].Charge == Balls[1].Charge;
 
+        internal bool InRange(Crack crack, float lateral) => Mathf.Abs(lateral - crack.Lane) <= CrackHalfWidth;
+
+        internal bool DashDenied => DashDenyPulse > 0f;
+
+        internal int BatteriesTaken
+        {
+            get
+            {
+                int count = 0;
+                foreach (Battery battery in Batteries) if (battery.Taken) count++;
+                return count;
+            }
+        }
+
+        internal int ZoneIndex
+        {
+            get
+            {
+                for (int i = ZoneBounds.Length - 2; i >= 0; i--)
+                    if (Travel >= ZoneBounds[i]) return i;
+                return 0;
+            }
+        }
+
+        internal string Grade
+        {
+            get
+            {
+                if (!Finished) return "-";
+                if (Energy >= 50f && Faults == 0) return "S";
+                if (Energy >= 30f) return "A";
+                return "B";
+            }
+        }
+
         internal void Reset()
         {
-            Travel = 0f; Energy = MaxEnergy; Lateral = 0f; Elapsed = 0f;
-            Finished = false; Charging = false; ChargeMismatch = false; MismatchPulse = 0f;
+            Travel = 0f; Energy = MaxEnergy; Lateral = 0f; Elapsed = 0f; TotalTime = 0f;
+            Finished = false; SharpTurned = false; SharpTurnedAt = -1f;
+            Charging = false; ChargeMismatch = false;
+            MismatchPulse = NearMissPulse = BatteryPulse = DashDenyPulse = 0f;
+            DashTimer = 0f; DashLeft = 0f;
             SteerDirection = 0;
             Fault = null; FaultType = FaultKind.None; ResetTimer = 0f;
             CheckpointIndex = 0; CheckpointEnergy = MaxEnergy; CheckpointWallMask = 0;
+            ShotsFired = NearMisses = CracksSmashed = DashesUsed = Faults = 0;
             Walls = new Wall[WallSpecs.Length];
             for (int i = 0; i < Walls.Length; i++)
-                Walls[i] = new Wall { Travel = WallSpecs[i].Travel, Parts = WallSpecs[i].Parts };
+                Walls[i] = new Wall { Travel = WallSpecs[i].Travel, Parts = WallSpecs[i].Parts, Kind = WallSpecs[i].Kind };
+            Cracks = new Crack[CrackSpecs.Length];
+            for (int i = 0; i < Cracks.Length; i++)
+                Cracks[i] = new Crack { Travel = CrackSpecs[i].Travel, Lane = CrackSpecs[i].Lane };
+            Batteries = new Battery[BatterySpecs.Length];
+            for (int i = 0; i < Batteries.Length; i++)
+                Batteries[i] = new Battery { Travel = BatterySpecs[i] };
             PlaceBalls();
         }
 
@@ -147,17 +240,24 @@ namespace PolarityFacility
             Energy = Mathf.Max(CheckpointEnergy, 0f);
             Lateral = 0f;
             Elapsed = 0f;
-            Finished = false; Charging = false; ChargeMismatch = false; MismatchPulse = 0f;
+            Finished = false; SharpTurned = false; SharpTurnedAt = -1f;
+            Charging = false; ChargeMismatch = false;
+            MismatchPulse = NearMissPulse = BatteryPulse = DashDenyPulse = 0f;
+            DashTimer = 0f; DashLeft = 0f;
             SteerDirection = 0;
             Fault = null; FaultType = FaultKind.None; ResetTimer = 0f;
+            // 检查点记录“到达那一刻”的墙状态；提前打掉的墙保持打开。
             for (int i = 0; i < Walls.Length; i++)
             {
-                // 检查点记录的是“到达检查点那一刻”的墙状态，提前打掉的墙复位后仍保持打开。
                 bool open = (CheckpointWallMask & (1 << i)) != 0;
                 Walls[i].Open = open;
                 Walls[i].Broken = open ? Walls[i].Parts : 0;
                 Walls[i].FirstHit = 0f;
             }
+            for (int i = 0; i < Cracks.Length; i++)
+                Cracks[i].Alive = Cracks[i].Travel > Travel;
+            for (int i = 0; i < Batteries.Length; i++)
+                Batteries[i].Taken = Batteries[i].Travel < Travel;
             PlaceBalls();
         }
 
@@ -189,7 +289,13 @@ namespace PolarityFacility
 
             float previousTravel = Travel;
             Elapsed += dt;
+            TotalTime += dt;
             MismatchPulse = Mathf.Max(0f, MismatchPulse - dt);
+            NearMissPulse = Mathf.Max(0f, NearMissPulse - dt);
+            BatteryPulse = Mathf.Max(0f, BatteryPulse - dt);
+            DashDenyPulse = Mathf.Max(0f, DashDenyPulse - dt);
+            DashLeft = Mathf.Max(0f, DashLeft - dt);
+            DashTimer = Mathf.Max(0f, DashTimer - dt);
             for (int i = 0; i < Balls.Length; i++)
                 Balls[i].Cooldown = Mathf.Max(0f, Balls[i].Cooldown - dt);
 
@@ -197,11 +303,11 @@ namespace PolarityFacility
             if (inputA.Flip) Balls[0].Charge = -Balls[0].Charge;
             if (inputB.Flip) Balls[1].Charge = -Balls[1].Charge;
 
-            // 球在舱内滚动 / 进出槽
+            // 舱内滚动 / 进出槽
             MoveBall(Balls[0], inputA, dt);
             MoveBall(Balls[1], inputB, dt);
 
-            // 充能槽：持续状态，位置激活；必须双球异号
+            // 充能槽：位置激活，双球异号同槽才回电
             bool bothCharge = Balls[0].Slot == SlotCharge && Balls[1].Slot == SlotCharge;
             bool oppositePair = bothCharge && Balls[0].Charge != Balls[1].Charge;
             ChargeMismatch = bothCharge && Balls[0].Charge == Balls[1].Charge;
@@ -215,6 +321,10 @@ namespace PolarityFacility
                 Fail(FaultKind.Energy, "电量耗尽 · 失控坠落");
                 return;
             }
+
+            // 过载冲刺（槽外按冲刺键；扣 15%，0.4s 提速，3s 冷却）
+            if (inputA.Dash) TryDash(Balls[0]);
+            if (inputB.Dash) TryDash(Balls[1]);
 
             // 转向槽：正 = 左变道、负 = 右变道；双球同号 = 急转；异号或无球 = 直行
             SteerDirection = SteerDirectionNow();
@@ -232,20 +342,28 @@ namespace PolarityFacility
             if (inputA.Fire) Fire(Balls[0], 0);
             if (inputB.Fire) Fire(Balls[1], 1);
 
-            Travel += ShipSpeed * dt;
+            bool dashing = DashTimer > 0f;
+            Travel += (dashing ? DashSpeed : ShipSpeed) * dt;
 
-            // 过闸
+            // 过闸：偏差 > 0.45 擦闸；0.20–0.45 贴边擦过 +2 电量
             foreach (Gate gate in Gates)
             {
-                if (previousTravel < gate.Travel && Travel >= gate.Travel &&
-                    Mathf.Abs(Lateral - gate.Lane) > GateTolerance)
+                if (previousTravel >= gate.Travel || Travel < gate.Travel) continue;
+                float diff = Mathf.Abs(Lateral - gate.Lane);
+                if (diff > GateTolerance)
                 {
                     Fail(FaultKind.Gate, $"擦到航道闸 · 须在{LaneName(gate.Lane)}道");
                     return;
                 }
+                if (diff >= NearMissEdge)
+                {
+                    Energy = Mathf.Min(MaxEnergy, Energy + NearMissReward);
+                    NearMisses++;
+                    NearMissPulse = .5f;
+                }
             }
 
-            // 撞墙
+            // 撞墙 / 终点门
             foreach (Wall wall in Walls)
             {
                 if (previousTravel < wall.Travel && Travel >= wall.Travel && !wall.Open)
@@ -255,33 +373,68 @@ namespace PolarityFacility
                 }
             }
 
-            if (!Finished)
+            // 裂纹障碍：冲刺中撞碎，否则撞上失败
+            foreach (Crack crack in Cracks)
             {
-                for (int i = Checkpoints.Length - 1; i >= 0; i--)
+                if (!crack.Alive || previousTravel >= crack.Travel || Travel < crack.Travel) continue;
+                if (!InRange(crack, Lateral)) continue;
+                if (dashing)
                 {
-                    if (i <= CheckpointIndex || Travel < Checkpoints[i]) continue;
-                    CheckpointIndex = i;
-                    CheckpointEnergy = Mathf.Max(Energy, LowEnergy);
-                    int mask = 0;
-                    for (int w = 0; w < Walls.Length; w++)
-                        if (Walls[w].Open) mask |= 1 << w;
-                    CheckpointWallMask = mask;
-                    break;
+                    crack.Alive = false;
+                    CracksSmashed++;
+                }
+                else
+                {
+                    Fail(FaultKind.Crack, "撞上裂纹障碍 · 用冲刺撞碎或变道绕开");
+                    return;
                 }
             }
 
-            if (Travel >= FinishTravel)
+            // 电池：经过即拾取
+            foreach (Battery battery in Batteries)
             {
-                if (SharpSteer) Finished = true;
-                else Fail(FaultKind.Sharp, "前方无路 · 两球同号进入转向槽急转");
+                if (battery.Taken || previousTravel >= battery.Travel || Travel < battery.Travel) continue;
+                battery.Taken = true;
+                Energy = Mathf.Min(MaxEnergy, Energy + BatteryBonus);
+                BatteryPulse = .7f;
             }
+
+            // 急转判定：两球同号坐进转向槽
+            if (!SharpTurned && previousTravel < SharpTravel && Travel >= SharpTravel)
+            {
+                if (!SharpSteer)
+                {
+                    Fail(FaultKind.Sharp, "前方无路 · 两球同号进入转向槽急转");
+                    return;
+                }
+                SharpTurned = true;
+                SharpTurnedAt = Elapsed;
+            }
+
+            // 检查点
+            for (int i = Checkpoints.Length - 1; i >= 0; i--)
+            {
+                if (i <= CheckpointIndex || Travel < Checkpoints[i]) continue;
+                CheckpointIndex = i;
+                CheckpointEnergy = Mathf.Max(Energy, LowEnergy);
+                int mask = 0;
+                for (int w = 0; w < Walls.Length; w++)
+                    if (Walls[w].Open) mask |= 1 << w;
+                CheckpointWallMask = mask;
+                break;
+            }
+
+            if (Travel >= FinishTravel) Finished = true;
         }
 
         internal static string LaneName(float lane) =>
             lane < -.5f ? "左" : lane > .5f ? "右" : "中";
 
-        internal static string WallName(Wall wall) =>
-            wall.Parts == 1 ? "正电墙" : wall.Parts == 2 ? "负电墙" : "双色墙";
+        internal static string WallName(Wall wall)
+        {
+            if (wall.Kind == WallKind.FinalGate) return "终点双色门";
+            return wall.Parts == 1 ? "正电墙" : wall.Parts == 2 ? "负电墙" : "双色墙";
+        }
 
         private int SteerDirectionNow()
         {
@@ -305,7 +458,7 @@ namespace PolarityFacility
                 ball.Position = SlotCenter(ball.Slot);
                 ball.Dwell = 0f;
                 ball.Candidate = -1;
-                // 脱槽：按住任意方向 0.2 秒即可离开（不限定“向外”方向，避免按想去方向反而出不来）
+                // 脱槽：按住任意方向 0.2 秒即可离开（不限定“向外”方向）
                 if (!halted)
                 {
                     ball.Release += dt;
@@ -364,12 +517,24 @@ namespace PolarityFacility
             }
         }
 
+        private void TryDash(Ball ball)
+        {
+            if (ball.Slot >= 0) return; // 槽内不可冲刺
+            if (DashLeft > 0f || DashTimer > 0f) { DashDenyPulse = .5f; return; }
+            if (Energy < DashCost) { DashDenyPulse = .5f; return; }
+            Energy -= DashCost;
+            DashTimer = DashTime;
+            DashLeft = DashCooldown;
+            DashesUsed++;
+        }
+
         private void Fire(Ball ball, int cabin)
         {
             if (ball.Slot != SlotCannon || ball.Cooldown > 0f) return;
             if (Energy < ShotCost) return;
             Energy -= ShotCost;
             ball.Cooldown = CannonCooldown;
+            ShotsFired++;
             int bit = cabin == 0 ? 1 : 2;
             Wall target = null;
             float nearest = float.MaxValue;
@@ -400,9 +565,11 @@ namespace PolarityFacility
             Fault = message;
             FaultType = kind;
             ResetTimer = AutoResetDelay;
+            Faults++;
             Charging = false;
             ChargeMismatch = false;
             SteerDirection = 0;
+            DashTimer = 0f;
         }
     }
 }
