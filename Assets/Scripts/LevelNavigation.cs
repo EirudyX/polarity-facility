@@ -124,6 +124,12 @@ namespace PolarityFacility
                 OpenCollapse();
                 yield break;
             }
+            if (Array.IndexOf(args, "-detachProof") >= 0 &&
+                Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
+            {
+                OpenDetachPod();
+                yield break;
+            }
             int proof = Array.IndexOf(args, "-facilityProof");
             if (Array.IndexOf(args, "-facilityCampaign") < 0 || proof < 0 || proof + 1 >= args.Length) yield break;
 
@@ -229,6 +235,8 @@ namespace PolarityFacility
             {
                 if (Input.GetKeyDown(KeyCode.D) && Application.CanStreamedLevelBeLoaded(Demos[0].Scene)) ShowDemoList();
                 else if (Input.GetKeyDown(KeyCode.Alpha1)) OpenCollapse();
+                else if (Input.GetKeyDown(KeyCode.Alpha2) &&
+                         Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName)) OpenDetachPod();
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -259,6 +267,12 @@ namespace PolarityFacility
         {
             if (Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
                 SceneManager.LoadScene(CollapseRun.SceneName);
+        }
+
+        private static void OpenDetachPod()
+        {
+            if (Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
+                SceneManager.LoadScene(DetachPodRun.SceneName);
         }
 
         private void ShowLevelSelect()
@@ -344,6 +358,13 @@ namespace PolarityFacility
                     if (FacilityConsole.Action(row, Local("第 1 关 · 坍塌", "Level 1 · Collapse"),
                             "1", button, centered, false))
                         OpenCollapse();
+                    continue;
+                }
+                if (i == 1 && Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
+                {
+                    if (FacilityConsole.Action(row, Local("第 2 关 · 脱轨舱（灰盒）", "Level 2 · Detach Pod (graybox)"),
+                            "2", button, centered, false))
+                        OpenDetachPod();
                     continue;
                 }
                 FacilityConsole.Panel(row, true);

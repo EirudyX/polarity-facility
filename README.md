@@ -11,6 +11,19 @@
 - 双球接力处，两球保持负电，前球蓄力并在临近断口时释放，后球靠近提供排斥助力。前球落在接收区后点亮电场，后球保持负电滑入场区。按 R 从最近的检查点重试，Esc 返回选关页。
 - **Tools → Polarity Facility → Build Collapse Prototype for Windows** 构建至 `Build/Windows-Collapse`。路线尺寸和场区规则集中在 `Assets/Scripts/CollapseCourse.cs`，分屏与对白由 `CollapseRun` 管理。首版采用短路线连通所有机制，正式版的 7–10 分钟节奏见[坍塌关卡策划案](docs/坍塌关卡策划案.md)。
 
+## 小关二 · 脱轨舱（灰盒原型）
+
+- 灰盒场景 `Assets/Scenes/DetachPod.unity`。从选关页点「第 2 关 · 脱轨舱（灰盒）」或按 `2` 进入，`Enter` 开始。
+- **默认单人可测**：同一套按键只控「当前操控球」（WASD 移动、Q 切极、E 开火），`Tab` 在 A 球与 B 球之间切换；`F2` 切到双人并行键位（A: WASD/Q/E，B: 方向键移动、右 Shift 切极、`/` 开火）。`R` 重开，`Esc` 返回选关。
+- 规则：滚进侧壁发光凹槽后松开方向键停 0.2 秒吸附，按住离槽方向 0.2 秒脱槽。充能槽需两球同槽且一正一负才回电（同号不充并提示）；转向槽正电左变道、负电右变道，双球同号 = 急转；A 仓固定正电炮、B 仓固定负电炮，每发扣 10% 电量；双色墙两处机关须在 1.5 秒窗口内先后命中；电量耗尽、擦到航道闸、撞墙或未急转都会回到最近检查点。
+- 参数与路线集中在 `Assets/Scripts/DetachPodCourse.cs` 顶部（全部为待标定初值）；灰盒场景 `DetachPodFoundry.cs`，控制器与 HUD `DetachPodRun.cs`，无头检查 `DetachPodProof.cs`。
+- 编辑器：**Tools → Polarity Facility → Rebuild Detach Pod Scene** / **Build Detach Pod for Windows**；**Physics Lab** 可单跑 T2 规则检查。构建后可用 PowerShell 跑自动验证与截图：
+
+```powershell
+$prefix = Join-Path $env:TEMP 'detach-proof'
+& .\Build\Windows-DetachPod\PolarityFacility.exe -detachProof $prefix -logFile "$prefix.log"
+```
+
 ## 配重试验场美术样板
 
 - 运行 `Build/Windows-FoundryPreview/PolarityFacility.exe` 进入独立样板。按 Enter 开始，A 球用 WASD 和 Q，B 球用方向键和右 Shift，按 R 重试。

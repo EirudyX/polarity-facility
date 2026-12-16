@@ -19,6 +19,11 @@ namespace PolarityFacility
                 try { Verify(); result="PASS 7/7"; }
                 catch(Exception error) { result=error.Message; }
             }
+            if(GUILayout.Button("Run Detach Pod graybox checks (T2)"))
+            {
+                try { DetachPodRun.VerifyDetachPod(); result="PASS detach pod"; }
+                catch(Exception error) { result=error.Message; }
+            }
             EditorGUILayout.HelpBox(result,MessageType.None);
         }
         public static void Verify()

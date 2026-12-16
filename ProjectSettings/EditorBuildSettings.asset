@@ -26,5 +26,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CollapseRun.unity
     guid: f430cd14c8f243218a201886f364dfb5
+  - enabled: 1
+    path: Assets/Scenes/DetachPod.unity
+    guid: ae6d851b34ad0ec478182c307455284d
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
