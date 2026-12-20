@@ -63,8 +63,9 @@ namespace PolarityFacility
             SceneManager.LoadScene(MenuScene);
         }
 
-        private static void OpenTrain(bool workshop = false)
+        private static void OpenTrain(bool workshop = false,int room=0)
         {
+            LastTrain.startRoom=room;
             LastTrain.startInWorkshop = workshop;
             SceneManager.LoadScene("LastTrain");
         }
@@ -254,9 +255,30 @@ namespace PolarityFacility
             selected = previousSelection = lastDemoIndex;
         }
 
+        private bool confirmReset;
+        private float resetNotice;
+
+        private void ResetInventory()
+        {
+            LastTrain.ResetCollectibles();
+            confirmReset=false;
+            resetNotice=Time.unscaledTime+3;
+        }
+
         private void Update()
         {
             if (DemoTourProof) return;
+            if (confirmReset)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) confirmReset=false;
+                else if (Input.GetKeyDown(KeyCode.Y)) ResetInventory();
+                return;
+            }
+            if (!showingDemos && Input.GetKeyDown(KeyCode.C) && LastTrain.Count>0)
+            {
+                confirmReset=true;
+                return;
+            }
             if (pendingDemo >= 0)
             {
                 if (Time.unscaledTime - transitionAt >= .20f)
@@ -273,6 +295,8 @@ namespace PolarityFacility
                     OpenTrain();
                 else if (Input.GetKeyDown(KeyCode.Alpha2) && LastTrain.Completed) OpenTrain(true);
                 else if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
+                else for(int i=1;i<=LastTrain.Access;i++)
+                    if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha2+i))) OpenTrain(false,i);
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -342,6 +366,22 @@ namespace PolarityFacility
             GUI.color = previousColor * new Color(1, 1, 1, Mathf.Lerp(.64f, 1, entrance));
             GUI.matrix *= Matrix4x4.Translate(Vector3.up * ((1 - entrance) * 9));
             if (showingDemos) DrawDemoList();
+            else if (confirmReset)
+            {
+                GUI.enabled=false;
+                DrawLevelSelect();
+                GUI.enabled=true;
+                FacilityConsole.Fill(new Rect(0,0,1120,630),new Color(0,0,0,.74f));
+                FacilityConsole.Panel(new Rect(306,195,508,240));
+                FacilityConsole.Trace(328,196,146,FacilityConsole.Amber);
+                GUI.Label(new Rect(333,216,450,36),Local("重置本关全部藏品？","Reset all collectibles?"),button);
+                GUI.Label(new Rect(333,258,465,32),LastTrain.Inventory(menuFont!=null),accent);
+                GUI.Label(new Rect(333,293,458,30),Local("清除后需要重新收集。通关记录和分段入口会保留。","Collect them again. Progress and checkpoints are kept."),detail);
+                if(FacilityConsole.Action(new Rect(333,353,211,52),Local("取消","Cancel"),"Esc",button,centered,true))
+                    confirmReset=false;
+                if(FacilityConsole.Action(new Rect(564,353,222,52),Local("确认重置","Reset"),"Y",button,centered,false))
+                    ResetInventory();
+            }
             else DrawLevelSelect();
 
             GUI.color = previousColor;
@@ -375,17 +415,26 @@ namespace PolarityFacility
             GUI.Label(new Rect(74, 399, 316, 26), LastTrain.Inventory(menuFont != null), small);
             if (LastTrain.Completed)
             {
-                if (FacilityConsole.Action(new Rect(50, 441, 320, 51), Local("从横移车间重玩", "Replay transfer"),
-                    "2", button, centered, false)) OpenTrain(true);
+                string[] stops={Local("横移车间","Transfer"),Local("称重桥","Weighbridge"),Local("退信局","Mailroom"),Local("弧轨井","Arc lift"),Local("信号楼","Signals")};
+                for(int i=0;i<=LastTrain.Access;i++)
+                    if(FacilityConsole.Action(new Rect(50+i%2*164,427+i/2*35,156,32),stops[i],(i+2).ToString(),small,centered,false))
+                        OpenTrain(i==0,i);
             }
             else
             {
                 FacilityConsole.Panel(new Rect(50, 441, 320, 44), true);
-                GUI.Label(new Rect(66, 441, 285, 44), Local("通关后开放分段重玩", "Complete to unlock replay"), small);
+                GUI.Label(new Rect(66, 441, 285, 44), Local("横移车间出站后开放分段重玩", "Finish transfer to unlock replay"), small);
             }
-            if (FacilityConsole.Action(new Rect(50, 520, 320, 54), Local("进入功能演示", "Feature demos"),
+            if (FacilityConsole.Action(new Rect(50, 540, 320, 48), Local("进入功能演示", "Feature demos"),
                     "D", button, centered, false))
                 ShowDemoList();
+            bool available=LastTrain.Count>0;
+            bool savedEnabled=GUI.enabled;
+            GUI.enabled=savedEnabled && available;
+            string resetLabel=Time.unscaledTime<resetNotice?Local("藏品已重置","Items reset"):Local("重置藏品","Reset items");
+            if(FacilityConsole.Action(new Rect(420,539,213,46),resetLabel,"C",detail,centered,false))
+                confirmReset=true;
+            GUI.enabled=savedEnabled;
             GUI.Label(new Rect(881, 554, 177, 27), Local("01    末班车", "01    Last train"), centered);
         }
 

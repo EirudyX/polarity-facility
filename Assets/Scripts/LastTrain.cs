@@ -25,7 +25,7 @@ namespace PolarityFacility
         bool swapped, latched, released, powered, issued, collected;
         float age, slider, speed, jaw, surge, cooldown, boarding, powerTime, issueTime, departure, pickup;
         bool Docked => powerTime >= 2.65f;
-        bool Cleared => leg == Leg.Reunion && departure >= 6;
+        bool Cleared => leg == Leg.Depot && departure >= 6;
         static readonly string[] Args = Environment.GetCommandLineArgs();
         static readonly int ProofIndex = Array.IndexOf(Args, "-lastTrainProof");
         public static string ProofPrefix => ProofIndex >= 0 && ProofIndex + 1 < Args.Length ? Args[ProofIndex + 1] : null;
@@ -39,8 +39,10 @@ namespace PolarityFacility
             issueTime = collected ? 2 : 0;
             font = LevelNavigation.FindChineseFont();
             InitAudio();
-            if (startInWorkshop && Completed) EnterWorkshop();
+            if (startRoom>0 && startRoom<=Access) EnterDepot(startRoom);
+            else if (startInWorkshop && Completed) EnterWorkshop();
             startInWorkshop = false;
+            startRoom=0;
             UpdateStation(0);
         }
 
@@ -54,11 +56,17 @@ namespace PolarityFacility
             }
             if (Input.GetKeyDown(KeyCode.R))
             {
-                if (leg != Leg.Station && !Cleared) ResetTransfer();
+                if (leg==Leg.Depot && !Cleared) EnterDepot(room);
+                else if (leg != Leg.Station && !Cleared) ResetTransfer();
                 else Restart();
                 return;
             }
             if (departure > 0) return;
+            if(room==4 && !aligned)
+            {
+                if(Input.GetKeyDown(KeyCode.Backspace)) Rewind();
+                if(Input.GetKeyDown(KeyCode.F)) { suggestion=Suggest(Board); hintUntil=age+9; }
+            }
             if (Input.GetKeyDown(KeyCode.Tab))
             {
                 swapped = !swapped;
@@ -88,12 +96,14 @@ namespace PolarityFacility
             {
                 float before = departure;
                 departure += dt;
+                if (leg==Leg.Depot) { Epilogue(before); return; }
                 if (leg == Leg.Station)
                 {
                     if (before < .84f && departure >= .84f) Sound(9);
                     if (departure >= 3.42f) EnterWorkshop();
                     return;
                 }
+                if(departure>=6) { EnterDepot(1); return; }
                 if (before < 2.36f && departure >= 2.36f) Sound(9);
                 if (before < 3.2f && departure >= 3.2f) Sound(2);
                 if (before < 4.72f && departure >= 4.72f) Sound(6);
@@ -121,7 +131,8 @@ namespace PolarityFacility
             }
             if (leg != Leg.Station)
             {
-                TransferStep(dt);
+                if(leg==Leg.Depot) DepotStep(dt);
+                else TransferStep(dt);
                 return;
             }
             PairStep(dt);

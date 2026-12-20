@@ -4,28 +4,41 @@
 
 当前机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。
 
-## 第 1 关《末班车》
+## 第 1 关《末班车》v0.3.1
 
-[直接运行](Build/Windows-FoundryConsole/PolarityFacility.exe) 或解压 [v0.2 Windows x64 完整包](Build/PolarityFacility-LastTrain-v0.2-Windows-x64.zip)，首页按 Enter 或点击第 1 关。第一次发车后会进入横移车间。两球重逢并一起出站才通关，之后首页可按 2 直接重玩车间。选关界面按 D 仍可进入八项功能演示。
+[直接运行](Build/Windows-LastTrain-v0.3.1/PolarityFacility.exe) 或解压 [v0.3.1 Windows x64 完整包](Build/PolarityFacility-LastTrain-v0.3.1-Windows-x64.zip)，首页按 Enter 或点击第 1 关。第一次发车后会进入横移车间。两球重逢后，列车上还留着两封退信。续篇有称重桥、退信局、弧轨井和信号楼四处可操作的场景。选关界面按 D 仍可进入八项功能演示。
 
-![末班车实机画面](Assets/Art/Resources/FoundryInterface/LastTrain.jpg)
+**重置藏品**　按 Esc 返回选关首页，点击预览图左下角的「重置藏品」或按 C。核对当前收藏后，点击「确认重置」或按 Y，按 Esc 可取消。重置会清除半张车票、旧座牌和邮戳，通关记录与分段入口会保留。没有藏品时按钮不可用。游戏内 R 仍只重试当前段落。
+
+![末班车续篇实机画面](Docs/LastTrain-v0.3/pump.png)
 
 | 控制 | 移动 | 切换磁极 | 跳跃 |
 | --- | --- | --- | --- |
 | A | WASD | Q | 空格 |
 | B | 方向键 | 右 Shift | 右 Ctrl |
 
-按 Tab 交换整套控制，按住 H 重新显示提示。R 回到当前检查点，结算页按 R 从起点重玩。Esc 返回选关。两球均可独立操控，主线无需跳跃。半张车票和旧座牌拾取即存，旧车票存档自动继承。
+按 Tab 交换整套控制，按住 H 重新显示提示。R 回到当前检查点，结算页按 R 从起点重玩。Esc 返回选关。两球均可独立操控，主线无需跳跃。半张车票、旧座牌和邮戳独立保存。沿用旧版进度，完成横移车间后开放分段入口。
+
+| 首页按键 | 入口 |
+| --- | --- |
+| Enter 或 1 | 起点站 |
+| 2 | 横移车间 |
+| 3 | 称重桥，旧版通关玩家可直接从这里继续 |
+| 4 | 退信局 |
+| 5 | 弧轨井 |
+| 6 | 信号楼 |
+
+后续入口随到达进度开放。按住 H 查看操作提示。信号楼按退格撤回一步，按 F 获取一步提示。详见[续篇设计与解法](Docs/末班车_退回的两封信_v0.3.md)。
 
 车间保留原来的键位。松开方向键让球在座圈内停稳。车在途中离座会刹停，再次入座可以继续。车门在靠站后打开，门口的灯带会转为青色。
 
-关卡在 `Assets/Scenes/LastTrain.unity`，可直接运行或由 LevelMenu 进入。**Tools → Polarity Facility → Rebuild Last Train** 会从 `FacilityLastTrainBuilder.cs` 和 `FacilityTransferBuilder.cs` 重新生成场景及 `Assets/Art/LastTrain` 的独立材质和网格。修改过场景时请先保存副本。常规完整构建保留已有正式场景。
+关卡在 `Assets/Scenes/LastTrain.unity`，可直接运行或由 LevelMenu 进入。**Tools → Polarity Facility → Rebuild Last Train** 会从 `FacilityLastTrainBuilder.cs`、`FacilityTransferBuilder.cs`、`FacilityDepotBuilder.cs` 和 `FacilityInclineBuilder.cs` 重新生成场景及 `Assets/Art/LastTrain` 的独立材质和网格。修改过场景时请先保存副本。常规完整构建保留已有正式场景。
 
-自动试玩用单独的存档键，不改变正常存档里的两件藏品和通关状态。下面的命令将过程画面和日志保存至本机临时目录。
+自动试玩用单独的存档键，不改变正常存档里的三件藏品和通关状态。下面的命令将过程画面和日志保存至本机临时目录。
 
 ```powershell
 $prefix = Join-Path $env:TEMP 'last-train'
-& .\Build\Windows-FoundryConsole\PolarityFacility.exe -lastTrainProof $prefix -logFile "$prefix.log"
+& .\Build\Windows-LastTrain-v0.3.1\PolarityFacility.exe -lastTrainProof $prefix -logFile "$prefix.log"
 ```
 
 ## 配重试验场美术样板
@@ -36,7 +49,7 @@ $prefix = Join-Path $env:TEMP 'last-train'
 
 ## 选关与功能演示
 
-- 本机最新试玩为 `Build/Windows-FoundryConsole/PolarityFacility.exe`。八项演示采用废弃磁力工厂的美术方案。首页已开放第 1 关，第 2 关待制作。
+- 本机最新试玩为 `Build/Windows-LastTrain-v0.3.1/PolarityFacility.exe`。八项演示采用废弃磁力工厂的美术方案。首页已开放第 1 关，第 2 关待制作。
 - 点击「进入功能演示」或按 `D` 打开演示列表。点击项目或按上下键切换实机预览，按 Enter 或点击「进入演示」打开所选项目。数字 `1` 到 `8` 可直达对应演示。进入房间后按 Enter 开始。
 - 演示内按 Esc 返回演示列表，按 `R` 重开。完成后可点击「返回演示列表」或「重试」，也可以用相应快捷键。在列表按 Esc 或点击「返回选关」回到启动页。
 - 在 Unity 中使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成八个带美术的场景并打开选关页，再按 Play。**Build Demo Menu for Windows** 将完整试玩包输出到 `Build/Windows-FoundryConsole`。

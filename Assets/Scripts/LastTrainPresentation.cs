@@ -21,6 +21,7 @@ namespace PolarityFacility
 
         void UpdateStation(float dt)
         {
+            if (leg==Leg.Depot) { DrawDepot(dt); return; }
             if (leg!=Leg.Station) { DrawWorkshop(dt); return; }
             TrackAudio(4*Ease(.48f,1.94f,departure)*(1-Ease(2.49f,3.38f,departure)));
             float cycle = Mathf.Repeat(age, 2.48f);
@@ -229,14 +230,15 @@ namespace PolarityFacility
             {
                 FacilityConsole.Panel(new Rect(21,19,179,49));
                 FacilityConsole.Light(37,41,FacilityConsole.Cyan);
-                GUI.Label(new Rect(53,20,135,47),leg==Leg.Station?L("01    末班车","01    Last train"):L("01    横移车间","01    Transfer"),label);
+                GUI.Label(new Rect(53,20,135,47),leg==Leg.Station?L("01    末班车","01    Last train"):leg==Leg.Depot?DepotName():L("01    横移车间","01    Transfer"),label);
                 FacilityConsole.Panel(new Rect(902,19,197,42));
                 GUI.Label(new Rect(920,20,175,40),L("R  重试       Esc  选关","R  Retry      Esc  Menu"),tiny);
+                if(leg==Leg.Depot) DepotCaption();
                 if(Count>0)
                 {
-                    FacilityConsole.Panel(new Rect(850,68,249,37));
-                    FacilityConsole.Light(865,84,FacilityConsole.Amber);
-                    GUI.Label(new Rect(881,69,216,35),Inventory(font!=null),tiny);
+                    FacilityConsole.Panel(new Rect(801,68,298,37));
+                    FacilityConsole.Light(816,84,FacilityConsole.Amber);
+                    GUI.Label(new Rect(832,69,265,35),Inventory(font!=null),tiny);
                 }
                 if(age<helpUntil || Input.GetKey(KeyCode.H))
                 {
@@ -269,6 +271,8 @@ namespace PolarityFacility
             }
             GUI.matrix=old;
             float shade=leg==Leg.Station ? Ease(2.77f,3.4f,departure) : 1-Ease(0,.61f,age-entry);
+            if(leg==Leg.Reunion) shade=Ease(5.32f,5.97f,departure);
+            if(leg==Leg.Depot) shade=Mathf.Max(shade,Ease(.73f,1.21f,change));
             if(shade>0)
             {
                 GUI.color=new Color(.021f,.045f,.079f,shade);

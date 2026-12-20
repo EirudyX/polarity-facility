@@ -11,7 +11,7 @@ namespace PolarityFacility
 
         void Verify(bool ok, string what)
         {
-            string stats = $"  A={balls[0].position:F2} B={balls[1].position:F2} rail={slider:F2} brakeOpen={released} time={age:F2} leg={leg} x={axle:F2} v={velocity:F2} seats={seats[0]},{seats[1]}";
+            string stats = $"  room={room} pump={slide:F2}/{rate:F2} sent={sent} A={balls[0].position:F2} B={balls[1].position:F2} rail={slider:F2} brakeOpen={released} time={age:F2} leg={leg} x={axle:F2} v={velocity:F2} seats={seats[0]},{seats[1]}";
             if(ok) { Debug.Log("PASS LastTrain " + what + stats); return; }
             Debug.LogError("FAIL LastTrain " + what + stats);
             Application.Quit(1);
@@ -50,7 +50,7 @@ namespace PolarityFacility
             Verify(condition(),what);
         }
 
-        IEnumerator Board()
+        IEnumerator BoardTrain()
         {
             yield return Roll(1,4.7f,.02f);
             yield return Roll(1,4.7f,2.8f);
@@ -185,9 +185,121 @@ namespace PolarityFacility
             yield return Until(()=>departure>3.92f,5,"punch");
             string suffix=(Collected?"ticket":"bare")+(HasPlate?"-badge":"");
             yield return Snapshot("punch-"+suffix);
-            yield return Until(()=>Cleared,4,"route lit");
-            Verify(Completed && HasPlate==badgeRun && Count==((proofPass>=6?1:0)+(badgeRun?1:0)),"inventory "+suffix);
+            yield return Until(()=>room==1,4,"letters left behind");
+            yield return DepotRoute(reverse,proofPass==7);
+            yield return Until(()=>Cleared,8,"return service");
+            Verify(Completed && HasPlate==badgeRun && Count==((proofPass>=6?1:0)+(badgeRun?1:0)+(proofPass==7?1:0)),"inventory "+suffix);
             yield return Snapshot("finish-"+suffix);
+        }
+
+        IEnumerator Stand(int i,int pad)
+        {
+            var p=Switches[pad];
+            yield return Roll(i,p.x,p.z);
+            yield return Until(()=>Here(pad)==i,1,"contact "+pad);
+        }
+
+        IEnumerator DepotRoute(bool reverse,bool all)
+        {
+            yield return new WaitForSeconds(.82f);
+            int light=reverse?0:1,anchor=1-light;
+            yield return SetPole(light,false);
+            yield return SetPole(anchor,true);
+            yield return Stand(0,0);
+            yield return Stand(1,1);
+            yield return Until(()=>heavy==anchor && !spanLock.enabled,2,"load transferred");
+            yield return Snapshot("scale");
+            for(int i=0;i<2;i++)
+            {
+                int b=i==0?light:anchor;
+                yield return Roll(b,-3.3f,0);
+                yield return Roll(b,3.3f,0);
+                yield return Stand(b,b+2);
+                if(i==0)
+                {
+                    yield return SetPole(light,true);
+                    yield return SetPole(anchor,false);
+                    yield return Until(()=>heavy==light,2,"transfer across bridge");
+                }
+            }
+            yield return Until(()=>room==2,4,"mailroom");
+            yield return Stand(0,4);
+            yield return Stand(1,5);
+            if(all)
+            {
+                yield return Until(()=>mask==4,4,"upper brass");
+                yield return SetPole(0,false);
+                yield return SetPole(1,true);
+                yield return Until(()=>mask==6,4,"lower brass");
+            }
+            yield return SetPole(0,true);
+            yield return SetPole(1,true);
+            yield return Until(()=>hits>54 && flyingMail,3,"curving");
+            yield return Snapshot("sorter");
+            yield return Until(()=>(mask&8)>0,4,"top delivery");
+            yield return SetPole(0,false);
+            yield return SetPole(1,false);
+            yield return Until(()=>Delivered,4,"bottom delivery");
+            Verify(!all || Stamped,"postmark");
+            yield return Stand(0,6);
+            yield return Stand(1,7);
+            yield return Until(()=>room==3,4,"arc lift");
+            yield return Stand(0,14);
+            yield return Stand(1,15);
+            if(reverse)
+            {
+                yield return new WaitForSeconds(5.4f);
+                Verify(sent==0,"no static crossing");
+                EnterDepot(3);
+                yield return new WaitForSeconds(.48f);
+                Verify(sent==0 && slide==0 && rate==0,"reset oscillation");
+                yield return Stand(0,14);
+                yield return Stand(1,15);
+            }
+            yield return Until(()=>slide>2.68f,4,"first rise");
+            if(proofPass==0) yield return Snapshot("pump");
+            yield return Until(()=>rate<=0,3,"turning point");
+            yield return SetPole(0,false);
+            yield return Until(()=>sent==1,5,"left side posted");
+            yield return SetPole(0,true);
+            yield return Until(()=>sent==3,5,"right side posted");
+            yield return Stand(0,16);
+            yield return Stand(1,17);
+            yield return Until(()=>room==4,4,"signal box");
+            yield return new WaitForSeconds(.81f);
+            yield return Snapshot("dispatch");
+            if(reverse)
+            {
+                yield return Stand(0,10);
+                yield return new WaitForSeconds(.43f);
+                Rewind();
+                yield return new WaitForSeconds(.42f);
+                Verify(Board==6 && Suggest(Board)>=0,"rewind and hint");
+                yield return Roll(0,-1.5f,-4);
+            }
+            int[] route=reverse?new[]{10,11,10,11,10,11,11,9,9,8,9,8}:
+                new[]{10,11,11,11,11,11,8,9,9,9,11,11,11,8,8,10,10,10};
+            for(int j=0;j<route.Length;j++)
+            {
+                if(reverse && j==6) yield return Roll(1,4.7f,-4);
+                if(reverse && (j==6 || j==10)) yield return Stand(1,13);
+                if(reverse && (j==9 || j==11)) yield return Roll(1,4.7f,-4);
+                if(standing[0]==route[j])
+                {
+                    jump[0]=true;
+                    yield return new WaitForSeconds(.22f);
+                    yield return Until(()=>standing[0]==route[j],1.6f,"repeat pulse");
+                }
+                else yield return Stand(0,route[j]);
+                yield return new WaitForSeconds(.41f);
+                Debug.Log($"Shunt {j} cars {location[0]} {location[1]}");
+            }
+            Verify(aligned,"both letters docked");
+            yield return Snapshot("aligned");
+            yield return Stand(0,12);
+            yield return Stand(1,13);
+            yield return Until(()=>departure>5.58f,9,"homecoming");
+            yield return Snapshot("home");
         }
 
         IEnumerator Start()
@@ -239,7 +351,7 @@ namespace PolarityFacility
                 yield return Until(()=>Docked,4,"car arrives");
                 Verify(slider==0 && !barrier.enabled,"latched relay and recentered");
                 yield return Snapshot("dock");
-                yield return Board();
+                yield return BoardTrain();
             }
             else if(proofPass==1 || proofPass==2)
             {
@@ -311,11 +423,14 @@ namespace PolarityFacility
                 yield return Roll(1,2.98f,-.18f);
                 yield return Until(()=>powered,2,"power after collection");
                 yield return Until(()=>Docked,4,"ready with ticket");
-                yield return Board();
+                yield return BoardTrain();
             }
             else
             {
-                Verify(Collected && collected && HasPlate && Completed && Count==2,"both items saved after completion");
+                Verify(Collected && collected && HasPlate && Completed && Stamped && Count==3,"both items saved after completion");
+                int unlockedRooms=Access;
+                ResetCollectibles();
+                Verify(Count==0 && Completed && Access==unlockedRooms && PlayerPrefs.GetInt(DepotKey)==5,"reset removes only collectibles");
                 ClearTestSaves();
                 PlayerPrefs.Save();
                 Time.timeScale=1;

@@ -4,7 +4,7 @@ namespace PolarityFacility
 {
     public sealed partial class LastTrain
     {
-        enum Leg { Station, Outbound, NorthDock, Empty, Pickup, Inbound, Reunion }
+        enum Leg { Station, Outbound, NorthDock, Empty, Pickup, Inbound, Reunion, Depot }
         Leg leg;
         [SerializeField] Transform originDeck, workshop, carriageFrame, fixedPole, shoe, pawl, buffer,
             cabinet, token, inlay, releasePedal, feeler, flywheel;
@@ -23,10 +23,18 @@ namespace PolarityFacility
         static string ClearKey => ProofIndex >= 0 ? "LastTrain.Test.Completed" : "LastTrain.Completed.1";
         public static bool HasPlate => PlayerPrefs.GetInt(PlateKey,0)==1;
         public static bool Completed => PlayerPrefs.GetInt(ClearKey,0)==1;
-        public static int Count => (Collected?1:0)+(HasPlate?1:0);
+        public static int Count => (Collected?1:0)+(HasPlate?1:0)+(Stamped?1:0);
         internal static bool startInWorkshop;
-        public static string Inventory(bool cn) => (cn?"藏品  ":"Items  ")+Count+" / 2"
-            +(Collected?(cn?"    半张车票":"   Ticket"):"")+(HasPlate?(cn?"    旧座牌":"   Badge"):"");
+        public static string Inventory(bool cn) => (cn?"藏品  ":"Items  ")+Count+" / 3"
+            +(Collected?(cn?"    半张车票":"   Ticket"):"")+(HasPlate?(cn?"    旧座牌":"   Badge"):"")+(Stamped?(cn?"    邮戳":"   Seal"):"");
+
+        internal static void ResetCollectibles()
+        {
+            PlayerPrefs.DeleteKey(TicketKey);
+            PlayerPrefs.DeleteKey(PlateKey);
+            PlayerPrefs.DeleteKey(SealKey);
+            PlayerPrefs.Save();
+        }
 
         static void ClearTestSaves()
         {
@@ -34,6 +42,8 @@ namespace PolarityFacility
             PlayerPrefs.DeleteKey(TicketKey);
             PlayerPrefs.DeleteKey(PlateKey);
             PlayerPrefs.DeleteKey(ClearKey);
+            PlayerPrefs.DeleteKey(DepotKey);
+            PlayerPrefs.DeleteKey(SealKey);
         }
 
         Vector3 Berth(int s) => new(axle,0,s==0?SeatX:-SeatX);

@@ -10,8 +10,15 @@ namespace PolarityFacility
     {
         private const string LastTrainPath = "Assets/Scenes/LastTrain.unity";
 
+        public static void BuildTrainPatchWindows()
+        {
+            CheckDispatch();
+            BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-LastTrain-v0.3.1");
+        }
+
         public static void BuildTrainWindows()
         {
+            CheckDispatch();
             CreateLastTrain();
             BuildDemoMenuWindows();
         }
@@ -127,6 +134,7 @@ namespace PolarityFacility
                 MakePunch();
                 station = root;
                 MakeTransfer();
+                MakeDepot();
                 sim.ApplyModifiedPropertiesWithoutUndo();
             }
 

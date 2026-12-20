@@ -1,5 +1,26 @@
 # 《极性失控》项目交接
 
+## 当前版本 v0.3.1　退回的两封信
+
+本次补丁新增首页「重置藏品」。按 C 查看确认框，Y 确认，Esc 取消。仅删除 Ticket、Plate、Seal 三个物品键，保留横移车间通关记录和邮运线进度。重试不会清空收藏。批处理入口 `PolarityFacility.FacilityBuilder.BuildTrainPatchWindows` 使用已保存的场景，输出到独立目录。
+
+[启动本地游戏](Build/Windows-LastTrain-v0.3.1/PolarityFacility.exe) · [Windows 完整包](Build/PolarityFacility-LastTrain-v0.3.1-Windows-x64.zip) · [续篇策划、截图与解法](Docs/末班车_退回的两封信_v0.3.md)
+
+原版玩家反馈约三分钟通关。v0.3 将车间重逢和双孔压印后的新纸带作为进入邮运线的转场。新增四个玩法空间，仍在第一关同一 Unity 场景内。首页 Enter 或 1 从起点开始。2 横移车间，3 称重桥，4 退信局，5 弧轨井，6 信号楼。旧通关档能直接从 3 开始。新房间松开方向键即可让球在踏盘上停稳，按住 H 查看提示。信号楼另有退格撤销和 F 单步提示。
+
+![信号楼](Docs/LastTrain-v0.3/dispatch.png)
+
+- `LastTrain.Completed.1` 兼容 v0.2，表示通过横移车间。新键 `LastTrain.Depot.1` 的 1–4 记录邮运线到达的房间，5 表示最终通关。邮戳单独写在 `LastTrain.Seal.1`，与车票、座牌合计三件。
+- `LastTrainDepot.cs` 管分段、称重、磁场和调车。`LastTrainIncline.cs` 管弧轨运动。`LastTrainDispatch.cs` 让玩家指令与路线搜索共用同一条移动规则。`LastTrainDepotView.cs` 管镜头、信号和提示。新增场景由 `FacilityDepotBuilder.cs` 与 `FacilityInclineBuilder.cs` 生成。
+- 从批处理运行 `PolarityFacility.FacilityBuilder.BuildTrainWindows` 会校验调车图、覆盖重建第一关并打包。只想用保存的场景时使用原菜单 Build Demo Menu for Windows。启动测试参数见 README。
+- [Unity 构建与调车穷举](Logs/train3-build.log) · [关卡回放](Logs/TrainV3/player.log) · [演示回归](Logs/DepotDemos/player.log)。回放加速运行，无法用于估算初见时长。交付包和日志在 Git 忽略目录。
+
+### v0.3 验证
+
+正式包回放包含 566 条 PASS（含重复移动和状态检查），分别走通空手、仅座牌、仅车票、三件齐全四条路线。后两段验证弧轨固定极性无法到站、左右接信、调车撤销、联动与制动两条解法。七项基础规则通过，调车图 272 个可达状态均有解。八项独立演示全部通过并返回列表。未计时真人首玩。压缩包 160 个文件与构建目录逐一比对 SHA-256 一致。
+
+## 以下为历史记录，仅适用于 v0.2
+
 更新于 2026-12-15。《末班车》已经接入正式第 1 关。现有八项功能演示全部保留，第 2 关待定。原始设计见[三页策划案](<Docs/极性失控_第一关_末班车_v0.1.docx>)。下方 v0.1 提案保留作设计参考，当前行为以这里的实现记录为准。
 
 ## 第一关扩充版 v0.2
