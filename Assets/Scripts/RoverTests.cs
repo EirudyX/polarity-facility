@@ -36,6 +36,21 @@ namespace PolarityFacility
         }
         internal static void Verify(){
             var r=new RoverCourse();
+            r.Begin();r.P[0].slot=1;
+            for(int n=0;n<75;n++)r.Step(.02f,default,default);
+            Check(r.X<=-6.81f,"reach left rail");
+            r.Step(.02f,new Command{flip=true},default);
+            for(int n=0;n<115;n++){
+                r.Step(.02f,default,default);
+                Check(Mathf.Abs(r.X)+r.HalfSpan<8.901f,"projected corners");
+            }
+            Check(r.X>=6.81f && r.Vx==0,"continuous steering across all lanes");
+            r.Begin();r.S=239.9f;r.Clock=10;
+            foreach(var o in r.Items)if(o.s<240)o.passed=true;
+            r.Step(.02f,default,default);
+            Check(r.Miss==0 && r.Faults==1 && r.Hp==100,"wrong turn at full health");
+            for(int n=0;n<150;n++)r.Step(.02f,default,default);
+            Check(r.Miss<0 && r.ReadyTime>0 && r.Turns==0,"impact recovery");
             foreach(int steps in new[]{0,74,75,76}){
                 r.Begin(true);
                 var gate=r.Target();

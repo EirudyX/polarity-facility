@@ -93,6 +93,7 @@ namespace PolarityFacility
             DrawTrack();DrawObjects();
             float s=rover.S;
             Place(cart,s,rover.X);
+            cart.Rotate(0,rover.Yaw,0);
             TrackCameras();
             engineSource.pitch=.55f+rover.Speed*.044f;
             foreach(var wheel in wheels)wheel.localRotation=Quaternion.Euler(-s/.504f*Mathf.Rad2Deg,0,0);
@@ -181,6 +182,7 @@ namespace PolarityFacility
             
             if(rover.Zone>=0){
                 if(rover.Zone==3 && rover.Captured)return "已脱离引力井";
+                if(rover.Zone==3 && rover.S>=WellStart)return "引力井   − −    /    双负保持 0.45 秒";
                 if(rover.Locked)return "导轨锁定  ·  可以提前换槽";
                 string direction=rover.Zone==3?"引力井   − −":rover.Desired<0?"左转   + +":"右转   − −";
                 float line=rover.Zone==3?WellStart:Corners[rover.Zone];
@@ -191,6 +193,8 @@ namespace PolarityFacility
             if(rover.E<8 || rover.Speed==0 && rover.E<rover.Reserve)return "电量不足    双球异极进后槽";
             if(rover.Conflict)return "转向抵消   ·   一人离槽或切极";
             if(rover.Tip>0)return rover.Notice;
+            if(rover.P[0].slot==0 || rover.P[1].slot==0)
+                return rover.P[0].slot==0?"B 进入后槽  ·  异极充电":"A 进入后槽  ·  异极充电";
             foreach(var o in rover.Items){
                 if(o.gone||o.passed || o.s<rover.S || o.s-rover.S>Mathf.Max(o.s==2010?110:84,rover.Speed*5+4))continue;
                 if(o.Supply){
@@ -333,7 +337,7 @@ namespace PolarityFacility
             FacilityConsole.Fill(new Rect(58,636,214,9),empty);
             FacilityConsole.Fill(new Rect(58,636,2.14f*rover.E,9),energy);
             for(int i=1;i<=12;i++)FacilityConsole.Fill(new Rect(58+17.12f*i,636,2,9),slate);
-            GUI.Label(new Rect(58,650,220,26),rover.Charging?"后槽接通   /   +24 电量每秒":soloMode?"单人   /   "+(controlled==0?"A":"B")+"    Tab 切换":"双人   /   F1 帮助",smallStyle);
+            GUI.Label(new Rect(58,650,220,26),rover.Charging && rover.E<100?"后槽接通   /   +24 电量每秒":soloMode?"单人   /   "+(controlled==0?"A":"B")+"    Tab 切换":"双人   /   F1 帮助",smallStyle);
             FacilityConsole.Fill(new Rect(1032,578,206,106),slate);
             GUI.Label(new Rect(1040,580,119,61),$"{rover.Speed*3.6f:0}",dashSpeed);
             GUI.Label(new Rect(1168,604,62,30),"km/h",dashRead);
@@ -345,6 +349,17 @@ namespace PolarityFacility
             foreach(float at in RouteTicks)if(at>=start && at<=start+len)
                 FacilityConsole.Fill(new Rect(377+520*(at-start)/len,24,7,12),at<rover.S?MintColor:GoldColor);
             GUI.Label(new Rect(908,16,100,28),$"{rover.S:0000} m",dashRead);
+            if(rover.Charging){
+                var left=Project(actors[0].position);
+                var right=Project(actors[1].position);
+                float linkWidth=right.x-left.x;
+                if(linkWidth>12){
+                    FacilityConsole.Fill(new Rect(left.x+6,left.y,linkWidth-12,2),MintColor);
+                    float pos=(reducedMotion?.5f:Mathf.Repeat(rover.Clock*2,1))*(linkWidth*.5f-6);
+                    FacilityConsole.Fill(new Rect(left.x+3+pos,left.y-2,6,6),Color.white);
+                    FacilityConsole.Fill(new Rect(right.x-9-pos,left.y-2,6,6),Color.white);
+                }
+            }
             string hint=Guide();
             if(hint.Length==0){RearHud();return;}
             float w=Mathf.Clamp(dashHint.CalcSize(new GUIContent(hint)).x+50,210,720);

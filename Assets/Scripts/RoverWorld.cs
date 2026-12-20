@@ -9,10 +9,11 @@ namespace PolarityFacility
         readonly RoverCourse rover=new RoverCourse();
         readonly Transform[] wheels=new Transform[4], actors=new Transform[2], bolts=new Transform[2];
         readonly Transform[,] sockets=new Transform[2,3];
-        readonly Transform[] decks=new Transform[84], walls=new Transform[22];
+        const int DeckCount=84,WallCount=22;
+        readonly Transform[] decks=new Transform[DeckCount], walls=new Transform[WallCount];
         readonly Transform[,] arcs=new Transform[2,12];
-        readonly Mesh[] bedMeshes=new Mesh[84];
-        readonly int[] roadKeys=new int[84];
+        readonly Mesh[] bedMeshes=new Mesh[DeckCount];
+        readonly int[] roadKeys=new int[DeckCount];
         readonly Vector3[] bedV=new Vector3[18];
         Transform cart,fold,well,particles,berth;
         RoverLens lens;
@@ -142,7 +143,7 @@ namespace PolarityFacility
                 Box(d,new Vector3(side*8.99f,.42f,0),new Vector3(.13f,.11f,2.4f),coreCyan);
             }
         }
-        readonly Transform[,] rotors=new Transform[17,2];
+        readonly Transform[,] rotors=new Transform[WallCount,2];
         void BuildSide(int i)
         {
             var root=walls[i]=Child("Service hall",transform);
@@ -176,7 +177,7 @@ namespace PolarityFacility
             int first=Mathf.FloorToInt(rover.S/3)-13;
             for(int k=first;k<first+decks.Length;k++)
             {
-                int i=(k+8400)%decks.Length;
+                int i=(k+DeckCount*100)%decks.Length;
                 var d=decks[i]; float s=k*3;
                 float t=Mathf.Max(0,(rover.S-s-5.5f)/10);
                 bool visible=s<Finish+6 && s>=-15 && t<1.4f && (rover.Miss<0 || s<rover.S-1.5f);

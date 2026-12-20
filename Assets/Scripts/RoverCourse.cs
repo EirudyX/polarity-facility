@@ -114,6 +114,8 @@ namespace PolarityFacility
         float savedHp,savedE,pullX,turnHold;
         int inputZone=-1;
         internal int Miss=-1;
+        internal float Yaw=>Mathf.Clamp(Vx/3,-3,3)*Mathf.Clamp01((Limit-Mathf.Abs(X))/.55f);
+        internal float HalfSpan=>Width*Mathf.Cos(Yaw*Mathf.Deg2Rad)+Nose*Mathf.Abs(Mathf.Sin(Yaw*Mathf.Deg2Rad));
         internal float Fall,ImpactTime= (12-Nose)/16;
         internal bool Charging=>ChargeTime>=.25f;
         internal bool Conflict=>P[0].slot==1 && P[1].slot==1 && P[0].sign!=P[1].sign;
@@ -239,7 +241,7 @@ namespace PolarityFacility
             if(Charging)E=Mathf.Min(100,E+24*Mathf.Min(dt,ChargeTime-.25f));
             int zone=Zone;
             if(zone!=inputZone){inputZone=zone;Locked=false;turnHold=Gravity=Hold=0;}
-            float oldX=X;
+            float oldX=X,oldSpan=HalfSpan;
             bool curve=zone>=0 && zone<3 && S>=Corners[zone];
             bool gravity=S>=WellStart && S<WellEnd;
             bool correct=zone>=0 && ra==Desired && rb==Desired;
@@ -323,7 +325,7 @@ namespace PolarityFacility
                     o.passed=true;continue;
                 }
                 if(!o.gone){
-                    float gap=Mathf.Max(o.lo-Mathf.Max(oldX,X),Mathf.Min(oldX,X)-o.hi)-Width;
+                    float gap=Mathf.Max(o.lo-Mathf.Max(oldX,X),Mathf.Min(oldX,X)-o.hi)-Mathf.Max(oldSpan,HalfSpan);
                     o.gap=Mathf.Min(o.gap,gap);
                     if(gap<=0){
                         o.gone=true;o.age=0;
@@ -345,7 +347,7 @@ namespace PolarityFacility
                 }
             }
             if(Wait>0)return;
-            S=next;
+            S=Mathf.Min(next,Practice?1000:Finish);
             if(!Practice && Checkpoint+1<Saves.Length && S>=Saves[Checkpoint+1]){
                 Checkpoint++;savedHp=Hp;savedE=E;
                 foreach(var o in Items)o.saved=o.gone;

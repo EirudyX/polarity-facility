@@ -6,15 +6,13 @@
 
 当前制作请先读[三关统一美术与跨关验收规范](docs/归档/三关统一美术与跨关验收规范.md)，再看[第三关三维场景重建指导](docs/归档/小关三-互为开关-制作与验收指导.md)。
 
-### 第二关原型截图
+### 第二关 · 双仓电磁车
 
-| 充能槽 + 单人 HUD | 急转 + 双人提示 |
-| --- | --- |
-| ![充能槽与 HUD](docs/screenshots/charge-hud.jpg) | ![急转与提示](docs/screenshots/sharpturn-hud.jpg) |
+[![第二关双人高速驾驶回放](docs/videos/rover-preview.jpg)](docs/videos/rover-duo.mp4)
 
-| 双色墙破门 | 落地结算区 |
-| --- | --- |
-| ![双色墙](docs/screenshots/doublewall.jpg) | ![落地](docs/screenshots/finish.jpg) |
+[观看或下载 MP4](docs/videos/rover-duo.mp4) · [操作说明](docs/第一二关同屏试玩说明.md) · [关卡方案](docs/三关精修/02_双仓电磁车.md)
+
+视频取自 Windows 实机的固定步自动输入回放，保留 HUD，按原速剪辑，无音轨。包含错弯撞墙、路板坠落、弯前重试、异极充电、双锁、引力井和曲率冲撞。
 
 历史策划、已执行的制作指导、旧交接与验收记录见[文档归档](docs/归档/README.md)。
 
@@ -45,21 +43,22 @@ $proof = Join-Path (Resolve-Path Logs) 'mutual-proof'
 
 [第一、第二关交付复验](docs/归档/第一第二关交付复验.md)列出本版自动回归、跨关验证和真人验收步骤。
 
-## 小关二 · 脱轨舱
+## 第二关驾驶与回放
 
-- 场景 `Assets/Scenes/DetachPod.unity`。从选关页点「第 2 关 · 脱轨舱」或按 `2` 进入，`Enter` 开始。六段共 1260 米，从起飞、首充、单色墙、双色墙、混合压力到急转脱出。正正向左、负负向右，破终门后落台结算。
-- 就绪页按 `F4` 从 540 m 进入双色门样段，撞墙自动回到样段起点，通过 600 m 双色门并飞到 680 m 即结算。飞行中按 `F1` 查看键位，`F3` 减弱晃动与闪光。复现步骤见[第二关双色门样段验收](docs/归档/第二关双色门样段验收.md)。
-- **默认单人可测**：同一套按键控「当前操控球」——WASD 移动、Q 切极、E 开火、`左 Shift` 过载冲刺，`Tab` 在 A / B 球之间切换；`F2` 切到双人并行键位（A: WASD/Q/E/左 Shift，B: 方向键/右 Shift/`/`/右 Ctrl）。`R` 重开，`M` 静音，`Esc` 返回选关。
-- 青色为充能槽，橙色为转向槽，紫色为炮位。候选或已入槽时显示中文标签。进入槽位后松开方向键 0.16 秒吸附，按住任一方向 0.12 秒脱槽。走出槽位范围后才能再次吸附。
-- 规则：充能槽两球异号同槽回电（同号提示不充、单球不回）；转向槽正电左变道、负电右变道，双球同号急转；A 仓固定正电炮、B 仓固定负电炮，每发扣 10% 电量；双色墙两处机关须在 1.5 秒窗口内先后命中；**电池**经过即 +50%（封顶 100）；**裂纹障碍**需按 `左 Shift / 右 Ctrl` 过载冲刺（扣 15%）撞碎或变道绕开；**贴边擦过**闸门（离道 0.20–0.45）奖励 +2 电量；电量耗尽、擦闸、撞墙、撞裂纹、未急转都会回最近检查点（9 个检查点）；破终点门后落地结算（用时 / 剩余电量 / S·A·B 评价）。
-- 美术复用第一关（坍塌）的材质着色器族（Workshop Finish / Weathered Steel / Facility Plate / Luminous Core / Facility Signal / Magnetic Glow / Collapse Shaft Light）与倒角几何：船体/槽位/墙/终点门/灯柱/远景塔楼/跨线电缆/氛围光带；6 段环境包（环境光/雾/主光按段过渡，2-6 由暗窄转亮阔）；程序合成音效（6 路音源）与 8s 整周期叠层底乐 + 引擎底噪；HUD 按 1280×720 等比缩放。
-- 参数与路线集中在 `Assets/Scripts/DetachPodCourse.cs` 顶部（初值待试玩标定）；程序化美术与场景 `DetachPodArtCore.cs` / `DetachPodArtShip.cs` / `DetachPodArtWorld.cs` / `DetachPodLabArt.cs` / `DetachPodArtFx.cs`，控制器与 HUD `DetachPodRun.cs`，打击反馈 `DetachPodFeel.cs`，音频 `DetachPodAudio.cs`，无头检查与自动试玩 `DetachPodProof.cs`。设计见 `docs/归档/小关二-脱轨舱-细化设计稿.md`（v0.3）。
-- 编辑器：**Tools → Polarity Facility → Rebuild Detach Pod Scene** / **Build Detach Pod for Windows**。构建后可用 PowerShell 分别回放双色门样段和全程。
+从菜单按 2 进入，Enter 出发。F1 暂停看键位，F2 切换单人调试，Tab 换球，F3 弱动，F4 单独练习 814–1000 m 的双锁与落柱。F8 查看车辆、车轮和路面边界。
+
+- 中槽持续转向，正左负右。脱槽制动，边缘停稳。240、752、1600 m 三个弯分别双正、双负、双负，保持到入口至少 0.30 秒。失误后撞墙坠落，即使满血也会重试。
+- A 前槽用 Q/E 瞄准，空格发射。B 用 1/2 瞄准，/ 发射。904 和 2010 m 双锁在 1.5 秒内同步击中。每发 8 电。
+- 车体与球按旧版 80% 装配。巡航 16 m/s，推进 24 m/s，曲率 32 m/s。左 Shift 或右 Ctrl 推进耗 18 电。贴边安全通过可加速 1 秒，不回电。
+- 初始电量 80，不自然恢复。异极双后槽稳定 0.25 秒后每秒 +24，电池 +30。没电也能移球和切极。引力区双负进中槽保持 0.45 秒。
+- 规则与回归用例见 `RoverCourse.cs`、`RoverTests.cs`。场景沿用 `Assets/Scenes/DetachPod.unity`，运行脚本为 `RoverRun.cs` 与同目录其他 Rover 分部类。
+
+在项目根目录构建后，可用以下命令跑全程。改用 `-detachSectionProof` 可跑练习段。加 `-roverFilm` 时使用窗口模式并输出连续 JPG，按 25 fps 编码。
 
 ```powershell
-New-Item -ItemType Directory -Force Logs/DetachSection
-& .\Build\Windows-DetachPod\PolarityFacility.exe -detachSectionProof Logs/DetachSection/door -logFile Logs/DetachSection/door-player.log
-& .\Build\Windows-DetachPod\PolarityFacility.exe -detachProof Logs/DetachSection/full -logFile Logs/DetachSection/full-player.log
+New-Item -ItemType Directory -Force Logs | Out-Null
+$prefix = Join-Path (Resolve-Path Logs) 'rover'
+& .\Build\Windows-Campaign\PolarityFacility.exe -detachProof $prefix -logFile "$prefix.log"
 ```
 
 ## 配重试验场美术样板
@@ -70,7 +69,7 @@ New-Item -ItemType Directory -Force Logs/DetachSection
 
 ## 选关与功能演示
 
-- 完整试玩包构建到 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页的「第 1 关」进入坍塌原型，「第 2 关」进入脱轨舱（原型）。
+- 完整试玩包构建到 `Build/Windows-FoundryConsole/PolarityFacility.exe`。五项演示采用废弃磁力工厂的美术方案，各自保留原有路线和机关。启动页的「第 1 关」进入坍塌原型，「第 2 关」进入双仓电磁车。
 - 点击「进入功能演示」或按 `D` 打开演示列表。点击项目或按上下键切换实机预览，按 Enter 或点击「进入演示」打开所选项目。数字 `1` 到 `5` 可直达双球磁力、配重转移、可翻转磁轨、泵涌和磁吸攀壁。进入房间后按 Enter 开始。
 - 演示内按 Esc 返回演示列表，按 `R` 重开。完成后可点击「返回演示列表」或「重试」，也可以用相应快捷键。在列表按 Esc 或点击「返回选关」回到启动页。
 - 在 Unity 中使用 **Tools → Polarity Facility → Rebuild Foundry Demos** 生成五个带美术的场景并打开选关页，再按 Play。通过 **Build Demo Menu for Windows** 可生成完整试玩包。
