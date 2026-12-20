@@ -13,7 +13,7 @@ namespace PolarityFacility
 
         private IEnumerator Proof(string prefix)
         {
-            proving = true;
+            proving = replayUsesFollowingCamera = true;
             state = State.Running;
             yield return null;
             try { VerifyDetachPod(); }
@@ -24,43 +24,77 @@ namespace PolarityFacility
                 yield break;
             }
 
-            course.Reset();
-            SyncAudioBaseline();
-            var pilot = new DetachPodPilot();
+            Restart();
+            bool useRightBend = Array.IndexOf(Environment.GetCommandLineArgs(), "-detachRightBend") >= 0;
+            var pilot = new DetachPodPilot(useRightBend ? -1 : 0);
             var captured = new HashSet<string>();
+            bool record = !string.IsNullOrEmpty(prefix) &&
+                Array.IndexOf(Environment.GetCommandLineArgs(), "-detachRecord") >= 0;
+            using var terminalFilm = record ? new SectionVideo(view, prefix + "-bend-landing.mjpg") : null;
             for (int step = 0; step < 40000 && !course.Finished && course.Fault == null; step++)
             {
-                pilot.Next(course, out DetachPodCourse.Input inputA, out DetachPodCourse.Input inputB);
-                course.Step(.02f, inputA, inputB);
+                if (hitStop > 0f) hitStop -= .02f;
+                else
+                {
+                    pilot.Next(course, out DetachPodCourse.Input inputA, out DetachPodCourse.Input inputB);
+                    AdvanceFlight(.02f, inputA, inputB);
+                }
                 string tag = null;
                 if (course.Charging && course.Travel > 215f) tag = "charge";
                 else if (course.Walls[4].Open && course.Travel < 640f) tag = "doublewall";
-                else if (course.SharpTurned && course.Travel < 1212f) tag = "sharpturn";
+                else if (course.Travel >= 1189f && course.Travel < 1208f) tag = "sharpturn";
                 else if (course.Walls[9].Open) tag = "finalgate";
                 if (tag != null && captured.Add(tag))
                 {
+                    if (terminalFilm == null || course.Travel < 1156f) camReady = false;
                     SyncVisuals();
                     yield return null;
                     CaptureFrame(prefix, "-" + tag + ".png");
                     if (tag == "charge" || tag == "sharpturn")
                         yield return CaptureScreen(prefix, "-" + tag + "-hud.png");
                 }
+                if (course.Travel > 1156f && terminalFilm != null && step % 6 == 0)
+                {
+                    SyncVisuals();
+                    terminalFilm.Write();
+                    yield return null;
+                }
+                else if (step % 250 == 0) yield return null;
             }
-            if (!course.Finished)
+            if (!course.Finished || useRightBend && course.SharpSide != 1)
             {
                 Debug.LogError("FAIL detach pod proof: auto route stopped at T=" + course.Travel.ToString("F1") +
                     " fault=" + (course.Fault ?? "none") + " energy=" + course.Energy.ToString("F1"));
                 Application.Quit(1);
                 yield break;
             }
-            SyncVisuals();
+            for (int frame = 0; frame <= 13; frame++)
+            {
+                landingProgress = Mathf.Clamp01(frame * .12f / LandingDuration);
+                SyncVisuals();
+                terminalFilm?.Write();
+                yield return null;
+            }
             state = State.Result;
-            yield return null;
             CaptureFrame(prefix, "-finish.png");
             yield return CaptureScreen(prefix, "-hud.png");
             Debug.Log("PASS detach pod proof: route finished in " + course.TotalTime.ToString("F1") + "s, energy " +
                 Mathf.CeilToInt(course.Energy) + ", grade " + course.Grade + ", shots " + course.ShotsFired +
-                ", near " + course.NearMisses + ", cracks " + course.CracksSmashed);
+                ", near " + course.NearMisses + ", cracks " + course.CracksSmashed + $", branch {course.SharpSide:+0;-0;0}");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-detachToMutual") >= 0)
+            {
+                if (!TryEnterMutualSwitch())
+                {
+                    Debug.LogError("FAIL campaign: Detach Pod result cannot enter Mutual Switch");
+                    Application.Quit(1);
+                }
+                yield break;
+            }
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-detachMetrics") >= 0)
+            {
+                yield return StressDetachPod();
+                if (!detachStressPassed) { Application.Quit(1); yield break; }
+            }
             Application.Quit(0);
         }
 
@@ -68,9 +102,8 @@ namespace PolarityFacility
         {
             if (string.IsNullOrEmpty(prefix)) yield break;
             yield return new WaitForEndOfFrame();
-            var image = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
-            image.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
-            image.Apply();
+            Texture2D image = ScreenCapture.CaptureScreenshotAsTexture();
+            if (image == null) yield break;
             File.WriteAllBytes(prefix + suffix, image.EncodeToPNG());
             Destroy(image);
         }
@@ -102,15 +135,20 @@ namespace PolarityFacility
 
         // ── 无头规则检查 ────────────────────────────────────────────────
 
-        public static void VerifyDetachPod()
+        public static void VerifyDetachPod() => RoverTests.Verify();
+        private static void VerifyLegacyPod()
         {
             VerifySlots();
             VerifyCharge();
             VerifyWalls();
+            VerifyDoorEventContracts();
             VerifyCrackDash();
             VerifyBattery();
             VerifyNearMiss();
+            VerifyGateEdges();
             VerifySharpTurn();
+            VerifyTerminalFlight();
+            VerifyLowPowerRecovery();
             VerifyCheckpoint();
             VerifyFullRoute();
             Debug.Log("PASS detach pod: slots, charge, walls, dash, battery, near-miss, sharp turn, checkpoint and full route");
@@ -520,6 +558,7 @@ namespace PolarityFacility
         }
 
         private readonly PilotBall a = new PilotBall(), b = new PilotBall();
+        private readonly int terminalCharge;
         private bool charging;
         private const float Lead = 16f;
         private const float ChargeReserve = 9f;
@@ -527,6 +566,11 @@ namespace PolarityFacility
         private const float ChargeStopEnergy = 100f;
 
         internal bool Charging => charging;
+
+        internal DetachPodPilot(int terminalCharge = 0)
+        {
+            this.terminalCharge = terminalCharge;
+        }
 
         internal void Next(DetachPodCourse c, out DetachPodCourse.Input inputA, out DetachPodCourse.Input inputB)
         {
@@ -676,8 +720,11 @@ namespace PolarityFacility
             // 急转
             if (ball.Slot == DetachPodCourse.SlotSteer)
             {
-                if (cabin == 1 && travel >= DetachPodCourse.SharpTravel - 12f &&
-                    ball.Charge != c.Balls[0].Charge) pb.Flip = true;
+                if (travel >= DetachPodCourse.SharpTravel - 12f)
+                {
+                    if (terminalCharge != 0) pb.Flip = ball.Charge != terminalCharge;
+                    else if (cabin == 1) pb.Flip = ball.Charge != c.Balls[0].Charge;
+                }
                 return;
             }
             if (ball.Slot >= 0) { pb.Move = DetachPodCourse.SlotOutward(ball.Slot); return; }

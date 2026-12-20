@@ -1,0 +1,36 @@
+opening + extra beams=11, rams=4, fields=3, guards=10, end=920.5
+Return gantry [118.5,230.5] rail=9
+Pressure bulkheads [230.5,315.5] rail=13
+Auxiliary induction [315.5,444.5] rail=15
+Counterweight gallery [444.5,561.5] rail=20
+Pole calibration [561.5,702.5] rail=24
+Distribution crossing [702.5,825.5] rail=29
+Main relay shaft [825.5,926.5] rail=34
+beam 162.5 h=2.8600001 arc=False
+beam 137.5 h=0.68 arc=False
+beam 218.5 h=0.86 arc=False
+beam 247.5 h=0.64 arc=False
+beam 424.5 h=0.8 arc=False
+beam 464.5 h=0.68 arc=False
+beam 549.5 h=0.86 arc=False
+beam 759 h=3.1399999 arc=True
+beam 735.5 h=0.68 arc=False
+beam 813.5 h=0.86 arc=False
+ram 285.5
+ram 494.5
+ram 684.5
+gate start y=0.42 => x=308.56552 q=-1 slow=0.25 life=Alive
+gate start y=2.4 => x=308.56552 q=-1 slow=0.25 life=Alive
+ram depth=-0.21984339 active=True life=Down cause=Ram
+ram depth=1.999961 active=False life=Alive cause=None
+neutral release t=0.10 apexCenter=0.802 dxApex=1.89 dxLand=3.95
+neutral release t=0.30 apexCenter=1.045 dxApex=2.54 dxLand=5.33
+neutral release t=0.50 apexCenter=1.347 dxApex=3.25 dxLand=6.69
+neutral release t=0.70 apexCenter=1.710 dxApex=3.97 dxLand=8.03
+neutral release t=0.90 apexCenter=2.131 dxApex=4.68 dxLand=9.51
+edge t=2.00 lateral=-1 steering=-1 x=-3.9
+shot 320->340 opened=True
+door A from 22 now=31.58 B=1.7 commit=False fault=None
+field start=5.7 hold=0.60 grounded=True x=15.017 y=9.350 fault=None
+field start=6.2 hold=0.60 grounded=True x=14.997 y=9.350 fault=None
+field start=6.4 hold=0.60 grounded=True x=14.989 y=9.350 fault=None

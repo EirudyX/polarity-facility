@@ -17,6 +17,7 @@ namespace PolarityFacility
         private static readonly Color Magnetic = new Color32(186, 124, 255, 255);
         private enum Surface { Steel, Plate, Glow, Core, Smoke, Backdrop, ShaftLight }
         private readonly Camera[] views = new Camera[2];
+        private readonly CollapseCameraFinish[] cameraFinishes = new CollapseCameraFinish[2];
         private readonly RenderTexture[] screens = new RenderTexture[2];
         private readonly Transform[] bodies = new Transform[2];
         private readonly Transform[] shells = new Transform[2];
@@ -32,6 +33,7 @@ namespace PolarityFacility
         private Renderer receiver;
         private GUIStyle titleStyle, textStyle, bubbleStyle, controlStyle;
         private bool snappedCameras;
+        private bool inspectLuminance;
         [SerializeField] private Shader geometryShader, workshopShader, coreShader, smokeShader, finishShader;
         [SerializeField] private Shader backdropShader, shaftLightShader;
         [SerializeField] private Texture2D shaftPanorama;
@@ -40,6 +42,7 @@ namespace PolarityFacility
         {
             platforms = Child("Laboratory and broken decks", transform);
             gameObject.AddComponent<AudioListener>();
+            LoadKit();
             LightFoundry();
             for (int i = 0; i < views.Length; i++)
             {
@@ -51,7 +54,8 @@ namespace PolarityFacility
                 view.fieldOfView = 40;
                 view.allowHDR = true;
                 view.rect = new Rect(0, 0, 1, 1);
-                view.gameObject.AddComponent<CollapseCameraFinish>().Configure(finishShader);
+                cameraFinishes[i] = view.gameObject.AddComponent<CollapseCameraFinish>();
+                cameraFinishes[i].Configure(finishShader);
                 views[i] = view;
 
                 bodies[i] = Child(i == 0 ? "Sphere A" : "Sphere B", platforms);
@@ -66,16 +70,18 @@ namespace PolarityFacility
                 for (int j = 0; j < sparks.GetLength(1); j++)
                     sparks[i, j] = Shape(PrimitiveType.Sphere, "Charge particle", bodies[i], Vector3.zero,
                         Vector3.one * .09f, Color.white, Surface.Glow);
+                BuildLifeEffects(i);
             }
 
             BuildExperimentRoom();
             DrawRail(new CollapseCourse.Rail(0, CollapseCourse.Rails[0].End, 0, 0));
-            for (int i = 1; i < CollapseCourse.Rails.Length; i++)
+            for (int i = 1; i <= CollapseCourse.FarRail; i++)
             {
                 CollapseCourse.Rail rail = CollapseCourse.Rails[i];
                 if (rail.End < 0) BuildLabRail(rail);
                 else DrawRail(rail);
             }
+            DrawRail(CollapseCourse.Rails[CollapseCourse.RelayDeck]);
             BuildFoundryLayers();
             foreach (var guard in CollapseCourse.Guards) BuildGuard(guard.Rail, guard.From, guard.To);
             door = Child("Transition door", platforms);
@@ -86,8 +92,8 @@ namespace PolarityFacility
             piston = BuildPistonAssembly();
 
             DrawField("Practice field", CollapseCourse.LabFieldStart, CollapseCourse.LabFieldEnd, true);
-            DrawField("Deflection field", 77.3f, 90.3f, true);
-            relayField = DrawField("Receiver lift field", CollapseCourse.GapStart, CollapseCourse.FarBank + 2.5f, false);
+            DrawField("Deflection field", CollapseCourse.TurnFieldStart, CollapseCourse.TurnFieldEnd, true);
+            relayField = DrawField("Receiver lift field", CollapseCourse.GapStart - .4f, CollapseCourse.FarBank + 2.5f, false);
             receiver = Tile("Relay receiver", platforms, CollapseCourse.Receiver, .003f, -.32f,
                 CollapseCourse.ReceiverWidth, .014f, Gold, 2.5f, Surface.Glow).GetComponent<Renderer>();
             ResizeViews();
@@ -95,41 +101,7 @@ namespace PolarityFacility
 
         private void DrawRail(CollapseCourse.Rail rail)
         {
-            Color charge = PoleColor(rail.Charge);
-            Color accent = rail.Start < 42 ? BluedSteel : rail.Start < 77 ? Oxide : Structural;
-            float midpoint = (rail.Start + rail.End) * .5f;
-            float width = rail.End - rail.Start;
-            float y = rail.Height;
-            int n = rail.Normal;
-            const float depth = 3.35f;
-            Tile("Steel deck frame", platforms, midpoint, y - .585f * n, 0, width, 1.08f, Structural, depth);
-            Tile("Brushed edge", platforms, midpoint, y - .2f * n, 0, width, .21f, Shell, depth + .1f);
-            Tile("Conductive strip", platforms, midpoint, y - .1f * n, -depth * .5f - .07f,
-                width - .12f, .075f, charge, .08f, Surface.Glow);
-            for (float x = rail.Start; x < rail.End; x += 1.75f)
-            {
-                float panel = Mathf.Min(1.75f, rail.End - x);
-                float center = x + panel * .5f;
-                Tile("Ceramic deck panel", platforms, center, y - .042f * n, 0, panel - .035f,
-                    .1f, Ceramic, depth - .28f, Surface.Plate);
-                Tile("Raised enclosure stiffener", platforms, x + .056f, y - .6f * n, -depth * .5f,
-                    .145f, .82f, Shell, .15f);
-                Tile("Inset panel surround", platforms, center, y - .65f * n, -depth * .5f - .026f,
-                    panel * .76f, .48f, accent, .086f, Surface.Plate);
-                Tile("Inspection insert", platforms, center, y - .67f * n, -depth * .5f - .076f,
-                    panel * .64f, .31f, Scupper, .055f);
-                for (int vent = -1; vent <= 1; vent++)
-                    Tile("Inset louver", platforms, center + panel * vent * .15f, y - .65f * n, -depth * .5f - .107f,
-                        panel * .063f, .17f, BluedSteel, .035f);
-            }
-            Tile("Emergency support belt", platforms, midpoint, y - 1.066f * n, -depth * .5f,
-                width - .1f, .072f, accent, .19f);
-            DrawBrokenEnd(rail, rail.Start + .09f, depth);
-            DrawBrokenEnd(rail, rail.End - .09f, depth);
-            if (rail.Charge != 0)
-                for (float x = rail.Start + 1.3f; x < rail.End - .75f; x += 5.4f)
-                    Label("Charge marking", rail.Charge > 0 ? "+" : "-",
-                        platforms, new Vector3(x, y - .59f * n, -depth * .5f - .10f), .34f, charge);
+            BuildTrackSlice(platforms, rail, rail.Start, rail.End, BluedSteel);
         }
 
         private static Transform Child(string name, Transform parent)
@@ -185,6 +157,11 @@ namespace PolarityFacility
             if (shader == null) shader = Shader.Find("Standard");
             material = new Material(shader) { color = color };
             if (surface == Surface.Backdrop) material.mainTexture = shaftPanorama;
+            if (surface == Surface.Core)
+            {
+                material.SetFloat("_EmissionGain", .98f);
+                material.SetFloat("_Glossiness", .52f);
+            }
             if (surface == Surface.Steel || surface == Surface.Plate)
             {
                 material.SetFloat("_Metallic", surface == Surface.Steel ? .18f : .035f);
@@ -199,13 +176,15 @@ namespace PolarityFacility
         private void LateUpdate()
         {
             ResizeViews();
+            UpdateExtendedRoute();
+            UpdateExitLights();
             float side = phase == Phase.Run ? 1 : 0;
             if (phase == Phase.Tremor)
             {
                 float t = Time.unscaledTime - tremorAt;
                 door.localPosition = new Vector3(CollapseCourse.LabDoorX,
                     CollapseCourse.LabDoorHeight * .5f + Mathf.Max(course.LabDoorLift, Mathf.Min(4.8f, t * 3.1f)));
-                side = Mathf.SmoothStep(0, 1, Mathf.Clamp01(t / 2.6f));
+                side = Mathf.SmoothStep(0, 1, (t - .35f) / (TremorDuration - .46f));
             }
             else if (phase == Phase.Lab)
             {
@@ -213,31 +192,47 @@ namespace PolarityFacility
                     CollapseCourse.LabDoorHeight * .5f + course.LabDoorLift);
             }
             piston.localPosition = new Vector3(CollapseCourse.PistonX, .39f, course.PistonDepth);
+            UpdateMechanismSignals();
             relayField.gameObject.SetActive(course.RelayOpen);
             receiver.sharedMaterial = Tone(course.RelayOpen ? Mint : Gold, Surface.Glow);
             for (int i = 0; i < views.Length; i++)
             {
                 CollapseCourse.Ball ball = course.Balls[i];
-                Vector3 at = ball.Center;
-                bodies[i].localPosition = at;
+                Vector3 at = PlayerFocus(i);
+                bodies[i].gameObject.SetActive(ball.InPlay);
+                bodies[i].localPosition = ball.Center;
+
                 cores[i].sharedMaterial = Tone(PoleColor(ball.VisibleCharge), Surface.Core);
                 float direction = ball.SurfaceNormal.y;
                 float squeeze = ball.Power * .19f + ball.Landing * .22f;
-                shells[i].localScale = new Vector3(1 + squeeze * .68f, 1 - squeeze, 1);
-                shells[i].localPosition = new Vector3(0, -direction * squeeze * .22f);
+                float spread = 1 + squeeze * .56f;
+                shells[i].localScale = new Vector3(spread, 1 - squeeze, spread)*Mathf.SmoothStep(1,.08f,ball.ReformDelay*4);
+                shells[i].localPosition = new Vector3(0, -direction * squeeze * CollapseCourse.Radius);
                 rolling[i].localRotation = ball.Roll;
-                PlaceContactShadow(contactShadows[i], ball);
-                AnimateParticles(i, ball);
-                Vector3 aim = platforms.TransformPoint(new Vector3(at.x + Mathf.Lerp(3.45f, 2.68f, side),
+                if (ball.InPlay)
+                {
+                    PlaceContactShadow(contactShadows[i], ball);
+                    AnimateParticles(i, ball);
+                }
+                else contactShadows[i].gameObject.SetActive(false);
+                float ahead = Mathf.Lerp(2.5f,3.8f,Mathf.InverseLerp(4,14,at.x)) + Mathf.Clamp((ball.Velocity.x - 5.2f) * .17f, -.30f, .80f);
+                Vector3 aim = platforms.TransformPoint(new Vector3(at.x + Mathf.Lerp(3.45f, ahead, side),
                     Mathf.Clamp(at.y, -1, 4) * .4f + Mathf.Lerp(.28f, .91f, side),
                     Mathf.Lerp(Mathf.Clamp(at.z, -4.1f, 4.1f) * .76f, 0, side)));
-                if (phase == Phase.Tremor)
-                    aim += (Vector3) (new Vector2(Mathf.Sin(Time.unscaledTime * 44), Mathf.Cos(Time.unscaledTime * 53)) * .13f);
+                if (phase == Phase.Tremor && !reducedShake)
+                {
+                    float time = Time.unscaledTime - tremorAt;
+                    float impact = Mathf.Clamp01((time - .31f) * 5) * Mathf.Clamp01((1.66f - time) * 2);
+                    aim += (Vector3)(new Vector2(Mathf.Sin(time * 44), Mathf.Cos(time * 53)) * (.105f * impact));
+                }
                 lookAt[i] = snappedCameras
                     ? Vector3.Lerp(lookAt[i], aim, 1 - Mathf.Exp(-8 * Time.unscaledDeltaTime)) : aim;
                 AimCamera(views[i], lookAt[i], side);
             }
+            for(int i=0;i<2;i++)DrawLifeEffects(i,course.Balls[i]);
             snappedCameras = true;
+            DrawRace();
+            AnimateAssemblies();
             UpdateElectricalDamage();
             UpdateChamberArt();
         }
@@ -264,6 +259,7 @@ namespace PolarityFacility
             view.transform.LookAt(aim);
             float aspect = (float)view.pixelWidth / Mathf.Max(1, view.pixelHeight);
             float halfHeight = Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * .5f) * lab.magnitude;
+            halfHeight = Mathf.Lerp(halfHeight,9.8f/aspect,side);
             float near = view.nearClipPlane, far = view.farClipPlane;
             Matrix4x4 projection = Matrix4x4.Perspective(view.fieldOfView, aspect, near, far);
             Matrix4x4 parallel = Matrix4x4.Ortho(-halfHeight * aspect, halfHeight * aspect,
@@ -304,7 +300,8 @@ namespace PolarityFacility
             for (int i = 0; i < count; i++)
             {
                 Transform spark = sparks[index, i];
-                bool visible = ball.Charging && i < 9 + ball.Power * (count - 8) || burst[index] > 0;
+                bool visible = !inspectLuminance &&
+                    (ball.Charging && i < 9 + ball.Power * (count - 8) || burst[index] > 0);
                 spark.gameObject.SetActive(visible);
                 if (!visible) continue;
                 int slot = i * 11 % count;
@@ -319,6 +316,12 @@ namespace PolarityFacility
                 spark.localScale = Vector3.one * (ball.Charging ? .047f + ball.Power * .061f : .13f * (1 - discharge));
                 spark.GetComponent<Renderer>().sharedMaterial = Tone(PoleColor(pulsing ? ball.VisibleCharge : -ball.Charge), Surface.Glow);
             }
+        }
+
+        private void SetInspection(bool enabled)
+        {
+            inspectLuminance = enabled;
+            foreach (CollapseCameraFinish finish in cameraFinishes) finish.InspectLuminance(enabled);
         }
 
         private string Local(string chinese, string english) => font != null ? chinese : english;
@@ -340,12 +343,18 @@ namespace PolarityFacility
                     GUI.DrawTexture(new Rect(half * i, 0, half, Screen.height), screens[i], ScaleMode.StretchToFill, false);
             FacilityConsole.Fill(new Rect(half - 2, 0, 4, Screen.height), Ink);
             for (int i = 0; i < 2; i++) DrawHud(i, half);
-            if (guide >= 0 && course.Fault == null)
-                Banner(Screen.height - 101, Local(Guides[guide].Chinese, Guides[guide].English), Mint);
-            else if (course.Fault != null)
-                Banner(Screen.height * .44f, Local(course.Fault + "  [R]", "Rail lost. Press R to retry"), Positive);
-            else if (course.Finished)
-                Banner(Screen.height * .44f, Local("两球抵达出口  ·  R 重玩 / Esc 返回", "Both spheres reached the exit  ·  R Replay / Esc Menu"), Mint);
+            if (course.WipeLeft > 0)
+                Banner(Screen.height * .44f, Local("双球断线 · 恢复至安全轨", "Both spheres offline · Restoring checkpoint"), Positive);
+            else if(course.Ceremony>0)
+                Banner(Screen.height*.31f,course.Crown==3?"平分 · 双冠":course.Crown==1?"A 获得金冠":"B 获得金冠",Mint);
+            else if (course.Finished){
+                Banner(Screen.height*.44f-50,Local("双人接力完成","Relay complete"),Mint);
+                Banner(Screen.height*.44f,$"A   {course.Balls[0].Score:D5}          B   {course.Balls[1].Score:D5}",Mint);
+                Banner(Screen.height * .44f+50, Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName)
+                    ? Local("Enter 进入双仓电磁车 / R 重玩 / Esc 返回",
+                        "Enter Magnet Rover / R Replay / Esc Menu")
+                    : Local("两球抵达出口  ·  R 重玩 / Esc 返回", "Both spheres reached the exit  ·  R Replay / Esc Menu"), Mint);
+            }
         }
 
         private void DrawHud(int index, float half)
@@ -355,17 +364,39 @@ namespace PolarityFacility
             Color charge = PoleColor(ball.VisibleCharge);
             string zone = phase == Phase.Lab ? Local("实验区", "Experiment zone") :
                 phase == Phase.Tremor ? Local("地震", "Earthquake") : Local("断层滑行", "Collapse run");
+            if (phase == Phase.Run && wingByCam[index] >= 0)
+            {
+                var wing = CollapseCourse.Wings[wingByCam[index]];
+                zone = Local(wing.Chinese, wing.English);
+            }
             FacilityConsole.Fill(new Rect(x, 0, half, 71), new Color(.035f, .065f, .10f, .88f));
             FacilityConsole.Fill(new Rect(x + 14, 15, 4, 43), charge);
             GUI.Label(new Rect(x + 25, 12, half - 46, 28),
                 (index == 0 ? "A  " : "B  ") + zone + (ball.VisibleCharge > 0 ? "   +" : "   −"), titleStyle);
+            if (phase == Phase.Run && !ball.InPlay)
+            {
+                if (course.WipeLeft <= 0) DrawLifeHud(index, ball, x, half);
+                DrawIdentity(index, x, half);
+                return;
+            }
             string controls = index == 0
                 ? Local(phase == Phase.Lab ? "WASD 移动    Q 切极    空格 蓄力" : "A / D 移动    Q 切极    空格 蓄力",
                     phase == Phase.Lab ? "WASD Move    Q Flip    Space Charge" : "A / D Move    Q Flip    Space Charge")
                 : Local(phase == Phase.Lab ? "方向键移动    右 Shift 切极    右 Ctrl 蓄力" : "← / → 移动    右 Shift 切极    右 Ctrl 蓄力",
                     phase == Phase.Lab ? "Arrows Move    R Shift Flip    R Ctrl Charge" : "← / → Move    R Shift Flip    R Ctrl Charge");
+            if(phase==Phase.Run){controls=RaceHud(ball); DrawMeter(index,x,half);}
             GUI.Label(new Rect(x + 25, 44, half - 36, 20), controls, controlStyle);
+            if (half >= 490)
+                GUI.Label(new Rect(x + half - 147, 15, 136, 21),
+                    Local(quiet ? "M 已静音" : reducedShake ? "F3 减少晃动" : "F3 减晃 · M 静音",
+                        quiet ? "M Muted" : reducedShake ? "F3 Steady camera" : "F3 Steady · M Mute"), controlStyle);
+            DrawIdentity(index, x, half);
             if (phase == Phase.Lab) DrawLabNote(index, ball, x, half);
+            if (phase == Phase.Run && course.Fault == null && !course.Finished)
+            {
+                DrawPersonalGuide(index, ball, x, half);
+                DrawLifeHud(index, ball, x, half);
+            }
             if (ball.Charging)
             {
                 FacilityConsole.Fill(new Rect(x + 15, 71, half - 30, 3), Frame);
@@ -373,16 +404,110 @@ namespace PolarityFacility
             }
             if (Time.unscaledTime >= dialogueUntil || half < 155) return;
             Vector3 viewport = views[index].WorldToViewportPoint(bodies[speaker].position);
-            if (viewport.z <= 0) return;
             Vector2 position = new Vector2(x + half * viewport.x, Screen.height * viewport.y);
-            if (position.x < x || position.x > x + half || position.y < 40 || position.y > Screen.height - 92) return;
             float width = Mathf.Min(310, half - 22);
+            string line = Local(dialogue, dialogueEnglish);
+            if (viewport.z <= 0 || position.x < x || position.x > x + half || position.y < 40 || position.y > Screen.height - 92)
+            {
+                var edge = new Rect(position.x > x + half / 2 ? x + half - width - 12 : x + 12, 83, width, 43);
+                FacilityConsole.Fill(edge, new Color32(224, 240, 244, 255));
+                GUI.Label(edge, (speaker == 0 ? "A   " : "B   ") + line, bubbleStyle);
+                return;
+            }
             var box = new Rect(Mathf.Clamp(position.x - width * .5f, x + 10, x + half - width - 10),
                 Mathf.Max(75, Screen.height - position.y - 89), width, 52);
             FacilityConsole.Fill(box, new Color32(224, 240, 244, 255));
             FacilityConsole.Fill(new Rect(Mathf.Clamp(position.x, box.x + 4, box.xMax - 13), box.yMax - 1, 8, 9),
                 new Color32(224, 240, 244, 255));
-            GUI.Label(box, Local(dialogue, dialogueEnglish), bubbleStyle);
+            GUI.Label(box, line, bubbleStyle);
+        }
+
+        private void DrawIdentity(int index, float x, float half)
+        {
+            for (int player = 0; player < bodies.Length; player++)
+            {
+                if (!course.Balls[player].InPlay) continue;
+                Vector3 at = views[index].WorldToViewportPoint(bodies[player].position);
+                if (at.z <= 0 || at.x < .06f || at.x > .94f || at.y < .14f || at.y > .86f) continue;
+                if((course.Crown & (1<<player))!=0 && phase==Phase.Run) DrawCrown(x+at.x*half,(1-at.y)*Screen.height-64);
+                float y = (1 - at.y) * Screen.height + (player == index ? 25 : -40);
+                var badge = new Rect(x + at.x * half - 20, y, 40, 21);
+                FacilityConsole.Fill(badge, new Color32(10, 25, 35, 235));
+                string id = player == 0 ? "A" : "B";
+                GUI.Label(badge, id + (course.Balls[player].VisibleCharge > 0 ? "+" : "−"), textStyle);
+                for (int mark = 0; mark <= player; mark++)
+                    FacilityConsole.Fill(new Rect(badge.x + 4 + 4 * mark, badge.y + 4, 2, 5), Ceramic);
+            }
+        }
+
+        private void DrawPersonalGuide(int index, CollapseCourse.Ball ball, float x, float half)
+        {
+            string hint = RelayPrompt(index, ball);
+            if (Time.unscaledTime < guardUntil[index])
+                hint = Local("挡板内 · 等出口再切极", "Containment guard · Flip after the exit");
+            int active = guide[index];
+            if (hint == null && active >= 0)
+            {
+                hint = active switch
+                {
+                    0 => ball.Charge < 0 ? Local("保持 −，吸住正上轨", "Stay − to catch the positive upper rail")
+                        : Local("切成 −，吸住正上轨", "Flip to − to catch the positive upper rail"),
+                    1 => ball.Charge > 0 ? Local("保持 +，落到负下轨", "Stay + to land on the negative lower rail")
+                        : Local("切成 +，落到负下轨", "Flip to + to land on the negative lower rail"),
+                    4 => course.PistonBlocks ? Local("活塞已伸出 · 等它收回或蓄力跳过", "Piston extended · Wait or jump")
+                        : Local("活塞已收回 · 可沿轨通过", "Piston retracted · Rail clear"),
+                    5 => ball.Charge > 0 ? Local("保持 +，蓄力进入电磁场", "Stay + and launch into the field")
+                        : Local("切成 +，蓄力进入电磁场", "Flip to + and launch into the field"),
+                    6 => ball.Charge < 0 ? Local("保持 −，落到正下轨", "Stay − to catch the positive lower rail")
+                        : Local("切成 −，落到正下轨", "Flip to − to catch the positive lower rail"),
+                    _ => Local(Guides[active].Chinese, Guides[active].English)
+                };
+            }
+            if (hint == null && ball.RailIndex >= 0 && CollapseCourse.Rails[ball.RailIndex].Normal < 0)
+                foreach (var ram in CollapseCourse.ExtraRams)
+                {
+                    float distance = ram.X - ball.Position.x;
+                    if (!ram.Upper || distance < .2f || distance > 8.8f) continue;
+                    float arrival = course.Time + distance / Mathf.Max(3, ball.Velocity.x);
+                    hint = CollapseCourse.PistonIsExtended(ram.Depth(arrival))
+                        ? Local("预计冲头伸出 · 向下弹开", "Ram extended on arrival · Kick down")
+                        : Local("预计冲头收回 · 保持吸附", "Ram retracted on arrival · Stay attached");
+                    break;
+                }
+            hint=RaceHint(ball) ?? hint;
+            if (hint == null) return;
+            var box = new Rect(x + 14, Screen.height - 64, half - 28, 44);
+            FacilityConsole.Panel(box, true);
+            FacilityConsole.Fill(new Rect(box.x + 7, box.y + 7, 3, 30), Mint);
+            GUI.Label(box, hint, textStyle);
+        }
+
+        private string RelayPrompt(int player, CollapseCourse.Ball ball)
+        {
+            float x = ball.Position.x;
+            if (x < CollapseCourse.FinalApproach + 6) return null;
+            var partner = course.Balls[1 - player];
+            if (ball.Returning) return Local("接力中断 · 返回助跑段", "Relay interrupted · Returning to launch track");
+            if (!partner.InPlay && !course.RelayOpen && !course.RelayUsed && x >= CollapseCourse.GapStart - 23)
+                return Local("助跑区已制动 · 等队友重组", "Runway brake engaged · Wait for your partner");
+            if (ball.Waiting) return Local("制动已闭合 · 等队友落上接收带", "Brake latched · Wait for your partner to land");
+            if (course.RelayOpen)
+                return x < CollapseCourse.FarBank
+                    ? (ball.Charge < 0 ? Local("接收台通电 · 保持 − 横渡", "Receiver online · Stay − to cross")
+                        : Local("接收台通电 · 切成 − 横渡", "Receiver online · Flip to − to cross"))
+                    : Local("接收台已接通 · 等另一颗球到岸", "Receiver online · Wait for the other sphere");
+            if (course.RelayUsed) return Local("借力成功 · 吸附接收带", "Boost confirmed · Catch the receiver rail");
+            if (ball.Charge > 0 && x < CollapseCourse.FinalApproach + 14)
+                return Local("前方是正轨 · 切成 −", "Positive rail ahead · Flip to −");
+            if (x < CollapseCourse.GapStart - 12) return null;
+            if (x <= partner.Position.x) return Local("保持 −，跟住前球 · 留出约一球距离",
+                "Stay − and follow the lead sphere · Leave about one sphere between you");
+            if (ball.Charge != partner.Charge) return Local("先把两球调成同号", "Match your partner's polarity");
+            if (!CollapseCourse.RelayAligned(ball, partner)) return Local("调整速度 · 让队友跟近", "Adjust speed to bring your partner closer");
+            float predicted = x + .15f * (ball.Velocity.x + Mathf.Lerp(.35f, 1.45f, ball.Power));
+            return ball.Charging && predicted >= CollapseCourse.RelayEntry && predicted <= CollapseCourse.RelayExit
+                ? Local("距离合适 · 现在松开蓄力键", "Spacing aligned · Release now")
+                : Local("临近断层时蓄力 · 对齐边缘释放", "Charge near the fault · Release at the edge");
         }
 
         private void DrawLabNote(int index, CollapseCourse.Ball ball, float x, float half)
@@ -438,6 +563,9 @@ namespace PolarityFacility
                 screen.Release();
                 Destroy(screen);
             }
+            foreach(var mesh in parts.Values)Destroy(mesh);
+            foreach(var material in finishes.Values)Destroy(material);
+            foreach(var mat in effects.Values)Destroy(mat);
             if (bandMesh != null) Destroy(bandMesh);
             foreach (Material material in palette.Values) Destroy(material);
         }

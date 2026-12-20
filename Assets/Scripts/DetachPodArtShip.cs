@@ -8,6 +8,10 @@ namespace PolarityFacility
         private Transform ship;
         private readonly Transform[] ballBodies = new Transform[2];
         private readonly Transform[] ballRollers = new Transform[2];
+        private readonly Transform[] cannonSlides = new Transform[2];
+        private readonly Transform[] cannonMuzzles = new Transform[2];
+        private readonly Renderer[] cannonLamps = new Renderer[2];
+        private readonly float[] cannonRecoil = new float[2];
         private readonly Renderer[] ballShells = new Renderer[2];
         private readonly Renderer[] ballCores = new Renderer[2];
         private readonly Renderer[] ballHalos = new Renderer[2];
@@ -26,10 +30,22 @@ namespace PolarityFacility
         private readonly Renderer[] ballBlooms = new Renderer[2];
         private Material bloomPosMat, bloomNegMat;
         private float shipBank;
+        internal static readonly (Vector3 Center, Vector3 Size, float Bevel) LanderSpine =
+            (new Vector3(0, .02f, 0), new Vector3(.26f, .24f, 6.2f), .05f);
+        internal static readonly (Vector3 Center, Vector3 Size, float Bevel) LanderKeel =
+            (new Vector3(0, -.3f, 0), new Vector3(3.5f, .34f, 6.2f), .12f);
+        internal static readonly (Vector3 Center, Vector3 Size, float Bevel) LanderProw =
+            (new Vector3(0, -.16f, 3.34f), new Vector3(2.5f, .34f, 1.0f), .14f);
+        internal static readonly (Vector3 Center, Vector3 Size, float Bevel) LanderEngineBlock =
+            (new Vector3(0, -.1f, -3.32f), new Vector3(3.5f, .52f, .9f), .1f);
 
         private void BuildShip()
         {
             ship = Child("Lander", transform);
+            ringIdle = new[] { SignalRingMat("slotring-idle-cyan", ChargeColor, .38f), SignalRingMat("slotring-idle-gold", SteerColor, .38f),
+                SignalRingMat("slotring-idle-violet", CannonColor, .38f) };
+            ringLive = new[] { SignalRingMat("slotring-live-cyan", ChargeColor, .98f), SignalRingMat("slotring-live-gold", SteerColor, .98f),
+                SignalRingMat("slotring-live-violet", CannonColor, .98f) };
             for (int cabin = 0; cabin < 2; cabin++)
             {
                 float cx = cabin == 0 ? -DetachPodCourse.CabinOffset : DetachPodCourse.CabinOffset;
@@ -39,7 +55,7 @@ namespace PolarityFacility
                 Solid("Deck base", cabinRoot, new Vector3(cx, -.085f, 0f), new Vector3(halfW * 2f + .14f, .15f, halfL * 2f + .2f),
                     matHullDark, .06f);
                 Solid("Deck inlay", cabinRoot, new Vector3(cx, .0f, .1f), new Vector3(halfW * 1.56f, .045f, halfL * 1.62f),
-                    matDeck, .03f);
+                    matDeck, .03f).receiveShadows = true;
                 Solid("Deck center strip", cabinRoot, new Vector3(cx, .03f, .1f), new Vector3(.22f, .025f, halfL * 1.6f),
                     matHullDark, .012f);
                 // 四周护栏 / 舷边
@@ -68,7 +84,9 @@ namespace PolarityFacility
                     slotCores[cabin, slot] = Sphere("Slot core", cabinRoot, new Vector3(cx + at.x, .07f, at.y), .075f,
                         slot == 0 ? coreCyan : slot == 1 ? coreGold : coreViolet);
                     BuildSlotIcon(cabinRoot, cabin, slot, cx + at.x, at.y);
+                    BuildSlotClamps(cabinRoot, cabin, slot, cx + at.x, at.y);
                 }
+                BuildCannon(cabinRoot, cabin, cx);
                 // 球体：深色壳体 + 发光内芯 + 金属腰带
                 var body = Child("Sphere " + (cabin == 0 ? "A" : "B"), ship);
                 body.localPosition = new Vector3(cx - .38f * (cabin == 0 ? 1f : -1f), .36f, -1.15f);
@@ -77,6 +95,10 @@ namespace PolarityFacility
                 ballRollers[cabin] = roller;
                 ballShells[cabin] = Sphere("Shell", roller, Vector3.zero, DetachPodCourse.BallRadius * .96f,
                     cabin == 0 ? corePos : coreNeg);
+                ballShells[cabin].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                for (int mark = 0; mark <= cabin; mark++)
+                    Solid("Cabin notch", body, new Vector3((mark - cabin * .5f) * .116f, .218f, -.232f),
+                        new Vector3(.05f, .038f, .115f), coreWhite, .009f, Quaternion.Euler(-40f, 0f, 0f));
                 ballCores[cabin] = Sphere("Core", roller, Vector3.zero, DetachPodCourse.BallRadius * .5f, coreWhite);
                 Cyl("Belt", roller, Vector3.zero, DetachPodCourse.BallRadius * .985f, .075f, matGold, 0,
                     Quaternion.Euler(24f, 0f, 62f), 22);
@@ -94,21 +116,21 @@ namespace PolarityFacility
                     cabin == 0 ? ZoneLightPos : ZoneLightNeg, .75f), Quaternion.Euler(90f, 0f, 0f));
             }
             // 中脊（抬高）与舱间隔离带
-            Solid("Center spine", ship, new Vector3(0f, .02f, 0f), new Vector3(.26f, .24f, 6.2f), matSpine, .05f);
-            Solid("Spine light", ship, new Vector3(0f, .15f, 0f), new Vector3(.06f, .03f, 5.2f), coreCyan, .012f);
+            Solid("Center spine", ship, LanderSpine.Center, LanderSpine.Size, matSpine, LanderSpine.Bevel);
+            chargeBus = Solid("Spine light", ship, new Vector3(0f, .15f, 0f), new Vector3(.06f, .03f, 5.2f), coreCyan, .012f);
             Sphere("Spine node front", ship, new Vector3(0f, .12f, 2.85f), .1f, coreCyan);
             Sphere("Spine node rear", ship, new Vector3(0f, .12f, -2.85f), .1f, coreGold);
             // 船体底部阴影裙 + 接触阴影 + 悬浮蓝光
-            Solid("Keel", ship, new Vector3(0f, -.3f, 0f), new Vector3(3.5f, .34f, 6.2f), matSpine, .12f);
+            Solid("Keel", ship, LanderKeel.Center, LanderKeel.Size, matSpine, LanderKeel.Bevel, shadows: true);
             Solid("Hover contact shade", ship, new Vector3(0f, -.46f, .1f), new Vector3(4.55f, .025f, 6.9f), matRubber, .3f);
-            Solid("Prow", ship, new Vector3(0f, -.16f, 3.34f), new Vector3(2.5f, .34f, 1.0f), matHullMid, .14f, Quaternion.Euler(-7f, 0f, 0f));
+            Solid("Prow", ship, LanderProw.Center, LanderProw.Size, matHullMid, LanderProw.Bevel, Quaternion.Euler(-7f, 0f, 0f));
             Solid("Prow plate", ship, new Vector3(0f, .045f, 3.2f), new Vector3(1.5f, .07f, .62f), matGold, .03f, Quaternion.Euler(-7f, 0f, 0f));
             Sphere("Bow lamp L", ship, new Vector3(-.62f, .1f, 3.72f), .075f, coreWarm);
             Sphere("Bow lamp R", ship, new Vector3(.62f, .1f, 3.72f), .075f, coreWarm);
             headPool = Sheet("Head pool", ship, new Vector3(0f, -.02f, 5.5f), new Vector2(2.4f, 4.6f), shaftCyan, Quaternion.Euler(90f, 0f, 0f));
             underGlow = Sheet("Hover underglow", ship, new Vector3(0f, -.47f, .2f), new Vector2(4.9f, 6.9f), shaftCyan, Quaternion.Euler(90f, 0f, 0f));
             // 尾部引擎舱
-            Solid("Engine block", ship, new Vector3(0f, -.1f, -3.32f), new Vector3(3.5f, .52f, .9f), matHullDark, .1f);
+            Solid("Engine block", ship, LanderEngineBlock.Center, LanderEngineBlock.Size, matHullDark, LanderEngineBlock.Bevel);
             Solid("Engine cap", ship, new Vector3(0f, .12f, -3.3f), new Vector3(1.2f, .14f, .7f), matGold, .04f);
             for (int side = 0; side < 2; side++)
             {
@@ -166,6 +188,23 @@ namespace PolarityFacility
                 ballVisual[cabin] = new Vector2(cabin == 0 ? -.38f : .38f, -1.15f);
                 ballPrev[cabin] = ballVisual[cabin];
             }
+            BuildLandingFeet();
+        }
+
+        private void BuildCannon(Transform parent, int cabin, float x)
+        {
+            var mount = Child("Cannon mount", parent);
+            mount.localPosition = new Vector3(x, .21f, 3.02f);
+            Solid("Cannon cradle", mount, new Vector3(0f, -.07f, -.04f), new Vector3(.49f, .24f, .53f), matHullDark, .05f);
+            var slide = Child("Recoiling barrel", mount);
+            cannonSlides[cabin] = slide;
+            Cyl("Barrel", slide, new Vector3(0f, 0f, .18f), .103f, .66f, matSteel, 2, null, 16);
+            Cyl("Muzzle rim", slide, new Vector3(0f, 0f, .46f), .127f, .12f, matGold, 2, null, 16);
+            Cyl("Muzzle bore", slide, new Vector3(0f, 0f, .523f), .083f, .018f, matSpine, 2, null, 16);
+            cannonLamps[cabin] = Solid("Cannon ready lamp", slide, new Vector3(0f, .117f, .13f),
+                new Vector3(.056f, .035f, .24f), matHullMid, .009f);
+            cannonMuzzles[cabin] = Child("Muzzle", slide);
+            cannonMuzzles[cabin].localPosition = new Vector3(0f, 0f, .54f);
         }
 
         private void BuildSlotIcon(Transform parent, int cabin, int slot, float x, float z)
@@ -203,33 +242,44 @@ namespace PolarityFacility
             float steering = course.SteerDirection;
             if (course.SharpSteer) steering = course.Balls[0].Charge > 0 ? -1f : 1f;
             float targetBank = -steering * 10f;
+            if (course.SharpSide != 0 && course.Travel <= BendEnd)
+                targetBank = -course.SharpSide * BendYaw(Mathf.Clamp01((course.Travel - DetachPodCourse.SharpTravel) / BendLength)) * .24f;
             if (course.DashTimer > 0f) targetBank *= .35f;
+            if (course.Finished) targetBank = 0f;
             shipBank = Mathf.Lerp(shipBank, targetBank, 1f - Mathf.Exp(-9f * realDt));
             float yaw = steering * 3.5f;
-            if (course.SharpTurned && course.SharpTurnedAt >= 0f)
-            {
-                float since = course.Elapsed - course.SharpTurnedAt;
-                if (since >= 0f && since < .6f)
-                {
-                    float k = 1f - since / .6f;
-                    yaw += 46f * k * k;
-                }
-            }
+            if (course.Finished) yaw = 0f;
             float bob = Mathf.Sin(course.Elapsed * 2.1f) * .045f;
-            ship.localPosition = new Vector3(shipX, bob, course.Travel);
-            ship.localRotation = Quaternion.Euler(0f, yaw, shipBank);
+            float lift = Mathf.SmoothStep(0, 1f, Mathf.InverseLerp(1246f, DetachPodCourse.FinishTravel, course.Travel));
+            Vector3 local = course.Finished ? LandingCoordinates(landingLateral, landingProgress) :
+                new Vector3(shipX, bob * (1f - lift) + .37f * lift, course.Travel);
+            ship.localPosition = FlightPoint(local.z, local.x, local.y, course.SharpSide, out Quaternion courseRotation);
+            ship.localRotation = courseRotation * Quaternion.Euler(0f, yaw, shipBank);
+
+            float gear = course.Finished ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.32f, .72f, landingProgress)) : 0;
+            foreach (Transform foot in landingFeet)
+            {
+                Vector3 at = foot.localPosition;
+                at.y = Mathf.Lerp(-.22f, -GearDown, gear);
+                foot.localPosition = at;
+            }
 
             bool dashing = course.DashTimer > 0f;
             for (int side = 0; side < 2; side++)
             {
                 if (enginePlumes[side] != null)
                 {
-                    enginePlumes[side].transform.localScale = new Vector3(dashing ? 1.35f : .9f, 1f,
-                        dashing ? 2.1f : 1.35f);
-                    enginePlumes[side].enabled = true;
+                    float plume = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.36f, .88f, landingProgress));
+                    enginePlumes[side].transform.localScale = new Vector3((dashing ? 1.35f : .9f) * plume, 1f,
+                        (dashing ? 2.1f : 1.35f) * plume);
+                    enginePlumes[side].enabled = plume > .01f;
                 }
                 if (engineNozzleGlows[side] != null)
-                    engineNozzleGlows[side].transform.localScale = Vector3.one * ((dashing ? .24f : .19f) * 2f);
+                {
+                    engineNozzleGlows[side].enabled = landingProgress < .92f;
+                    engineNozzleGlows[side].transform.localScale =
+                        Vector3.one * ((dashing ? .24f : .19f) * 2f * (1f - landingProgress));
+                }
             }
             if (thrusterFlames != null)
             {
@@ -246,6 +296,10 @@ namespace PolarityFacility
             {
                 var visual = ballVisual[cabin];
                 DetachPodCourse.Ball ball = course.Balls[cabin];
+                cannonRecoil[cabin] = Mathf.MoveTowards(cannonRecoil[cabin], 0f, realDt * 6.25f);
+                cannonSlides[cabin].localPosition = Vector3.back * (.21f * cannonRecoil[cabin]);
+                bool cannonReady = ball.Slot == DetachPodCourse.SlotCannon && course.CannonTarget(cabin) >= 0;
+                cannonLamps[cabin].sharedMaterial = cannonReady ? (cabin == 0 ? corePos : coreNeg) : matHullMid;
                 // 磁吸 / 脱槽的视觉平滑（纯表现，不改规则坐标）
                 visual = Vector2.Lerp(visual, ball.Position, 1f - Mathf.Exp(-28f * realDt));
                 Vector2 delta = visual - ballPrev[cabin];
@@ -269,7 +323,8 @@ namespace PolarityFacility
                 {
                     ballBlooms[cabin].sharedMaterial = ball.Charge > 0 ? bloomPosMat : bloomNegMat;
                     float bloomPulse = 1f + .1f * Mathf.Sin(Time.unscaledTime * 7f + cabin * 1.7f) + (snapped ? .22f : 0f);
-                    ballBlooms[cabin].transform.localScale = new Vector3(1.55f * bloomPulse, 1.55f * bloomPulse, 1f);
+                    float bloomSize = (InDoubleSection ? 1.12f : 1.55f) * bloomPulse;
+                    ballBlooms[cabin].transform.localScale = new Vector3(bloomSize, bloomSize, 1f);
                 }
                 var halo = ballHalos[cabin];
                 if (halo != null)
@@ -290,6 +345,7 @@ namespace PolarityFacility
             };
             if (signalShader != null && signalShader.name.StartsWith("Polarity/Facility Signal"))
                 material.SetFloat("_Ring", 1f);
+            Own(material);
             surfaceCache[key] = material;
             return material;
         }

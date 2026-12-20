@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PolarityFacility
@@ -9,6 +10,7 @@ namespace PolarityFacility
         private static readonly Color LabDark = new Color32(33, 52, 61, 255);
         private static readonly Color LabTeal = new Color32(72, 206, 188, 255);
         private static readonly Color WarmLight = new Color32(255, 233, 186, 255);
+        private readonly List<(Light Lamp, Renderer Diffuser)> exitLightBank = new List<(Light, Renderer)>();
 
         private void BuildExperimentRoom()
         {
@@ -47,24 +49,38 @@ namespace PolarityFacility
                     LabSlate, .14f, Surface.Plate);
                 Tile("Room column", lab, x, 3.38f, back - .29f, .27f, 6.65f, LabDark, .57f);
                 Tile("Overhead room beam", lab, x, 6.61f, .4f, .34f, .29f, Shell, back * 1.76f);
-                BuildMountedLabLight(lab, x + 2.65f);
+                Renderer diffuser = BuildMountedLabLight(lab, x + 2.65f);
                 Tile("Wall reveal", lab, x + 2.65f, 4.99f, back - .17f, 4.95f, .052f, LabTeal, .045f, Surface.Glow);
                 Tile("Floor route dashes", lab, x + 2.65f, .007f, -1.48f, 2.5f, .012f,
                     Gold, .093f, Surface.Plate);
-                WorkshopSpot(lab, new Vector3(x + 2.65f, 5.84f, .79f), new Vector3(x + 3.5f, 0, 1.7f),
+                Light lamp = WorkshopSpot(lab, new Vector3(x + 2.65f, 5.84f, .79f), new Vector3(x + 3.5f, 0, 1.7f),
                     new Color(1, .88f, .73f), 2.6f, 13f, 103);
+                if (x > -22) exitLightBank.Add((lamp, diffuser));
             }
 
             for (int i = 0; i < LabStations.Length; i++)
                 BuildRoomStation(lab, i, LabStations[i].X, LabStations[i].Sign);
         }
 
-        private void BuildMountedLabLight(Transform lab, float x)
+        private Renderer BuildMountedLabLight(Transform lab, float x)
         {
             Tile("Fixture retaining clamp", lab, x - 1.51f, 6.25f, .79f, .265f, .43f, Shell, .72f);
             Tile("Fixture retaining clamp", lab, x + 1.51f, 6.25f, .79f, .265f, .43f, Shell, .72f);
             Tile("Rail-mounted light housing", lab, x, 6.05f, .79f, 4.48f, .25f, LabDark, .81f);
-            Tile("Inset light diffuser", lab, x, 5.92f, .79f, 4.13f, .055f, WarmLight, .62f, Surface.Glow);
+            return Tile("Inset light diffuser", lab, x, 5.92f, .79f, 4.13f, .055f, WarmLight, .62f, Surface.Glow)
+                .GetComponent<Renderer>();
+        }
+
+        private void UpdateExitLights()
+        {
+            float age = phase == Phase.Lab ? -1 : phase == Phase.Run ? TremorDuration : Time.unscaledTime - tremorAt;
+            for (int i = 0; i < exitLightBank.Count; i++)
+            {
+                bool powered = age < .17f + i * .12f;
+                var group = exitLightBank[i];
+                group.Lamp.enabled = powered;
+                group.Diffuser.sharedMaterial = powered ? Tone(WarmLight, Surface.Glow) : Tone(LabDark, Surface.Plate);
+            }
         }
 
         private void BuildLabRail(CollapseCourse.Rail rail)

@@ -480,6 +480,8 @@ namespace PolarityFacility
             BuildWindowsPlayer(new[] { MenuScenePath, CollapseScenePath }, "Windows-Collapse");
         }
 
+        public static void VerifyCollapseOnly() => CollapseRun.VerifyCollapse();
+
         private static void BuildChallengeWindows(string scenePath, string folder) =>
             BuildWindowsPlayer(new[] { scenePath }, folder);
 

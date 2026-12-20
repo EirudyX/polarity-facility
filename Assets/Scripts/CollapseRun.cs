@@ -11,16 +11,24 @@ namespace PolarityFacility
         private readonly CollapseCourse course = new CollapseCourse();
         private readonly bool[] flipped = new bool[2];
         private readonly bool[] held = new bool[2];
+        private readonly bool[] holdBlocked = new bool[2];
+        private readonly bool[] reviveArmed = new bool[2];
+        private readonly int[] reviveQueued = new int[2];
+        private readonly int[] consumedDeath = new int[2], consumedReform = new int[2];
+        private readonly float[] resetConsent = { -1, -1 };
         private readonly int[] drive = new int[2];
         private readonly int[] depthDrive = new int[2];
-        private readonly int[] guidePasses = new int[Guides.Length];
-        private readonly bool[] guidedThisAttempt = new bool[Guides.Length];
+        private readonly int[,] guidePasses = new int[2, Guides.Length];
+        private readonly bool[,] guidedThisAttempt = new bool[2, Guides.Length];
+        private readonly int[] guide = { -1, -1 };
+        private readonly float[] guideUntil = new float[2];
         private readonly int[] openNotes = { -1, -1 };
         private Phase phase;
-        private int guide = -1, speaker;
-        private float tremorAt, guideUntil, dialogueUntil;
+        private int speaker;
+        private float tremorAt, dialogueUntil;
+        private const float TremorDuration = 2.6f;
         private string dialogue, dialogueEnglish;
-        private bool labReply, labDoor;
+        private bool labReply, labDoor, reducedShake, quiet;
         private Font font;
         private AudioSource voice;
         private AudioClip chirp;
@@ -50,7 +58,9 @@ namespace PolarityFacility
             (65f, 71f, "活塞伸出时跳过，收回时滑过", "Jump over the piston or pass while it retracts"),
             (72.5f, 84f, "保持正电，弹入电磁场", "Keep a positive charge and jump into the field"),
             (94f, 99f, "切成负电，落向下方平台", "Flip negative to catch the lower rail"),
-            (110f, 120f, "前球靠近边缘时释放，后球靠近借力", "Close the gap. The lead sphere releases at the edge")
+            (155f, 164f, "松手，向下弹过上轨光束", "Release to kick down past the ceiling beam"),
+            (CollapseCourse.GapStart - 9, CollapseCourse.GapStart + 1, "前球靠近边缘时释放，后球靠近借力",
+                "Close the gap. The lead sphere releases at the edge")
         };
 
         private void Awake()
@@ -58,6 +68,9 @@ namespace PolarityFacility
             font = LevelNavigation.FindChineseFont();
             voice = gameObject.AddComponent<AudioSource>();
             chirp = MakeChirp();
+            CreateMechanismAudio();
+            voice.mute=mechanismAudio.mute=quiet=LevelNavigation.Muted;
+            reducedShake=LevelNavigation.Steady;
             CreatePresentation();
             EnterLab();
         }
@@ -77,8 +90,7 @@ namespace PolarityFacility
             openNotes[0] = openNotes[1] = -1;
             if (platforms != null) platforms.localRotation = Quaternion.identity;
             Array.Clear(guidePasses, 0, guidePasses.Length);
-            Array.Clear(guidedThisAttempt, 0, guidedThisAttempt.Length);
-            guide = -1;
+            ResetAttemptPresentation();
             Speak(0, "这里都没人了，灯还亮着！", "Nobody's here, but the lights are on!", 4);
         }
 
@@ -86,7 +98,9 @@ namespace PolarityFacility
         {
             phase = Phase.Tremor;
             openNotes[0] = openNotes[1] = -1;
+            ClearInputs();
             tremorAt = Time.unscaledTime;
+            mechanismAudio.PlayOneShot(actuatorSound, .61f);
             Speak(1, "等等，地板在抖！", "Wait, the floor is shaking!", 2);
         }
 
@@ -94,22 +108,41 @@ namespace PolarityFacility
         {
             phase = Phase.Run;
             platforms.localRotation = Quaternion.Euler(0, 0, -CollapseCourse.Tilt);
-            course.StartRun();
+            course.StartRun(course.Balls[0].Position.x >= course.Balls[1].Position.x);
+            ResetAttemptPresentation();
             Speak(0, "前面断开了。看上面那块平台！", "The floor is gone. Look at the upper rail!", 3);
         }
 
         private void Update()
         {
             if (proving) return;
+            if (Input.GetKeyDown(KeyCode.F3)) LevelNavigation.Steady = reducedShake = !reducedShake;
+            if (Input.GetKeyDown(KeyCode.M)) voice.mute = mechanismAudio.mute = LevelNavigation.Muted = quiet = !quiet;
+            UpdateSoundscape();
+            #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (Input.GetKeyDown(KeyCode.F8)) showContactRanges = !showContactRanges;
+            if (Input.GetKeyDown(KeyCode.F9)) SetInspection(!inspectLuminance);
+            #endif
             if (Input.GetKeyDown(KeyCode.Escape) && LevelNavigation.MenuAvailable)
             {
                 SceneManager.LoadScene("LevelMenu");
                 return;
             }
+            if (Input.GetKeyDown(KeyCode.Return) && TryBoardDetachPod()) return;
             if (Input.GetKeyDown(KeyCode.R))
             {
-                if (phase == Phase.Lab || course.Finished) EnterLab();
-                else if (phase == Phase.Run) Retry();
+                if (phase == Phase.Lab || course.Finished) { EnterLab(); return; }
+                if (phase == Phase.Run) resetConsent[0] = Time.unscaledTime + 2.5f;
+            }
+            if (phase == Phase.Run && !course.Finished)
+            {
+                if (Input.GetKeyDown(KeyCode.P)) resetConsent[1] = Time.unscaledTime + 2.5f;
+                if (resetConsent[0] >= Time.unscaledTime && resetConsent[1] >= Time.unscaledTime) { Retry(); return; }
+            }
+            if (phase == Phase.Tremor)
+            {
+                AdvanceTremor(Time.unscaledTime - tremorAt);
+                return;
             }
             drive[0] = Axis(KeyCode.D, KeyCode.A);
             drive[1] = Axis(KeyCode.RightArrow, KeyCode.LeftArrow);
@@ -117,33 +150,82 @@ namespace PolarityFacility
             depthDrive[1] = Axis(KeyCode.UpArrow, KeyCode.DownArrow);
             flipped[0] |= Input.GetKeyDown(KeyCode.Q);
             flipped[1] |= Input.GetKeyDown(KeyCode.RightShift);
-            held[0] = Input.GetKey(KeyCode.Space);
-            held[1] = Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.Keypad0);
+            ReadCharge(0, Input.GetKey(KeyCode.Space));
+            ReadCharge(1, Input.GetKey(KeyCode.RightControl) || Input.GetKey(KeyCode.Keypad0));
 
-            float last = Mathf.Min(course.Balls[0].Position.x, course.Balls[1].Position.x);
             if (phase == Phase.Lab)
             {
                 ReadLabStation(0, KeyCode.E);
                 ReadLabStation(1, KeyCode.Slash);
-                if (!labReply && last > LabStations[0].X - 4)
-                {
-                    labReply = true;
-                    Speak(1, "试试切换电荷。那块板好像在拉我。", "Try flipping. That rail is pulling me in.", 4);
-                }
-                if (!labDoor && last > -8)
-                {
-                    labDoor = true;
-                    Speak(0, "门后还有一条路。走吧！", "There's a passage behind the door. Let's go!", 3);
-                }
-                if (AtDoor(course.Balls[0]) && AtDoor(course.Balls[1])) BeginTremor();
+                CheckLabProgress();
             }
-            else if (phase == Phase.Tremor)
+            else UpdateGuides(Time.unscaledTime);
+            if (phase == Phase.Run)
             {
-                float t = Mathf.Clamp01((Time.unscaledTime - tremorAt) / 2.6f);
-                platforms.localRotation = Quaternion.Euler(0, 0, -CollapseCourse.Tilt * Mathf.SmoothStep(0, 1, t));
-                if (t >= 1) BeginCourse();
+                ReadRevive(0, KeyCode.E);
+                ReadRevive(1, KeyCode.Slash);
             }
-            else UpdateGuide();
+        }
+
+        private void ReadRevive(int player, KeyCode key)
+        {
+            if (course.Balls[player].InPlay || course.WipeLeft > 0) return;
+            if (!Input.GetKey(key)) reviveArmed[player] = true;
+            if (reviveArmed[player] && Input.GetKeyDown(key))
+                reviveQueued[player] = Mathf.Min(CollapseCourse.RequiredTaps, reviveQueued[player] + 1);
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (!focused) ClearInputs();
+        }
+
+        private bool TryBoardDetachPod()
+        {
+            if (!course.Finished || !Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName)) return false;
+            DetachPodRun.EnterWithPairedControls = true;
+            SceneManager.LoadScene(DetachPodRun.SceneName);
+            return true;
+        }
+
+        private void CheckLabProgress()
+        {
+            float last = Mathf.Min(course.Balls[0].Position.x, course.Balls[1].Position.x);
+            if (!labReply && last > LabStations[0].X - 4)
+            {
+                labReply = true;
+                Speak(1, "试试切换电荷。那块板好像在拉我。", "Try flipping. That rail is pulling me in.", 4);
+            }
+            if (!labDoor && last > -8)
+            {
+                labDoor = true;
+                Speak(0, "门后还有一条路。走吧！", "There's a passage behind the door. Let's go!", 3);
+            }
+            if (AtDoor(course.Balls[0]) && AtDoor(course.Balls[1])) BeginTremor();
+        }
+
+        private void AdvanceTremor(float elapsed)
+        {
+            float roll = Mathf.SmoothStep(0, 1, (elapsed - .35f) / 1.26f);
+            platforms.localRotation = Quaternion.Euler(0, 0, -CollapseCourse.Tilt * roll);
+            if (elapsed >= TremorDuration) BeginCourse();
+        }
+
+        private void ReadCharge(int player, bool pressed)
+        {
+            if (!pressed) holdBlocked[player] = false;
+            held[player] = pressed && !holdBlocked[player];
+        }
+
+        private void ClearInputs()
+        {
+            Array.Clear(drive, 0, drive.Length);
+            Array.Clear(depthDrive, 0, depthDrive.Length);
+            Array.Clear(held, 0, held.Length);
+            Array.Clear(flipped, 0, flipped.Length);
+            Array.Clear(reviveArmed, 0, reviveArmed.Length);
+            Array.Clear(reviveQueued, 0, reviveQueued.Length);
+            holdBlocked[0] = holdBlocked[1] = true;
         }
 
         private static bool AtDoor(CollapseCourse.Ball ball) =>
@@ -169,40 +251,66 @@ namespace PolarityFacility
         private void FixedUpdate()
         {
             if (proving || phase == Phase.Tremor) return;
-            float slow = guide >= 0 ? .48f : 1;
+            float slow = (course.Balls[0].InPlay && guide[0] >= 0) || (course.Balls[1].InPlay && guide[1] >= 0) ? .48f : 1;
+            int wipe = course.WipeSequence;
             course.Step(Time.fixedDeltaTime * slow, phase == Phase.Lab,
-                new CollapseCourse.Input(drive[0], flipped[0], held[0], depthDrive[0]),
-                new CollapseCourse.Input(drive[1], flipped[1], held[1], depthDrive[1]));
+                new CollapseCourse.Input(drive[0], flipped[0], held[0], depthDrive[0], reviveQueued[0]),
+                new CollapseCourse.Input(drive[1], flipped[1], held[1], depthDrive[1], reviveQueued[1]));
+            reviveQueued[0] = reviveQueued[1] = 0;
+            if (course.WipeSequence != wipe) ResetAttemptPresentation();
+            ConsumeLifeFeedback();
+            PlayMechanismEvents();
             flipped[0] = flipped[1] = false;
         }
 
         private void Retry()
         {
             course.ResetRun();
-            Array.Clear(guidedThisAttempt, 0, guidedThisAttempt.Length);
-            guide = -1;
-            dialogueUntil = 0;
+            ResetAttemptPresentation();
         }
 
-        private void UpdateGuide()
+        private void ResetAttemptPresentation()
         {
-            float lead = Mathf.Max(course.Balls[0].Position.x, course.Balls[1].Position.x);
-            float last = Mathf.Min(course.Balls[0].Position.x, course.Balls[1].Position.x);
-            if (guide >= 0)
-            {
-                if (Time.unscaledTime >= guideUntil || last > Guides[guide].Leave) guide = -1;
-                return;
-            }
+            ClearLifeFeedback();
+            Array.Clear(guidedThisAttempt, 0, guidedThisAttempt.Length);
+            Array.Clear(guideUntil, 0, guideUntil.Length);
+            Array.Clear(burst, 0, burst.Length);
+            Array.Clear(wasPulsing, 0, wasPulsing.Length);
+            guide[0] = guide[1] = -1;
+            ClearInputs();
+            resetConsent[0] = resetConsent[1] = -1;
+            Array.Clear(consumedDeath, 0, consumedDeath.Length);
+            Array.Clear(consumedReform, 0, consumedReform.Length);
+            snappedCameras = false;
+            dialogueUntil = 0;
+            voice.Stop();
+            ClearMechanismAudio();
+        }
+
+        private void UpdateGuides(float now) =>
+            UpdateGuides(course, now, guide, guideUntil, guidePasses, guidedThisAttempt);
+
+        private static void UpdateGuides(CollapseCourse course, float now, int[] guide, float[] guideUntil,
+            int[,] guidePasses, bool[,] guidedThisAttempt)
+        {
             if (course.Fault != null || course.Finished) return;
-            for (int i = 0; i < Guides.Length; i++)
+            for (int player = 0; player < guide.Length; player++)
             {
-                if (guidePasses[i] >= 2 || guidedThisAttempt[i] ||
-                    lead < Guides[i].Enter || last >= Guides[i].Leave) continue;
-                guidedThisAttempt[i] = true;
-                guidePasses[i]++;
-                guide = i;
-                guideUntil = Time.unscaledTime + (i == Guides.Length - 1 ? 5.3f : 3.8f);
-                break;
+                if (!course.Balls[player].InPlay) { guide[player] = -1; continue; }
+                float x = course.Balls[player].Position.x;
+                int active = guide[player];
+                if (active >= 0 && now < guideUntil[player] && x < Guides[active].Leave) continue;
+                guide[player] = -1;
+                for (int i = 0; i < Guides.Length; i++)
+                {
+                    if (guidePasses[player, i] >= 2 || guidedThisAttempt[player, i] ||
+                        x < Guides[i].Enter || x >= Guides[i].Leave) continue;
+                    guidedThisAttempt[player, i] = true;
+                    guidePasses[player, i]++;
+                    guide[player] = i;
+                    guideUntil[player] = now + (i == Guides.Length - 1 ? 5.3f : 3.8f);
+                    break;
+                }
             }
         }
 
@@ -240,6 +348,7 @@ namespace PolarityFacility
         {
             if (font != null) Destroy(font);
             if (chirp != null) Destroy(chirp);
+            DisposeMechanismAudio();
             DisposePresentation();
         }
     }

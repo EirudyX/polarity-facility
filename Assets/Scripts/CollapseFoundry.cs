@@ -15,11 +15,12 @@ namespace PolarityFacility
 
         private readonly Transform[] backgroundLayers = new Transform[3];
         private readonly List<FaultRig> faultRigs = new List<FaultRig>();
-        private readonly MaterialPropertyBlock smokeTint = new MaterialPropertyBlock();
+        private MaterialPropertyBlock smokeTint;
         private Mesh bandMesh;
 
         private void LightFoundry()
         {
+            smokeTint = new MaterialPropertyBlock();
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(.24f, .29f, .37f);
             RenderSettings.ambientEquatorColor = new Color(.14f, .19f, .25f);
@@ -58,7 +59,7 @@ namespace PolarityFacility
             light.transform.rotation = Quaternion.Euler(angles);
         }
 
-        private static void WorkshopSpot(Transform parent, Vector3 position, Vector3 target, Color color, float intensity,
+        private static Light WorkshopSpot(Transform parent, Vector3 position, Vector3 target, Color color, float intensity,
             float range, float angle)
         {
             var lamp = Child("Spot lamp", parent);
@@ -71,28 +72,36 @@ namespace PolarityFacility
             light.range = range;
             light.spotAngle = angle;
             light.innerSpotAngle = angle * .62f;
+            return light;
         }
 
         private void BuildCoreBands(Transform parent)
         {
             if (bandMesh == null) bandMesh = MakeBandMesh();
+            AddCoreCollars(parent, bandMesh, Tone(new Color32(184, 129, 62, 255)));
+            for (int i = 0; i < 4; i++)
+                Shape(PrimitiveType.Cube, "Shell index plate", parent, CoreIndexPosition(i),
+                    new Vector3(.12f, .09f, .08f), Frame);
+        }
+
+        internal static void AddCoreCollars(Transform parent, Mesh mesh, Material material)
+        {
             for (int i = 0; i < 2; i++)
             {
                 var band = Child("Machined brass collar", parent);
                 band.localRotation = Quaternion.Euler(i == 0 ? 65 : 8, i == 0 ? 18 : 78, 27);
-                band.gameObject.AddComponent<MeshFilter>().sharedMesh = bandMesh;
-                band.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Tone(new Color32(184, 129, 62, 255));
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                float angle = i * Mathf.PI * .5f + .46f;
-                Shape(PrimitiveType.Cube, "Shell index plate", parent,
-                    new Vector3(Mathf.Cos(angle) * .31f, Mathf.Sin(angle) * .31f, -.28f),
-                    new Vector3(.12f, .09f, .08f), Frame);
+                band.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                band.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
             }
         }
 
-        private static Mesh MakeBandMesh()
+        internal static Vector3 CoreIndexPosition(int i)
+        {
+            float angle = i * Mathf.PI * .5f + .46f;
+            return new Vector3(Mathf.Cos(angle) * .31f, Mathf.Sin(angle) * .31f, -.28f);
+        }
+
+        internal static Mesh MakeBandMesh()
         {
             const int ring = 40, sides = 8;
             var vertices = new Vector3[(ring + 1) * (sides + 1)];
@@ -141,32 +150,52 @@ namespace PolarityFacility
         {
             CollapseCourse.Rail rail = CollapseCourse.Rails[railIndex];
             float y = rail.Height + rail.Normal * CollapseCourse.GuideClearance;
+            var holder=Mount(platforms,to);
             float middle = (from + to) * .5f;
-            Tile("Charge containment beam", platforms, middle, y, .04f, to - from, .12f, Frame, 2.65f);
-            Tile("Containment guard status", platforms, middle, y, -1.31f, to - from, .048f, Gold, .05f, Surface.Glow);
+            Tile("Charge containment beam", holder, middle, y, 0, to - from,
+                CollapseCourse.GuardHalfThickness * 2, Frame, 2 * CollapseCourse.GuardDepth);
+            Tile("Containment guard status", holder, middle, y, -1.31f, to - from, .048f, from>118 ? Positive : Gold, .05f, Surface.Glow);
+            foreach (float edge in new[] { from, to })
+                Tile("Guard end shoe", holder, edge == from ? edge + .105f : edge - .105f, y, -1.36f,
+                    .21f, .116f, Gold, .06f, Surface.Plate);
             for (float x = from; x <= to; x += 2.3f)
-                Tile("Guard rear linkage", platforms, x, (y + rail.Height) * .5f, 1.39f, .14f,
+                Tile("Guard rear linkage", holder, x, (y + rail.Height) * .5f, 1.39f, .14f,
                     CollapseCourse.GuideClearance, Shell, .2f);
         }
 
         private Transform DrawField(string name, float start, float end, bool turning)
         {
-            Transform root = Child(name, platforms);
+            Transform root = Child(name, turning && start>0 ? Mount(platforms,end) : platforms);
             Quaternion gravityFrame = Quaternion.Euler(0, 0, start < 0 ? 0 : CollapseCourse.Tilt);
             Vector3 electricDirection = gravityFrame * (turning ? Vector3.up : Vector3.down);
             if (turning && start >= 0)
+            {
                 Tile("Rear field drive bus", root, (start + end) * .5f, -.86f, 2.17f,
                     end - start - .12f, .26f, Structural, .42f);
+                foreach (float edge in new[] { start, end })
+                {
+                    Tile("Field edge frame", root, edge, 1.72f, 2.22f, .13f, 3.94f, BluedSteel, .22f);
+                    for (int i = 0; i < 6; i++)
+                        Tile("Field boundary tick", root, edge, .05f + i * .63f, 2.085f,
+                            .084f, .29f, Electric, .026f, Surface.Glow);
+                }
+                Tile("Field entrance legend backing", root, start + 1.07f, 2.98f, 1.95f,
+                    1.72f, .54f, Scupper, .16f);
+                Label("Electric field label", "E", root, new Vector3(start + .68f, 2.98f, 1.83f), .36f, Electric);
+                Arrow(root, "Lift vector", new Vector3(start + 1.21f, 2.96f, 1.81f), electricDirection, Electric)
+                    .localScale = Vector3.one * .49f;
+            }
             for (float x = start + .78f; x < end; x += 2.05f)
             {
                 Tile("Field emitter housing", root, x, -.78f, 1.86f, .67f, .37f, Frame, .69f);
                 Tile("Emitter status", root, x, -.81f, 1.49f, .47f, .075f, Electric, .08f, Surface.Glow);
-                Arrow(root, "Electric field arrow", new Vector3(x, 1.47f, 1.94f), electricDirection, Electric);
+                Arrow(root, "Electric field arrow", new Vector3(x, 1.47f, 1.94f), electricDirection, Electric)
+                    .localScale = Vector3.one * (start < 0 ? 1 : .73f);
                 if (!turning) continue;
-                Arrow(root, "Magnetic field depth arrow", new Vector3(x, 2.72f, 1.15f), Vector3.forward, Magnetic);
-                // The colored cross keeps the into-screen arrow readable in the side projection.
                 var face = Child("Magnetic field end-on symbol", root);
-                face.localPosition = new Vector3(x, 2.72f, 1f);
+                face.localPosition = new Vector3(x, 2.73f, 1.89f);
+                Shape(PrimitiveType.Cylinder, "Magnetic field symbol bezel", face, new Vector3(0, 0, .056f),
+                    new Vector3(.42f, .06f, .42f), Scupper).localRotation = Quaternion.Euler(90, 0, 0);
                 Tile("Cross", face, 0, 0, 0, .27f, .05f, Magnetic, .06f, Surface.Glow)
                     .localRotation = Quaternion.Euler(0, 0, 45);
                 Tile("Cross", face, 0, 0, 0, .27f, .05f, Magnetic, .06f, Surface.Glow)
@@ -175,7 +204,7 @@ namespace PolarityFacility
             return root;
         }
 
-        private void Arrow(Transform root, string name, Vector3 center, Vector3 direction, Color color)
+        private Transform Arrow(Transform root, string name, Vector3 center, Vector3 direction, Color color)
         {
             Transform arrow = Child(name, root);
             arrow.localPosition = center;
@@ -185,6 +214,7 @@ namespace PolarityFacility
                 .localRotation = Quaternion.Euler(0, 0, -43);
             Tile("Arrow head half", arrow, .115f, .14f, 0, .06f, .32f, color, .07f, Surface.Glow)
                 .localRotation = Quaternion.Euler(0, 0, 43);
+            return arrow;
         }
 
         private void BuildFoundryLayers()
@@ -193,7 +223,9 @@ namespace PolarityFacility
             backgroundLayers[1] = Child("Mid-ground service structures", platforms);
             backgroundLayers[2] = Child("Far foundry shaft", transform);
             BuildShaftRooms();
-            for (float x = 9; x < CollapseCourse.Exit; x += 14.7f) AddFaultRig(x);
+            for (float x = 9; x < CollapseCourse.ExtensionStart; x += 14.7f) AddFaultRig(x);
+            AddFaultRig(CollapseCourse.GapStart - 17f);
+            AddFaultRig(CollapseCourse.Receiver + 6f);
             Camera.onPreCull += OffsetBackground;
             Camera.onPostRender += ResetBackground;
         }
@@ -205,8 +237,9 @@ namespace PolarityFacility
             Vector3 focus = platforms.InverseTransformPoint(lookAt[index]);
             float blend = phase == Phase.Run ? 1 : Mathf.SmoothStep(0, 1,
                 Mathf.Clamp01((Time.unscaledTime - tremorAt) / 2.6f));
-            backgroundLayers[0].localPosition = new Vector3(-focus.x * .023f, 0) * blend;
-            backgroundLayers[2].localPosition = new Vector3(lookAt[index].x * .055f, lookAt[index].y * .042f) * blend;
+            float offset = Mathf.Sin(focus.x * .043f) * 3.1f;
+            backgroundLayers[0].localPosition = new Vector3(-offset * .46f, 0) * blend;
+            backgroundLayers[2].localPosition = new Vector3(offset, -.35f * offset) * blend;
         }
 
         private void ResetBackground(Camera view)
@@ -293,3 +326,4 @@ namespace PolarityFacility
         }
     }
 }
+

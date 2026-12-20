@@ -51,7 +51,7 @@ namespace PolarityFacility
         private Material horizonMat;
         private Material skyMat;
         private Texture2D skyTex;
-        private float skyTimer, respawnPull;
+        private float skyTimer;
         private Color skyCached;
 
         private Material matFxShard;
@@ -60,6 +60,14 @@ namespace PolarityFacility
         private Material[] matPillar = new Material[6];
         private readonly Dictionary<string, Material> surfaceCache = new Dictionary<string, Material>();
         private readonly Dictionary<long, Mesh> bevelCache = new Dictionary<long, Mesh>();
+        private readonly List<UnityEngine.Object> generated = new List<UnityEngine.Object>();
+        private readonly Color32[] skyPixels = new Color32[8 * 48];
+
+        private T Own<T>(T asset) where T : UnityEngine.Object
+        {
+            generated.Add(asset);
+            return asset;
+        }
         private Material corePos, coreNeg, coreCyan, coreViolet, coreGold, coreWarm, coreRed, coreWhite;
         private Material sigCyan, sigViolet, sigGold, sigWarm, sigRed, sigMint, sigWhite, sigPos, sigNeg;
         private Material shaftWarm, shaftCyan, shaftViolet, shaftGold;
@@ -82,7 +90,10 @@ namespace PolarityFacility
             keyLight.type = LightType.Directional;
             keyLight.color = ZoneKeyColor[0];
             keyLight.intensity = ZoneKeyIntensity[0];
-            keyLight.shadows = LightShadows.None;
+            keyLight.shadows = LightShadows.Soft;
+            keyLight.shadowStrength = .57f;
+            keyLight.shadowBias = .06f;
+            keyLight.shadowNormalBias = .33f;
 
             view = new GameObject("Detach Pod camera").AddComponent<Camera>();
             view.transform.SetParent(transform, false);
@@ -96,6 +107,7 @@ namespace PolarityFacility
             view.gameObject.AddComponent<AudioListener>();
 
             BuildMaterials();
+            if(rover!=null){BuildConvoy();return;}
             BuildShip();
             BuildRoute();
             BuildScenery();
@@ -117,6 +129,8 @@ namespace PolarityFacility
                 hideFlags = HideFlags.HideAndDontSave
             };
             skyMat = new Material(backdropShader) { color = Color.white };
+            Own(skyTex);
+            Own(skyMat);
             if (skyMat.HasProperty("_MainTex")) skyMat.SetTexture("_MainTex", skyTex);
             if (skyMat.HasProperty("_Color")) skyMat.SetColor("_Color", new Color(1f, 1f, 1f, .98f));
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -139,7 +153,6 @@ namespace PolarityFacility
         {
             if (skyTex == null) return;
             const int h = 48;
-            var pixels = new Color32[8 * h];
             Color top = Color.Lerp(fog * .34f, ambient * .2f, .5f);
             Color bottom = Color.Lerp(fog * .24f, new Color(.012f, .018f, .028f), .55f);
             Color horizon = Color.Lerp(fog * 1.9f, key * .26f, .14f);
@@ -151,9 +164,9 @@ namespace PolarityFacility
                 Color row = Color.Lerp(v >= .47f ? top : bottom, horizon, Mathf.Clamp01(band * .88f));
                 row.a = 1f;
                 Color32 c = row;
-                for (int x = 0; x < 8; x++) pixels[y * 8 + x] = c;
+                for (int x = 0; x < 8; x++) skyPixels[y * 8 + x] = c;
             }
-            skyTex.SetPixels32(pixels);
+            skyTex.SetPixels32(skyPixels);
             skyTex.Apply(false, false);
         }
 
@@ -216,7 +229,7 @@ namespace PolarityFacility
             if (surfaceCache.TryGetValue(key, out Material cached)) return cached;
             Shader shader = kind == 1 ? steelShader : kind == 2 ? plateShader : surfaceShader;
             if (shader == null) shader = Shader.Find("Standard");
-            var material = new Material(shader) { color = color };
+            var material = Own(new Material(shader) { color = color });
             if (shader.name.StartsWith("Polarity/Collapse Workshop Finish"))
             {
                 material.SetFloat("_Metallic", metallic);
@@ -239,7 +252,7 @@ namespace PolarityFacility
         private Material CoreMat(string key, Color color)
         {
             Shader shader = coreShader != null ? coreShader : Shader.Find("Standard");
-            var material = new Material(shader) { color = color };
+            var material = Own(new Material(shader) { color = color });
             if (shader.name.StartsWith("Polarity/Luminous Core")) material.SetFloat("_Glossiness", .7f);
             return material;
         }
@@ -248,7 +261,7 @@ namespace PolarityFacility
         {
             if (!instance && surfaceCache.TryGetValue(key + (ring ? "-r" : ""), out Material cached)) return cached;
             Shader shader = signalShader != null ? signalShader : Shader.Find("Sprites/Default");
-            var material = new Material(shader) { color = new Color(color.r, color.g, color.b, alpha) };
+            var material = Own(new Material(shader) { color = new Color(color.r, color.g, color.b, alpha) });
             if (shader.name.StartsWith("Polarity/Facility Signal")) material.SetFloat("_Ring", ring ? 1f : 0f);
             if (!instance) surfaceCache[key + (ring ? "-r" : "")] = material;
             return material;
@@ -258,7 +271,7 @@ namespace PolarityFacility
         {
             if (surfaceCache.TryGetValue(key, out Material cached)) return cached;
             Shader shader = shaftLightShader != null ? shaftLightShader : Shader.Find("Standard");
-            var material = new Material(shader) { color = color };
+            var material = Own(new Material(shader) { color = color });
             surfaceCache[key] = material;
             return material;
         }
@@ -269,12 +282,12 @@ namespace PolarityFacility
             long key = ((long)Mathf.RoundToInt(size.x * 50f) << 40) ^ ((long)Mathf.RoundToInt(size.y * 50f) << 28)
                        ^ ((long)Mathf.RoundToInt(size.z * 50f) << 16) ^ (long)Mathf.RoundToInt(bevel * 100f);
             if (bevelCache.TryGetValue(key, out Mesh cached) && cached != null) return cached;
-            Mesh mesh = MakeBevelBox(size, bevel);
+            Mesh mesh = Own(MakeBevelBox(size, bevel));
             bevelCache[key] = mesh;
             return mesh;
         }
 
-        private static Mesh MakeBevelBox(Vector3 s, float bevel)
+        internal static Mesh MakeBevelBox(Vector3 s, float bevel)
         {
             float hx = s.x * .5f, hy = s.y * .5f, hz = s.z * .5f;
             float b = Mathf.Min(bevel, Mathf.Min(hx, Mathf.Min(hy, hz)) * .72f);
@@ -396,7 +409,7 @@ namespace PolarityFacility
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPos;
-            var mesh = new Mesh { name = "Cyl" + sides };
+            var mesh = Own(new Mesh { name = "Cyl" + sides });
             var verts = new List<Vector3>();
             var norms = new List<Vector3>();
             var uvs = new List<Vector2>();
@@ -506,6 +519,7 @@ namespace PolarityFacility
         {
             if (view == null) return;
             float realDt = Time.unscaledDeltaTime > 0f ? Mathf.Min(.05f, Time.unscaledDeltaTime) : .016f;
+            PrepareFlightPath();
             UpdateEnvironment(realDt);
             UpdateShip(realDt);
             UpdateWorld(realDt);
@@ -573,62 +587,46 @@ namespace PolarityFacility
         {
             float shipX = course.Lateral * DetachPodCourse.LaneOffset;
             float lookAhead = course.SteerDirection * DetachPodCourse.LaneOffset * .22f;
-            Vector3 desiredFocus = new Vector3(shipX + lookAhead, .3f, course.Travel + 3.2f);
-            float dz = Mathf.Abs(camFocus.z - desiredFocus.z);
-            bool snap = !camReady || proving || dz > 90f;
-            // 回检查点/长跳：不改注视点本身，短暂把目标后拉 4.6m 再随计时器平滑归位（不再跳变）
-            respawnPull = Mathf.Max(0f, respawnPull - realDt * 1.8f);
-            if (!snap && dz > 6f && respawnPull <= 0f) respawnPull = 1.3f;
-            float pull = 4.6f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(respawnPull / 1.3f));
-            desiredFocus.z -= pull;
-            if (snap) camFocus = desiredFocus;
-            else
-            {
-                camFocus.x = Mathf.Lerp(camFocus.x, desiredFocus.x, 1f - Mathf.Exp(-14f * realDt));
-                camFocus.z = Mathf.Lerp(camFocus.z, desiredFocus.z, 1f - Mathf.Exp(-7f * realDt));
-            }
-            camFocus.y = Mathf.Lerp(camFocus.y, desiredFocus.y, 1f - Mathf.Exp(-4f * realDt));
+            Vector3 local = course.Finished ? LandingCoordinates(landingLateral, landingProgress) :
+                new Vector3(shipX + lookAhead, 0f, course.Travel);
+            Vector3 desiredFocus = FlightPoint(local.z + 3.2f, local.x, .3f + local.y,
+                course.SharpSide, out Quaternion travelRotation);
+            bool snap = !camReady || proving && !replayUsesFollowingCamera || (camFocus - desiredFocus).sqrMagnitude > 8100f;
+            camFocus = snap ? desiredFocus : Vector3.Lerp(camFocus, desiredFocus, 1f - Mathf.Exp(-10f * realDt));
 
             // 第三人称跟随：约 40° 俯角（在 30° 基础上按试玩反馈再抬 10°），俯视更足且能看到舱顶/甲板
             Vector3 offset = new Vector3(0f, 11.6f, -14.0f);
-            if (course.DashTimer > 0f) offset.z -= 1.2f; // 冲刺时相机后撤，不再前移注视点把舱尾顶出画面
-            if (course.SharpTurned && course.SharpTurnedAt >= 0f)
-            {
-                float since = course.Elapsed - course.SharpTurnedAt;
-                if (since >= 0f && since < .55f)
-                {
-                    float k = Mathf.SmoothStep(0f, 1f, since / .55f);
-                    offset = Quaternion.Euler(0f, Mathf.Lerp(10f, 0f, k), 0f) * offset + new Vector3(0f, 1.2f, -1.8f) * k;
-                }
-            }
+            if (InDoubleSection) offset = new Vector3(0f, 7.0f, -10.0f);
+            if (!reducedMotion && course.DashTimer > 0f) offset.z -= 1.2f; // 冲刺时相机后撤
+            if (course.Finished) offset = Vector3.Lerp(offset, new Vector3(0f, 8.9f, -12.6f), landingProgress);
             fovKick = Mathf.Max(0f, fovKick - realDt * 20f);
-            float targetFov = 50f + (course.DashTimer > 0f ? 7f : 0f);
-            if (course.SharpTurned) targetFov += 2.5f;
-            targetFov += fovKick;
+            float targetFov = 50f + (!reducedMotion && course.DashTimer > 0f ? 3f : 0f);
+            if (course.SharpSide != 0 && !reducedMotion)
+                targetFov += BendYaw(Mathf.Clamp01((course.Travel - DetachPodCourse.SharpTravel) / BendLength)) * .025f;
+            if (!reducedMotion) targetFov += fovKick;
             float fovRate = targetFov > currentFov ? 18f : 6f; // 升快落慢：冲刺瞬间拉阔、恢复柔和
             currentFov = Mathf.Lerp(currentFov, targetFov, 1f - Mathf.Exp(-fovRate * realDt));
             view.fieldOfView = currentFov;
 
             camShake = Mathf.Max(0f, camShake - realDt * 2.6f);
             Vector3 shake = Vector3.zero;
-            float roll = shipBank * .22f;
+            float roll = reducedMotion ? 0 : Mathf.Clamp(shipBank * .22f, -2f, 2f);
             if (camShake > 0f)
             {
                 float t = Time.unscaledTime;
                 shake = new Vector3(Mathf.Sin(t * 92f) * camShake * .22f, Mathf.Cos(t * 77f) * camShake * .18f, 0f);
                 roll += Mathf.Sin(t * 61f) * camShake * 2.4f;
             }
-            Vector3 desiredPosition = camFocus + offset + shake;
-            // 机位限制在航道走廊内，避免转向甩镜时扎进两侧灯柱/斜撑
-            desiredPosition.x = Mathf.Clamp(desiredPosition.x, -4.2f, 4.2f);
+            Vector3 desiredPosition = camFocus + travelRotation * (offset + shake);
+            if (course.SharpSide == 0) desiredPosition.x = Mathf.Clamp(desiredPosition.x, -4.2f, 4.2f);
             if (snap || view.transform.position == Vector3.zero || course.Travel < 1f)
                 view.transform.position = desiredPosition;
             else
                 view.transform.position = Vector3.Lerp(view.transform.position, desiredPosition, 1f - Mathf.Exp(-9f * realDt));
             camReady = true;
-            Vector3 look = camFocus + new Vector3(0f, .1f, -.8f);
+            Vector3 look = camFocus + travelRotation * new Vector3(0f, .1f, InDoubleSection ? 1.3f : -.8f);
             view.transform.rotation = Quaternion.LookRotation(look - view.transform.position, Vector3.up)
-                * Quaternion.Euler(0f, 0f, roll + camRoll);
+                * Quaternion.Euler(0f, 0f, reducedMotion ? 0 : Mathf.Clamp(roll + camRoll, -2f, 2f));
         }
     }
 }

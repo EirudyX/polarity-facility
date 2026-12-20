@@ -12,12 +12,15 @@ namespace PolarityFacility
         private static readonly Color Amber = new Color32(255, 168, 63, 255);
         private static readonly Color Ice = new Color32(126, 220, 245, 255);
         private readonly List<(Transform Rotor, float Speed)> chamberRotors = new List<(Transform, float)>();
-        private Transform poweredReceiver, dormantReceiver;
+        private Transform poweredReceiver, dormantReceiver, chargingReceiver, relayReady;
+        private readonly Transform[] relayFeed = new Transform[12];
+        private readonly Transform[] exitDoors = new Transform[2];
+        private float litAt = -1, finishedAt = -1;
 
         private void BuildShaftRooms()
         {
             Quaternion slope = Quaternion.Euler(0, 0, -CollapseCourse.Tilt);
-            float[] centers = { 15, 55, 96, 138, 170 };
+            float[] centers = { 15, 55, 96, CollapseCourse.GapStart + 13, CollapseCourse.Exit + 10 };
             Color32[] tints = { new(186, 223, 246, 255), new(202, 178, 158, 255),
                 new(162, 194, 246, 255), new(170, 231, 244, 255), new(132, 213, 224, 255) };
             for (int i = 0; i < centers.Length; i++)
@@ -29,20 +32,40 @@ namespace PolarityFacility
                     center, scale, tints[i], Surface.Backdrop);
             }
 
+            Shape(PrimitiveType.Quad, "Relay shaft approach", backgroundLayers[2],
+                slope * new Vector3(852,-1,32), new Vector3(62,46,1),
+                new Color32(146,203,242,255),Surface.Backdrop);
+            var mid=backgroundLayers[1];
+            for(int k=0;k<4;k++)
+            {
+                float x=836+9*k;
+                Tile("Relay hoist",mid,x,0,11,.75f,32,Structural,1.5f);
+                Tile("Hoist bus",mid,x+.17f,0,10.12f,.08f,32,BluedSteel,.14f);
+                for(int j=-3;j<=3;j++){
+                    Tile("Hoist yoke",mid,x,j*4.2f,10.26f,1.05f,.38f,Shell,.5f);
+                    Tile("Power block",mid,x,j*4.2f,9.94f,.5f,.1f,Electric,.12f,Surface.Glow);
+                }
+                SagCable(mid,x,x+9,6.1f,1.35f,10.4f,.077f);
+                MakeTurbine(mid,new Vector3(x+4.5f,k%2==0?-4.8f:5.3f,13),3.45f,Electric,6);
+                ShaftBeam(mid,x+4,1,15,6,18,-14,new Color(.27f,.75f,1,.17f));
+            }
+            BuildBaySign(mid,845,3.28f,8.9f,"D3","FINAL SCORE",Gold);
             BuildFractureGallery(backgroundLayers[1]);
             BuildServiceHall(backgroundLayers[1]);
             BuildInductionRoom(backgroundLayers[1]);
             BuildRelayRoom(backgroundLayers[1]);
 
             Transform foreground = backgroundLayers[0];
-            foreach (float x in new[] { 3.2f, 36.5f, 52.5f, 74.4f, 102.5f, 128.6f, 155f })
+            foreach (float x in new[] { 3.2f, 36.5f, 52.5f, 74.4f, 102.5f,
+                CollapseCourse.GapStart + 9.6f, CollapseCourse.Exit - 5 })
             {
                 Tile("Foreground shutter skirt", foreground, x, -6.9f, -4.7f,
                     6.3f, 1.4f, Scupper, .9f);
                 SteelBeam(foreground, "Broken lower girder", new Vector3(x - 4.5f, -6.72f, -4.65f),
                     new Vector3(x + 1.1f, -3.82f, -4.65f), .34f, .58f, Structural);
-                Tile("Overhead cutaway flange", foreground, x + 2.2f, 6.6f, -4.1f,
-                    6.4f, .35f, Scupper, .61f);
+                if (x < CollapseCourse.GapStart)
+                    Tile("Overhead cutaway flange", foreground, x + 2.2f, 6.6f, -4.1f,
+                        6.4f, .35f, Scupper, .61f);
             }
         }
 
@@ -123,6 +146,21 @@ namespace PolarityFacility
                     .12f, 4.7f, new Color32(53, 146, 176, 255), .06f, Surface.Glow);
             ShaftBeam(mid, launch + 3.72f, .26f, 10.1f, 9f, 14f, 16f, new Color(.24f, .70f, 1, .19f));
             ShaftBeam(mid, landing - 2.11f, .95f, 10.5f, 8.8f, 16f, -15f, new Color(.24f, .93f, .94f, .19f));
+            relayReady = Child("Relay release band lit", platforms);
+            float edge = CollapseCourse.GapStart;
+            for (int i = 0; i < 6; i++)
+            {
+                float x = edge - 2.55f + i * .40f;
+                Tile("Launch timing slot", platforms, x, -.28f, -1.77f, .12f, .26f, Frame, .07f);
+                Tile("Aligned release slot", relayReady, x, -.28f, -1.822f, .094f, .18f, Amber, .034f, Surface.Glow);
+            }
+            for (int i = 0; i < relayFeed.Length; i++)
+            {
+                float x = Mathf.Lerp(landing + .7f, edge - .1f, i / (relayFeed.Length - 1f));
+                Tile("Overhead return relay node", platforms, x, 4.32f, 3.55f, .61f, .27f, Scupper, .22f);
+                relayFeed[i] = Tile("Return current pulse", platforms, x, 4.32f, 3.42f,
+                    .51f, .071f, Mint, .045f, Surface.Glow);
+            }
             BuildExitPortal();
         }
 
@@ -139,9 +177,12 @@ namespace PolarityFacility
             Tile("Exit upper power line", finish, 0, 5.39f, -.435f, 2.8f, .084f, Mint, .06f, Surface.Glow);
             for (int i = -1; i <= 1; i += 2)
             {
-                Tile("Exit door leaf", finish, i * .665f, 1.86f, -.095f, 1.28f, 3.66f, Structural, .23f);
-                Tile("Exit raised door inset", finish, i * .665f, 1.84f, -.227f, .93f, 2.88f, Scupper, .09f);
-                Tile("Exit door release bar", finish, i * .27f, 1.25f, -.284f, .17f, .56f, Shell, .13f);
+                Transform leaf = Child("Linked exit door", finish);
+                leaf.localPosition = new Vector3(i * .665f, 1.86f, -.095f);
+                exitDoors[(i + 1) / 2] = leaf;
+                Tile("Door leaf", leaf, 0, 0, 0, 1.28f, 3.66f, Structural, .23f);
+                Tile("Door inset", leaf, 0, -.02f, -.132f, .93f, 2.88f, Scupper, .09f);
+                Tile("Release bar", leaf, i * -.395f, -.61f, -.189f, .17f, .56f, Shell, .13f);
             }
             for (int i = 0; i < 2; i++)
                 Tile("Exit light channel", finish, i == 0 ? -1.55f : 1.55f, 2.77f, -.39f,
@@ -152,44 +193,54 @@ namespace PolarityFacility
 
             float land = CollapseCourse.Receiver;
             dormantReceiver = Child("Receiver standby bars", platforms);
+            chargingReceiver = Child("Receiver approaching sphere bars", platforms);
             poweredReceiver = Child("Receiver energized bars", platforms);
             for (int i = 0; i < 7; i++)
             {
                 float x = land - 3.64f + i * 1.21f;
                 Tile("Receiver recessed indicator housing", platforms, x, -.24f, -1.747f, .84f, .26f, Frame, .12f);
                 Tile("Standby emitter", dormantReceiver, x, -.239f, -1.818f, .58f, .079f, Gold, .04f, Surface.Glow);
+                Tile("Approach emitter", chargingReceiver, x, -.239f, -1.818f, .62f, .083f, Electric, .04f, Surface.Glow);
                 Tile("Energized emitter", poweredReceiver, x, -.239f, -1.818f, .67f, .103f, Mint, .04f, Surface.Glow);
             }
         }
 
         private void BuildLaserAssembly()
         {
-            float x = CollapseCourse.Laser;
-            var mount = Child("Laser gate hardware", platforms);
-            mount.localPosition = new Vector3(x, 0, 0);
-            Tile("Laser rear case", mount, 0, .5f, 1.71f, .87f, .98f, BluedSteel, .5f);
-            Tile("Laser front case", mount, 0, .32f, -1.71f, .73f, .65f, Structural, .45f);
-            Tile("Laser case hazard stripe", mount, 0, .39f, -1.95f, .64f, .12f, Amber, .045f, Surface.Plate);
-            Shape(PrimitiveType.Cylinder, "Emitter lens bezel", mount, new Vector3(0, .78f, 1.51f),
-                new Vector3(.35f, .11f, .35f), Structural).localRotation = Quaternion.Euler(90, 0, 0);
-            Tile("Laser beam", mount, 0, .78f, 0, .08f, .09f, Positive, 3.28f, Surface.Glow);
-            Tile("Laser white core", mount, 0, .781f, 0, .031f, .033f, new Color(1, .64f, .47f), 3.31f, Surface.Glow);
+            var mount = Child("Laser gate hardware", Mount(platforms,CollapseCourse.Laser));
+            mount.localPosition = new Vector3(CollapseCourse.Laser, 0, 0);
+            float y = CollapseCourse.LaserHeight;
+            foreach (int side in new[] { -1, 1 })
+            {
+                float z = side * 1.93f;
+                Tile("Anchored emitter foot", mount, 0, -.22f, z, .62f, .27f, Structural, .35f);
+                Tile("Laser riser", mount, 0, y * .42f, z, .22f, y * .95f, BluedSteel, .25f);
+                Tile("Emitter housing", mount, 0, y, z, .47f, .33f, Structural, .38f);
+                Tile("Emitter height witness", mount, 0, y, z + side * .201f, .31f, .035f, Ceramic, .03f, Surface.Plate);
+            }
+            Tile("Laser beam", mount, 0, y, 0, 2 * CollapseCourse.LaserHalfWidth,
+                2 * CollapseCourse.LaserHalfHeight, Positive, 3.85f, Surface.Glow);
+            Tile("Laser white core", mount, 0, y, 0, .032f, .035f, new Color(1, .64f, .47f), 3.88f, Surface.Glow);
+            Tile("Near emitter lens", mount, 0, y, -2.14f, .11f, .107f, Positive, .037f, Surface.Glow);
+            Tile("Beam position on rail fascia", mount, 0, -.14f, -1.86f, .067f, .24f, Positive, .034f, Surface.Glow);
+            for (int i = 0; i < 3; i++)
+            {
+                var stripe = Tile("Laser approach stencil", mount, -2.65f + i * .33f, -.30f, -1.83f,
+                    .064f, .26f, Amber, .027f, Surface.Plate);
+                stripe.localRotation = Quaternion.Euler(0, 0, -27);
+            }
+            Tile("Laser sight", mount,0,y,-2.18f,.54f,.10f,Positive,.04f,Surface.Glow);
+            Tile("Hot spot", mount,0,y,-2.22f,.24f,.055f,Color.white,.04f,Surface.Glow);
+            LightCard(mount,new Vector3(0,y,-2.27f),1.24f,.95f,Positive,3);
+            BuildLaserDebug(mount);
         }
 
         private Transform BuildPistonAssembly()
         {
             float x = CollapseCourse.PistonX;
-            Tile("Piston cylinder cradle", platforms, x, .63f, 2.4f, 1.46f, 1.42f, BluedSteel, 1f);
-            Pipe(platforms, new Vector3(x, .38f, .35f), new Vector3(x, .38f, 2.99f), .21f, Shell);
-            var moving = Child("Piston extendable head", platforms);
-            moving.localPosition = new Vector3(x, .39f, 1f);
-            Tile("Piston impact face", moving, 0, 0, 0, .84f, .78f, Gold, 1.2f, Surface.Plate);
-            Tile("Piston rubber pad", moving, 0, 0, -.595f, .75f, .69f, Scupper, .041f);
-            for (int i = 0; i < 3; i++)
-            {
-                var warning = Tile("Piston warning stripe", moving, (i - 1) * .235f, 0, -.621f, .079f, .48f, Amber, .014f, Surface.Glow);
-                warning.localRotation = Quaternion.Euler(0, 0, -29);
-            }
+            var assembly=Mount(platforms,x);
+            var moving=CylinderKit(assembly,x,.39f);
+            BuildPistonSignals(x);
             return moving;
         }
 
@@ -213,24 +264,13 @@ namespace PolarityFacility
         {
             var housing = Child("Service turbine", parent);
             housing.localPosition = at;
-            Shape(PrimitiveType.Cylinder, "Turbine back plate", housing, new Vector3(0, 0, .45f),
+            Shape(PrimitiveType.Cylinder, "Turbine back plate", housing, new Vector3(0, 0, 1.08f),
                 new Vector3(radius * 2.14f, .48f, radius * 2.14f), Scupper).localRotation = Quaternion.Euler(90, 0, 0);
-            Rim(housing, radius, .29f, .56f, 28, BluedSteel, Surface.Steel, 0);
-            Rim(housing, radius + .03f, .076f, .1f, 28, stripe, Surface.Glow, -.38f);
-            var wheel = Child("Rotating impeller", housing);
-            chamberRotors.Add((wheel, speed));
-            for (int i = 0; i < 8; i++)
-            {
-                float angle = (i + .19f) * Mathf.PI * .25f;
-                Vector3 v = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0);
-                Vector3 tip = Quaternion.Euler(0, 0, -27) * v * (radius * .86f);
-                SteelBeam(wheel, "Curved impeller blade", v * (radius * .29f), tip,
-                    radius * .24f, .29f, BluedSteel);
-            }
-            Shape(PrimitiveType.Cylinder, "Bearing cap", housing, new Vector3(0, 0, -.14f),
-                new Vector3(radius * .58f, .28f, radius * .58f), Oxide).localRotation = Quaternion.Euler(90, 0, 0);
-            Shape(PrimitiveType.Cylinder, "Bearing inset", housing, new Vector3(0, 0, -.45f),
-                new Vector3(radius * .27f, .055f, radius * .27f), stripe, Surface.Glow).localRotation = Quaternion.Euler(90, 0, 0);
+            var service=Child("Compressor",housing);
+            service.localScale=Vector3.one*(radius/3.36f);
+            Part(service,"turbine",Vector3.zero,stripe,.72f);
+            var wheel=Part(service,"turbine.Rotor",Vector3.zero,stripe,.85f);
+            chamberRotors.Add((wheel,speed));
         }
 
         private void DeviceRing(Transform parent, Vector3 at, float radius, Color color, float speed)
@@ -307,10 +347,33 @@ namespace PolarityFacility
         private void UpdateChamberArt()
         {
             float time = Time.unscaledTime;
-            foreach (var rotor in chamberRotors)
-                rotor.Rotor.localRotation = Quaternion.Euler(0, 0, time * rotor.Speed);
+            for (int i = chamberRotors.Count - 1; i >= 0; i--)
+            {
+                var rotor = chamberRotors[i];
+                if (rotor.Rotor == null) chamberRotors.RemoveAt(i);
+                else if (rotor.Rotor.gameObject.activeInHierarchy)
+                    rotor.Rotor.localRotation = Quaternion.Euler(0, 0, time * rotor.Speed);
+            }
             poweredReceiver.gameObject.SetActive(course.RelayOpen);
-            dormantReceiver.gameObject.SetActive(!course.RelayOpen);
+            dormantReceiver.gameObject.SetActive(!course.RelayUsed);
+            chargingReceiver.gameObject.SetActive(course.RelayUsed && !course.RelayOpen);
+            var left = course.Balls[0];
+            var right = course.Balls[1];
+            var lead = left.Position.x > right.Position.x ? left : right;
+            var partner = lead == left ? right : left;
+            relayReady.gameObject.SetActive(left.InPlay && right.InPlay && !course.RelayUsed && lead.Position.x >= CollapseCourse.GapStart - 13 &&
+                CollapseCourse.RelayAligned(lead, partner));
+
+            if (!course.RelayOpen) litAt = -1;
+            else if (litAt < 0) litAt = time;
+            for (int i = 0; i < relayFeed.Length; i++)
+                relayFeed[i].gameObject.SetActive(litAt >= 0 && time - litAt >= i * .045f);
+            if (!course.Finished) finishedAt = -1;
+            else if (finishedAt < 0) finishedAt = time;
+            float open = finishedAt < 0 ? 0 : Mathf.SmoothStep(0, 1, (time - finishedAt) / .75f);
+            for (int i = 0; i < exitDoors.Length; i++)
+                exitDoors[i].localPosition = new Vector3((2 * i - 1) * (.665f + 1.29f * open), 1.86f, -.095f);
         }
     }
 }
+

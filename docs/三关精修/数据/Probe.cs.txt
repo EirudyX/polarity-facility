@@ -1,0 +1,40 @@
+using System;
+using UnityEngine;
+using C=PolarityFacility.CollapseCourse;
+using D=PolarityFacility.DetachPodCourse;
+using M=PolarityFacility.MutualSwitchCourse;
+class Probe {
+ const float dt=.02f;
+ static C Solo(float x,float y,int rail,int charge, float time=0){
+   var s=new C();s.StartRun();s.Time=time;
+   s.Balls[1].LifeState=C.Life.Down;
+   var a=s.Balls[0];a.Position=new Vector2(x,y);a.Velocity=new Vector2(5.2f,0);a.RailIndex=rail;a.Charge=charge;
+   return s;
+ }
+ static void Main(){ try {Test();}catch(Exception ex){Console.WriteLine(ex.GetType().Name);Console.WriteLine(ex.Message);Console.WriteLine(ex.StackTrace);} } static void Test(){
+ Console.WriteLine($"opening + extra beams={1+C.ExtraBeams.Length}, rams={1+C.ExtraRams.Length}, fields={1+C.ExtraFields.Length}, guards={C.Guards.Length}, end={C.Exit}");
+ foreach(var w in C.Wings)Console.WriteLine($"{w.English} [{w.Start},{w.End}] rail={w.Rail}");
+ foreach(var b in C.ExtraBeams)Console.WriteLine($"beam {b.X} h={b.Height} arc={b.Arc}");
+ foreach(var r in C.ExtraRams)Console.WriteLine($"ram {r.X}");
+ foreach(var y in new[]{.42f,2.40f}) {
+ var s=Solo(308.46f,y,-1,1);s.Step(dt,false,default,default);var a=s.Balls[0];Console.WriteLine($"gate start y={y} => x={a.Position.x} q={a.Charge} slow={a.GuardSlow} life={a.LifeState}");}
+ foreach(var t in new[]{.72f,2.22f}){var s=Solo(69.14f,.42f,5,1,t);s.Step(dt,false,default,default);Console.WriteLine($"ram depth={s.PistonDepth} active={s.PistonBlocks} life={s.Balls[0].LifeState} cause={s.Balls[0].LastCause}");}
+ foreach(int hold in new[]{5,15,25,35,45}) {
+ var s=Solo(232.5f,.42f,C.Wings[1].Rail,1);var a=s.Balls[0];a.Held=hold*dt;a.Charging=true;float max=0,at=0;
+ for(int i=0;i<90;i++){s.Step(dt,false,default,default); if(a.Position.y>max){max=a.Position.y;at=a.Position.x;}if(a.RailIndex>=0)break;}
+ Console.WriteLine($"neutral release t={hold*dt:F2} apexCenter={max:F3} dxApex={at-232.5f:F2} dxLand={a.Position.x-232.5f:F2}");}
+ var d=new D();d.Balls[0].Slot=D.SlotSteer;
+ for(int j=0;j<100;j++)d.Step(dt,default,default);
+ Console.WriteLine($"edge t={d.ActionTime:F2} lateral={d.Lateral} steering={d.SteerDirection} x={d.Lateral*D.LaneOffset}");
+ d.Reset();d.Travel=320;d.Balls[0].Slot=D.SlotCannon;d.Step(dt,new D.Input(Vector2.zero,fire:true),default);Console.WriteLine($"shot 320->340 opened={d.Walls[0].Open}");
+ var m=new M();typeof(M).GetMethod("Enter",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(m,new object[]{M.Stage.Interlock});
+ m.Balls[0].X=22; for(int j=0;j<110;j++)m.Step(dt,new M.Command(1),default);Console.WriteLine($"door A from 22 now={m.Balls[0].X} B={m.Balls[1].X} commit={m.Committed} fault={m.Failure}");
+ foreach(float x0 in new[]{5.7f,6.2f,6.4f}){
+ m=new M();typeof(M).GetMethod("Enter",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance).Invoke(m,new object[]{M.Stage.Alternating});
+ m.Balls[0].X=x0;m.Balls[1].X=4;m.Balls[0].Charge=1;
+ for(int j=0;j<30;j++)m.Step(dt,new M.Command(0,hold:true),default);
+ for(int j=0;j<130;j++){m.Step(dt,new M.Command(1),default);if(m.Failure!=M.Fault.None || m.Balls[0].Grounded){Console.WriteLine($"field start={x0:F1} hold=0.60 grounded={m.Balls[0].Grounded} x={m.Balls[0].X:F3} y={m.Balls[0].Y:F3} fault={m.Failure}");break;}}
+ } }
+}
+
+

@@ -66,7 +66,7 @@ namespace PolarityFacility
                 Destroy(go.GetComponent<Collider>());
                 go.transform.SetParent(fxRoot, false);
                 var renderer = go.GetComponent<Renderer>();
-                var material = new Material(sig);
+                var material = Own(new Material(sig));
                 material.color = new Color(1f, 1f, 1f, 0f);
                 renderer.sharedMaterial = material;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -92,8 +92,8 @@ namespace PolarityFacility
             arcLine = MakeLine("Charge arc", glow, .07f, 7);
             dashLines = new LineRenderer[8];
             for (int i = 0; i < dashLines.Length; i++) dashLines[i] = MakeLine("Dash streak", glow, .045f, 2);
-            flashMat = new Material(sig);
-            dustMat = new Material(sig);
+            flashMat = Own(new Material(sig));
+            dustMat = Own(new Material(sig));
             dustMat.color = new Color(.55f, .78f, .92f, .30f);
             if (dustMat.shader.name.StartsWith("Polarity/Facility Signal")) dustMat.SetFloat("_Ring", 0f);
             for (int i = 0; i < 30; i++)
@@ -123,7 +123,7 @@ namespace PolarityFacility
             var go = new GameObject(name);
             go.transform.SetParent(fxRoot, false);
             var line = go.AddComponent<LineRenderer>();
-            line.sharedMaterial = new Material(shader);
+            line.sharedMaterial = Own(new Material(shader));
             line.positionCount = points;
             line.widthMultiplier = width;
             line.useWorldSpace = true;
@@ -301,7 +301,7 @@ namespace PolarityFacility
             }
 
             // 充能电弧：两球发光内核之间的抖动折线
-            bool arc = course.Charging && ship != null;
+            bool arc = course.Charging && !course.Finished && ship != null;
             arcLine.enabled = arc;
             if (arc)
             {

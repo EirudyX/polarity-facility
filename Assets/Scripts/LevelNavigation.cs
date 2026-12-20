@@ -41,6 +41,13 @@ namespace PolarityFacility
                 "Climb the wall and ceiling, then flip to land and open the other sphere's route.")
         };
 
+        private static readonly (string Scene, string Chinese, string English)[] Campaign =
+        {
+            (CollapseRun.SceneName, "第 1 关 · 断层滑行", "Level 1 · Collapse"),
+            (DetachPodRun.SceneName, "第 2 关 · 双仓电磁车", "Level 2 · Magnet Rover"),
+            (MutualSwitchRun.SceneName, "第 3 关 · 互为开关", "Level 3 · Mutual Switch")
+        };
+
         private static bool reopenDemos;
         private static int proofIndex, lastDemoIndex;
         private bool showingDemos;
@@ -50,12 +57,14 @@ namespace PolarityFacility
         private Font menuFont;
         private GUIStyle title, heading, detail, small, accent, centered, button, rowTitle;
 
+        internal static bool Muted,Steady;
         internal static bool MenuAvailable => Application.CanStreamedLevelBeLoaded(MenuScene);
         internal static bool DemoTourProof { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetNavigation()
         {
+            Muted=Steady=false;
             reopenDemos = DemoTourProof = false;
             proofIndex = lastDemoIndex = 0;
         }
@@ -118,16 +127,30 @@ namespace PolarityFacility
         private IEnumerator Start()
         {
             string[] args = Environment.GetCommandLineArgs();
+            if (MutualSwitchRun.MenuProofReturned)
+            {
+                Debug.Log("PASS Mutual Switch navigation: returned to the formal level menu");
+                Application.Quit(0);
+                yield break;
+            }
             if (Array.IndexOf(args, "-collapseProof") >= 0 &&
                 Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
             {
-                OpenCollapse();
+                OpenCampaign(0);
                 yield break;
             }
-            if (Array.IndexOf(args, "-detachProof") >= 0 &&
+            if ((Array.IndexOf(args, "-detachProof") >= 0 || Array.IndexOf(args, "-detachSectionProof") >= 0) &&
                 Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
             {
-                OpenDetachPod();
+                OpenCampaign(1);
+                yield break;
+            }
+            if ((Array.IndexOf(args, "-mutualProof") >= 0 || Array.IndexOf(args, "-mutualG0") >= 0 ||
+                    Array.IndexOf(args, "-mutualBerthProof") >= 0 ||
+                Array.IndexOf(args, "-mutualMenuTest") >= 0) &&
+                Application.CanStreamedLevelBeLoaded(MutualSwitchRun.SceneName))
+            {
+                OpenCampaign(2);
                 yield break;
             }
             int proof = Array.IndexOf(args, "-facilityProof");
@@ -234,9 +257,13 @@ namespace PolarityFacility
             if (!showingDemos)
             {
                 if (Input.GetKeyDown(KeyCode.D) && Application.CanStreamedLevelBeLoaded(Demos[0].Scene)) ShowDemoList();
-                else if (Input.GetKeyDown(KeyCode.Alpha1)) OpenCollapse();
-                else if (Input.GetKeyDown(KeyCode.Alpha2) &&
-                         Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName)) OpenDetachPod();
+                else
+                    for (int i = 0; i < Campaign.Length; i++)
+                        if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1 + i)))
+                        {
+                            OpenCampaign(i);
+                            break;
+                        }
                 return;
             }
             if (Input.GetKeyDown(KeyCode.Escape))
@@ -263,16 +290,10 @@ namespace PolarityFacility
 
         private string Local(string chinese, string english) => menuFont != null ? chinese : english;
 
-        private static void OpenCollapse()
+        private static void OpenCampaign(int index)
         {
-            if (Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
-                SceneManager.LoadScene(CollapseRun.SceneName);
-        }
-
-        private static void OpenDetachPod()
-        {
-            if (Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
-                SceneManager.LoadScene(DetachPodRun.SceneName);
+            string scene = Campaign[index].Scene;
+            if (Application.CanStreamedLevelBeLoaded(scene)) SceneManager.LoadScene(scene);
         }
 
         private void ShowLevelSelect()
@@ -342,36 +363,23 @@ namespace PolarityFacility
             FacilityConsole.Fill(new Rect(50, 84, 311, 1), FacilityConsole.Line);
 
             GUI.Label(new Rect(47, 140, 484, 102), Local("极性失控", "Polarity Facility"), title);
-            GUI.Label(new Rect(52, 242, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
+            GUI.Label(new Rect(52, 242, 329, 34), Local("同极相斥，异极相吸", "Like poles repel. Opposite poles attract."), detail);
             FacilityConsole.Trace(52, 299, 48, FacilityConsole.Cyan);
             if (Application.CanStreamedLevelBeLoaded(Demos[0].Scene) &&
                 FacilityConsole.Action(new Rect(50, 322, 320, 64), Local("进入功能演示", "Feature demos"),
                     "D", button, centered, true))
                 ShowDemoList();
 
-            GUI.Label(new Rect(52, 436, 302, 26), Local("正式关卡", "Campaign"), small);
-            for (int i = 0; i < 2; i++)
+            GUI.Label(new Rect(52, 410, 302, 26), Local("正式关卡", "Campaign"), small);
+            int visible = 0;
+            for (int i = 0; i < Campaign.Length; i++)
             {
-                var row = new Rect(50, 470 + i * 49, 320, 40);
-                if (i == 0 && Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
-                {
-                    if (FacilityConsole.Action(row, Local("第 1 关 · 坍塌", "Level 1 · Collapse"),
-                            "1", button, centered, false))
-                        OpenCollapse();
-                    continue;
-                }
-                if (i == 1 && Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
-                {
-                    if (FacilityConsole.Action(row, Local("第 2 关 · 脱轨舱（原型）", "Level 2 · Detach Pod (prototype)"),
-                            "2", button, centered, false))
-                        OpenDetachPod();
-                    continue;
-                }
-                FacilityConsole.Panel(row, true);
-                GUI.Label(new Rect(row.x + 13, row.y, 121, row.height),
-                    Local($"第 {i + 1} 关", $"Level {i + 1}"), detail);
-                GUI.Label(new Rect(row.x + 199, row.y, 112, row.height),
-                    Local("待制作", "In development"), small);
+                var level = Campaign[i];
+                if (!Application.CanStreamedLevelBeLoaded(level.Scene)) continue;
+                var row = new Rect(50, 443 + visible++ * 48, 320, 40);
+                if (FacilityConsole.Action(row, Local(level.Chinese, level.English),
+                        (i + 1).ToString(), button, centered, false))
+                    OpenCampaign(i);
             }
             GUI.Label(new Rect(903, 554, 155, 27), Local("可翻转磁轨", "Reversible rail"), centered);
         }

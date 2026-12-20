@@ -8,16 +8,15 @@ namespace PolarityFacility
     {
         private AudioSource[] sfxPool;
         private AudioSource humSource, bedSource, engineSource, rumbleSource;
-        private float alarmTimer;
+        private float alarmTimer, duckUntil, duckGain = 1f;
         private int sfxCursor;
         private AudioClip clipSnap, clipRelease, clipFlip, clipShoot, clipBoom, clipHalf, clipFault, clipCheck,
             clipPickup, clipDash, clipNear, clipWin, clipDeny, clipChargeStart, clipSharp, clipShootDeny, clipFinalOpen, clipAlarm;
         private bool muteAudio;
         private readonly int[] prevSlots = { -1, -1 };
         private readonly int[] prevCharges = { 1, -1 };
-        private bool prevCharging, prevMismatch, prevFinished, prevSharp, prevFaulting, prevFinalOpen;
-        private int prevDashDenied;
-        private int prevShots, prevOpen, prevHalf, prevCheckpoint, prevBatteries, prevCracks, prevNear, prevFaults, prevDashes;
+        private bool prevCharging, prevMismatch, prevFinished, prevSharp, prevFaulting;
+        private int prevCheckpoint, prevBatteries, prevCracks, prevNear, prevFaults;
         private float prevTravel;
 
         private void InitAudio()
@@ -76,6 +75,10 @@ namespace PolarityFacility
             clipSharp = Tone(150f, .32f, .58f, 1.8f, true, .4f, .55f);
             clipFinalOpen = Tone(260f, .55f, .6f, 1.1f, false, .5f);
             clipAlarm = AlarmClip();
+            foreach (AudioClip clip in new[] { humSource.clip, engineSource.clip, rumbleSource.clip, bedSource.clip,
+                clipSnap, clipRelease, clipFlip, clipShoot, clipBoom, clipHalf, clipCheck, clipPickup, clipDash, clipNear,
+                clipWin, clipFault, clipDeny, clipShootDeny, clipChargeStart, clipSharp, clipFinalOpen, clipAlarm })
+                Own(clip);
         }
 
         // freq 基频；slide 频率斜率（负=下坠）；noiseTone>0 混入一阶低通噪声；sub 叠加低八度
@@ -248,45 +251,20 @@ namespace PolarityFacility
                 }
                 if (course.Charging && !prevCharging) Play(clipChargeStart, .4f);
                 if (course.ChargeMismatch && !prevMismatch) Play(clipDeny, .45f);
-                if (course.ShotsFired > prevShots)
-                {
-                    int shots = course.ShotsFired - prevShots;
-                    for (int k = 0; k < shots; k++) Play(clipShoot, .5f, k == 0 ? 1.02f : .93f);
-                }
                 if (course.NearMisses > prevNear) Play(clipNear, .35f);
                 if (course.BatteriesTaken > prevBatteries) Play(clipPickup, .5f);
-                if (course.DashesUsed > prevDashes) Play(clipDash, .45f);
-                if (course.DashDeniedCount > prevDashDenied)
-                {
-                    prevDashDenied = course.DashDeniedCount;
-                    Play(clipShootDeny, .32f, 1.32f);
-                }
                 if (course.CracksSmashed > prevCracks) Play(clipBoom, .55f, 1.25f);
                 if (course.SharpTurned && !prevSharp) Play(clipSharp, .6f);
                 if (course.CheckpointIndex > prevCheckpoint) Play(clipCheck, .35f);
-                if (course.Finished && !prevFinished) Play(clipWin, .55f);
+                if (course.Finished && landingProgress >= 1f && !prevFinished) Play(clipWin, .55f);
                 if (course.Faults > prevFaults) Play(clipFault, .5f);
                 else if (course.Fault != null && !prevFaulting) Play(clipFault, .5f);
 
-                int open = 0, half = 0;
-                foreach (DetachPodCourse.Wall wall in course.Walls)
-                {
-                    if (wall.Open) open++;
-                    if (wall.HalfOpen) half++;
-                }
-                if (open > prevOpen)
-                {
-                    int walls = open - prevOpen;
-                    for (int k = 0; k < walls; k++) Play(clipBoom, .55f, 1f + .06f * k);
-                }
-                else if (half > prevHalf) Play(clipHalf, .38f);
-                bool finalOpen = course.Walls[course.Walls.Length - 1].Open;
-                if (finalOpen && !prevFinalOpen) Play(clipFinalOpen, .7f);
-                prevFinalOpen = finalOpen;
-                prevShots = course.ShotsFired; prevNear = course.NearMisses; prevBatteries = course.BatteriesTaken;
-                prevDashes = course.DashesUsed; prevCracks = course.CracksSmashed; prevSharp = course.SharpTurned;
-                prevCheckpoint = course.CheckpointIndex; prevFinished = course.Finished; prevFaults = course.Faults;
-                prevOpen = open; prevHalf = half;
+                prevNear = course.NearMisses; prevBatteries = course.BatteriesTaken;
+                prevCracks = course.CracksSmashed; prevSharp = course.SharpTurned;
+                prevCheckpoint = course.CheckpointIndex;
+                prevFinished = course.Finished && landingProgress >= 1f;
+                prevFaults = course.Faults;
             }
             prevTravel = course.Travel;
             prevCharging = course.Charging;
@@ -296,15 +274,17 @@ namespace PolarityFacility
             float humTarget = muteAudio ? 0f : course.Charging ? .16f : 0f;
             humSource.volume = Mathf.MoveTowards(humSource.volume, humTarget, Time.unscaledDeltaTime * .8f);
             bool dashing = course.DashTimer > 0f;
+            duckGain = Mathf.MoveTowards(duckGain, Time.unscaledTime < duckUntil ? .58f : 1f, Time.unscaledDeltaTime * 6f);
             if (engineSource != null)
             {
-                engineSource.volume = muteAudio ? 0f : Mathf.MoveTowards(engineSource.volume, dashing ? .22f : .06f, Time.unscaledDeltaTime * 1.4f);
+                float thrust = (dashing ? .22f : .06f) * (1f - landingProgress) * duckGain;
+                engineSource.volume = muteAudio ? 0f : Mathf.MoveTowards(engineSource.volume, thrust, Time.unscaledDeltaTime * 1.4f);
                 engineSource.pitch = Mathf.MoveTowards(engineSource.pitch, dashing ? 1.42f : .92f, Time.unscaledDeltaTime * 2.4f);
             }
             if (rumbleSource != null)
             {
                 float rumbleTarget = muteAudio ? 0f : course.Finished ? .02f : .045f + course.ZoneIndex * .008f;
-                rumbleSource.volume = Mathf.MoveTowards(rumbleSource.volume, rumbleTarget, Time.unscaledDeltaTime * .1f);
+                rumbleSource.volume = Mathf.MoveTowards(rumbleSource.volume, rumbleTarget * duckGain, Time.unscaledDeltaTime * .5f);
                 rumbleSource.pitch = .92f + course.ZoneIndex * .025f;
             }
             if (!muteAudio && state == State.Running)
@@ -315,10 +295,12 @@ namespace PolarityFacility
             if (bedSource != null)
             {
                 int zone = course.ZoneIndex;
-                bedSource.volume = muteAudio ? 0f : Mathf.MoveTowards(bedSource.volume, .10f + zone * .038f, Time.unscaledDeltaTime * .15f);
+                bedSource.volume = muteAudio ? 0f : Mathf.MoveTowards(bedSource.volume, (.10f + zone * .038f) * duckGain, Time.unscaledDeltaTime * .65f);
                 bedSource.pitch = .95f + zone * .022f + (dashing ? .06f : 0f);
             }
         }
+
+        private void DuckAmbience() => duckUntil = Time.unscaledTime + .22f;
 
         private void SyncAudioBaseline()
         {
@@ -329,24 +311,17 @@ namespace PolarityFacility
             }
             prevCharging = course.Charging;
             prevMismatch = course.ChargeMismatch;
-            prevShots = course.ShotsFired;
             prevNear = course.NearMisses;
             prevBatteries = course.BatteriesTaken;
-            prevDashes = course.DashesUsed;
             prevCracks = course.CracksSmashed;
             prevSharp = course.SharpTurned;
             prevCheckpoint = course.CheckpointIndex;
             prevFinished = course.Finished;
             prevFaults = course.Faults;
             prevFaulting = course.Fault != null;
-            prevDashDenied = course.DashDeniedCount;
-            prevFinalOpen = course.Walls[course.Walls.Length - 1].Open;
-            prevOpen = prevHalf = 0;
-            foreach (DetachPodCourse.Wall wall in course.Walls)
-            {
-                if (wall.Open) prevOpen++;
-                if (wall.HalfOpen) prevHalf++;
-            }
+            duckUntil = 0f;
+            duckGain = 1f;
+
         }
     }
 }

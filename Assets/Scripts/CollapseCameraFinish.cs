@@ -12,6 +12,11 @@ namespace PolarityFacility
             if (shader != null && shader.isSupported) finish = new Material(shader);
         }
 
+        internal void InspectLuminance(bool enabled)
+        {
+            if (finish != null) finish.SetFloat("_InspectLuminance", enabled ? 1 : 0);
+        }
+
         private void OnRenderImage(RenderTexture source, RenderTexture destination)
         {
             if (finish == null)
