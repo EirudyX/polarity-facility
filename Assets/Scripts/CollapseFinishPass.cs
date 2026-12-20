@@ -66,6 +66,50 @@ namespace PolarityFacility
             return t;
         }
 
+        private readonly Transform[,] feedbackBits=new Transform[2,18];
+        private readonly float[] feedbackTime={-10,-10};
+        private readonly int[] feedbackKind=new int[2];
+        private readonly bool[] hadShield=new bool[2];
+        private readonly Vector3[] feedbackOrigin=new Vector3[2];
+        private readonly Transform[] plumes=new Transform[14];
+
+        private void DrawRaceFeedback(int player,bool run,int gain)
+        {
+            Ball b=course.Balls[player];
+            bool broken=run && hadShield[player] && !b.Shield;
+            bool created=run && !hadShield[player] && b.Shield;
+            hadShield[player]=run && b.Shield;
+            if(!run || course.Time<feedbackTime[player])feedbackTime[player]=-10;
+            if(run && (broken || created || gain>0)){
+                feedbackKind[player]=broken?3:created?2:b.NearPass && gain==80?1:0;
+                feedbackTime[player]=course.Time;
+                feedbackOrigin[player]=b.Center;
+                if(!quiet && broken)mechanismAudio.PlayOneShot(actuatorSound,.44f);
+                if(!quiet && created)mechanismAudio.PlayOneShot(receiverSound,.36f);
+            }
+            int kind=feedbackKind[player];
+            float t=(course.Time-feedbackTime[player])/(kind==3?.48f:.34f);
+            bool show=run && t>=0 && t<1 && !reducedShake;
+            for(int k=0;k<18;k++){
+                var piece=feedbackBits[player,k];
+                if(!show){if(piece && piece.gameObject.activeSelf)piece.gameObject.SetActive(false);continue;}
+                if(!piece){
+                    piece=feedbackBits[player,k]=Shape(PrimitiveType.Cube,"Induction sparks",platforms,Vector3.zero,Vector3.one,Mint,Surface.Glow);
+                    piece.gameObject.layer=28+player;
+                }
+                piece.gameObject.SetActive(true);
+                float a=k*Mathf.PI/9+(kind==3?-t:t)*1.5f;
+                float r=kind==3?.61f+t*(.8f+k%3*.3f):kind==2?.58f+.85f*(1-t):.26f+(1-t)*.85f;
+                Vector3 offset=new Vector3(Mathf.Cos(a)*r,Mathf.Sin(a)*r,-.6f);
+                if(kind==1)offset=new Vector3(-.4f-(t+k/20f)*1.3f,(k%3-1)*.18f,-.45f);
+                if(kind==3)offset.y-=t*t;
+                piece.localPosition=(kind==3?feedbackOrigin[player]:b.Center)+offset;
+                piece.localRotation=Quaternion.Euler(0,0,kind==1?0:90+a*Mathf.Rad2Deg);
+                piece.localScale=new Vector3(kind==1?.45f:kind==3?.21f:.12f,.042f,.035f)*(1-t);
+                piece.GetComponent<Renderer>().sharedMaterial=Tone(kind>=2?Mint:kind==1?Ceramic:PoleColor(b.Charge),Surface.Glow);
+            }
+        }
+
         private void DrawRadiance(bool run)
         {
             for(int i=0;i<2;i++)
@@ -96,7 +140,7 @@ namespace PolarityFacility
                 trail.GetComponent<Renderer>().sharedMaterial=EnergyTone(tint,2);
                 float age=course.Time-gainedAt[i];
                 bool forming=b.ReformDelay>0;
-                float u=forming?b.ReformDelay*4:age/.24f;
+                float u=forming?b.ReformDelay/.32f:age/.24f;
                 var ring=pulseRings[i];
                 ring.gameObject.SetActive(run && b.InPlay && u>=0 && u<1 && !reducedShake);
                 ring.localPosition=b.Center-Vector3.forward*.43f;
@@ -147,6 +191,17 @@ namespace PolarityFacility
                 if(distance<near){near=distance;deck=rail.Height;}
             }
             visible &= near<.8f;
+            for(int n=0;n<plumes.Length;n++){
+                if(!plumes[n])plumes[n]=LightCard(platforms,Vector3.zero,1,1,
+                    n%3==0?new Color(.96f,.45f,.13f,.55f):new Color(.49f,.71f,.79f,.38f));
+                var puff=plumes[n];
+                puff.gameObject.SetActive(visible && !reducedShake);
+                float age=Mathf.Repeat(course.Time*.96f+n*.618f,1);
+                float sign=deck>1?1:-1;
+                puff.localPosition=new Vector3(front-age*(1.7f+n%5*.4f),deck+sign*(.42f+age*(1+n%4*.32f)),-1.65f);
+                puff.localScale=new Vector3(2.7f,1.6f,1)*Mathf.Sin(age*Mathf.PI);
+                puff.localRotation=Quaternion.Euler(0,0,n*31+age*33);
+            }
             for(int i=0;i<dust.Length;i++)
             {
                 var part=dust[i];
@@ -156,7 +211,7 @@ namespace PolarityFacility
                 bool shard=i%5==0;
                 float vx=1.4f+Mathf.Sin(i*13)*2.4f;
                 float vy=Mathf.Cos(i*11)*3.8f;
-                part.localPosition=new Vector3(front-.25f-t*vx,deck-.38f+vy*t-6*t*t,-1.9f+Mathf.Sin(i)*t);
+                part.localPosition=new Vector3(front-.25f-t*vx,deck+(deck>1?.38f:-.38f)+vy*t-6*t*t,-1.9f+Mathf.Sin(i)*t);
                 part.localRotation=Quaternion.Euler(i*7,t*145,i*37+t*(shard?220:60));
                 part.localScale=(shard?new Vector3(.29f,.12f,.21f):new Vector3(.035f,.16f,.035f))*(1-t);
             }
@@ -188,7 +243,8 @@ namespace PolarityFacility
                 if(strain==0 && root.localPosition==Vector3.zero)continue;
                 Vector3 pivot=new Vector3(plate.end,plate.y,0);
                 float release=Mathf.Max(0,t-.13f);
-                root.localRotation=Quaternion.Euler(0,release*39,2*strain+Mathf.Min(162,t*168));
+                float twist=Mathf.Sin(plate.end*8.15f);
+                root.localRotation=Quaternion.Euler(release*twist*43,release*(39+twist*21),2*strain+Mathf.Min(162,t*(168+twist*32)));
                 root.localPosition=pivot-root.localRotation*pivot+
                     Quaternion.Euler(0,0,Tilt)*new Vector3(-release*.78f,-15*release*release,0);
             }

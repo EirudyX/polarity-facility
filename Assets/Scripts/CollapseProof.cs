@@ -6,13 +6,79 @@ using UnityEngine;
 
 namespace PolarityFacility
 {
+    internal sealed class RouteMovie : IDisposable
+    {
+        readonly Texture2D texture;
+        readonly string prefix;
+        internal int Count {get;private set;}
+        internal readonly WaitForEndOfFrame EndFrame=new WaitForEndOfFrame();
+        internal RouteMovie(string prefix){
+            this.prefix=prefix;
+            Application.runInBackground=true;
+            QualitySettings.vSyncCount=0;
+            Application.targetFrameRate=-1;
+            Time.captureFramerate=50;
+            texture=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+        }
+        internal void Write(){
+            texture.ReadPixels(new Rect(0,0,texture.width,texture.height),0,0,false);
+            File.WriteAllBytes(prefix+Count.ToString("D05")+".jpg",texture.EncodeToJPG(90));
+            Count++;
+        }
+        public void Dispose(){UnityEngine.Object.Destroy(texture);Time.captureFramerate=0;}
+    }
+
     public sealed partial class CollapseRun
     {
         private bool proving;
 
+        // Frame-accurate capture uses the normal presentation and both camera viewports.
+        private IEnumerator FullCollapseFilm(string prefix)
+        {
+            using var movie=new RouteMovie(prefix);
+            var walk=new CollapseCourse.Input(1,false,false);
+            for(int i=0;i<525 && phase==Phase.Lab;i++){
+                for(int sub=0;sub<4 && phase==Phase.Lab;sub++){
+                    course.Step(.01f,true,walk,walk);
+                    CheckLabProgress();
+                }
+                yield return movie.EndFrame;
+                movie.Write();
+                yield return null;
+            }
+            if(phase!=Phase.Tremor){Debug.LogError("FAIL film lab");Application.Quit(1);yield break;}
+            for(int i=0;i<65;i++){
+                tremorAt=Time.unscaledTime-i*.04f;
+                AdvanceTremor(i*.04f);
+                yield return movie.EndFrame;
+                movie.Write();
+                yield return null;
+            }
+            AdvanceTremor(TremorDuration);
+            string result=null;
+            bool lead=course.Balls[0].Position.x>=course.Balls[1].Position.x;
+            foreach(int step in PlaybackProof(course,v=>result=v,leadA:lead,adjustStep:elapsed=>{
+                UpdateGuides(elapsed);
+                return guide[0]>=0 || guide[1]>=0?.0096f:.02f;
+            },film:true)){
+                ConsumeLifeFeedback();
+                PlayMechanismEvents();
+                yield return movie.EndFrame;
+                movie.Write();
+                yield return null;
+            }
+            if(result!=null || !course.Finished){Debug.LogError("FAIL film "+result);Application.Quit(1);yield break;}
+            for(int i=0;i<55;i++){yield return movie.EndFrame;movie.Write();yield return null;}
+            Debug.Log("PASS collapse film frames "+movie.Count);
+            Application.Quit();
+        }
+
         private IEnumerator Proof(string prefix)
         {
             proving = true;
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fullFilm")>=0 && !string.IsNullOrEmpty(prefix)){
+                yield return FullCollapseFilm(prefix);yield break;
+            }
             yield return null;
             string[] arguments = Environment.GetCommandLineArgs();
             bool record = !string.IsNullOrEmpty(prefix) && Array.IndexOf(arguments, "-collapseRecord") >= 0;
@@ -560,7 +626,7 @@ namespace PolarityFacility
 
         private static IEnumerable<int> PlaybackProof(CollapseCourse simulation, Action<string> finish,
             Action<string> capture = null, bool leadA = true,
-            Func<float, float> adjustStep = null, Action<int> replayFrame = null)
+            Func<float, float> adjustStep = null, Action<int> replayFrame = null, bool film=false)
         {
             var relayTrace = new System.Text.StringBuilder();
             int visitedA = 0, visitedB = 0;
@@ -609,7 +675,9 @@ namespace PolarityFacility
                     capture("-relay.png");
                     scenes++;
                 }
-                if (step % (replayFrame != null ? 30 : 140) == 0) yield return step;
+                if(film){
+                    if(step%2==1)yield return step;
+                }else if (step % (replayFrame != null ? 30 : 140) == 0) yield return step;
             }
 
             const int transfers = (1 << 3) | (1 << 4) | (1 << 5) | (1 << 6) | (1 << 7) | (1 << 8);

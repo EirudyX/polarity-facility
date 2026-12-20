@@ -190,6 +190,7 @@ namespace PolarityFacility
             {
                 views[i].cullingMask &= ~(1<<(29-i));
                 int score=course.Balls[i].Score;
+                DrawRaceFeedback(i,run,score-oldScores[i]);
                 if(run && score!=oldScores[i]){
                     deltaScore[i]=score-oldScores[i];
                     gainedAt[i]=course.Time;
@@ -208,6 +209,15 @@ namespace PolarityFacility
         private void DrawCrown(float x,float y)
         {
             Color gold=new Color32(255,196,52,255);
+            float burstTime=(.85f-course.Ceremony)/.85f;
+            if(!reducedShake && course.Ceremony>0){
+                for(int k=0;k<16;k++){
+                    float angle=k*2.39996f;
+                    float spread=13+burstTime*(24+k%4*7);
+                    float size=4*(1-burstTime);
+                    FacilityConsole.Fill(new Rect(x+Mathf.Cos(angle)*spread,y+Mathf.Sin(angle)*spread-16*burstTime+24*burstTime*burstTime,size,size*1.8f),gold);
+                }
+            }
             float scale=course.Ceremony<=0?.68f:reducedShake?1:Mathf.SmoothStep(.32f,1,(.85f-course.Ceremony)/.22f);
             for(int i=-12;i<=12;i++){
                 float h=Mathf.Abs(i)<6?16-1.6f*Mathf.Abs(i):6+(Mathf.Abs(i)-6)*1.2f;
