@@ -92,14 +92,22 @@ namespace PolarityFacility
                 spark.SetPositionAndRotation(origin+rot*new Vector3(rover.X+Mathf.Sin(i*34)*(1+6*time),
                     .8f+(i%8+2)*time-12*time*time,11-(4+i%6)*time),rot*Quaternion.Euler(i*75,time*580,0));
             }
+            for(int i=0;i<2;i++){
+                var bumper=crumple[i];
+                float crush= wreck?Mathf.SmoothStep(0,1,time/.12f):0;
+                bumper.localPosition=new Vector3(i==0?-1.07f:1.07f,.77f+.24f*crush,3.33f-.34f*crush);
+                bumper.localRotation=Quaternion.Euler(-35*crush,(i==0?-18:22)*crush,0);
+                if(crush>0)guns[i].localRotation=Quaternion.Euler(-25*crush,(i==0?-23:32)*crush,0);
+            }
             if(!wreck)return;
             endWall.SetPositionAndRotation(origin+rot*Vector3.forward*12.71f,rot);
             float drop=Mathf.Max(0,time-.85f);
             float tilt=Mathf.SmoothStep(0,18,(time-.48f)/.37f);
+            float shock= time>0 && time<.3f && !reducedMotion?Mathf.Sin(time*20.94f)*Mathf.Exp(-time*9):0;
             float z=Mathf.Min(12-Nose,rover.Fall*16)-Mathf.SmoothStep(0,.55f,time/.48f);
             cart.SetPositionAndRotation(origin+rot*new Vector3(rover.X,-9*drop*drop-Mathf.Sin(tilt*Mathf.Deg2Rad)*2,z),
-                rot*Quaternion.Euler(-tilt-24*drop,0,reducedMotion?0:drop*14));
-            var pos=origin+rot*new Vector3(rover.X*.6f,7.4f,-9.5f);
+                rot*Quaternion.Euler(5*shock-tilt-24*drop,0,reducedMotion?0:drop*14));
+            var pos=origin+rot*new Vector3(rover.X*.6f,7.4f,-9.5f-shock*.4f);
             var focus=origin+rot*new Vector3(rover.X,-Mathf.Min(drop*4,2),7);
             view.transform.SetPositionAndRotation(pos,Quaternion.LookRotation(focus-pos));
         }
@@ -108,7 +116,7 @@ namespace PolarityFacility
             roadMat.SetVector("_Axis",cart.right);
             for(int i=0;i<portals.Length;i++)
                 portals[i].gameObject.SetActive(rover.S<Corners[i]-5);
-            rear.enabled=ShowRear && !proving;
+            rear.enabled=ShowRear;
             rear.transform.SetPositionAndRotation(cart.TransformPoint(0,3.1f,-3.8f),cart.rotation*Quaternion.Euler(23,180,0));
             for(int i=0;i<arrows.Length;i++)arrows[i].gameObject.SetActive(rover.S<1370+i*8.5f && rover.S>1260);
         }

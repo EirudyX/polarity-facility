@@ -66,9 +66,35 @@ namespace PolarityFacility
                     VehiclePart(pivot,key,-pivot.localPosition,IceTint(),.92f);
                 }else VehiclePart(chassis,key,Vector3.zero,IceTint(),.92f);
             }
+            for(int n=0;n<slipstream.Length;n++){
+                slipstream[n]=Box(transform,Vector3.zero,Vector3.one,n%4==0?coreWarm:coreCyan);
+            }
             for(int i=0;i<2;i++)
             {
                 float x=i==0?-1.06f:1.06f;
+                var charge=i==0?corePos:coreNeg;
+                crumple[i]=Child("Front crush plate",cart);
+                Box(crumple[i],Vector3.zero,new Vector3(1.91f,.42f,.19f),matGold);
+                Box(crumple[i],new Vector3(0,0,.11f),new Vector3(1.64f,.16f,.035f),matSpine);
+                var turret=guns[i]=Child("Polar gimbal",cart);
+                turret.localPosition=new Vector3(x,1.19f,3.01f);
+                Cyl("Pivot",cart,turret.localPosition,.30f,.17f,matGold);
+                var sleeve=muzzles[i]=Child("Recoil slide",turret);
+                for(int sign=-1;sign<=1;sign+=2){
+                    Box(sleeve,new Vector3(sign*.19f,.14f,.28f),new Vector3(.15f,.24f,.78f),matSteel,.025f);
+                    Box(sleeve,new Vector3(sign*.18f,.27f,.29f),new Vector3(.05f,.032f,.66f),charge,.006f);
+                }
+                Cyl("Magnetic bore",sleeve,new Vector3(0,.14f,.29f),.105f,.68f,matCopper,2);
+                driveJets[i]=Box(cart,Vector3.zero,Vector3.one,coreCyan);
+                for(int k=0;k<5;k++)
+                    Box(cart,new Vector3(x+.17f*(k-2),1.11f,-3.01f),new Vector3(.09f,.15f,.43f),matSpine,.02f);
+                for(int axle=-1;axle<=1;axle+=2){
+                    var side=new Vector3(i==0?-2.16f:2.16f,1.04f,axle*2.18f);
+                    Box(cart,side,new Vector3(.57f,.36f,1.5f),matHullDark,.12f);
+                    Box(cart,side+Vector3.up*.2f,new Vector3(.34f,.06f,1.12f),matGold);
+                    for(int k=0;k<3;k++)
+                        Box(cart,side+new Vector3(0,.24f,(k-1)*.26f),new Vector3(.37f,.025f,.075f),matSpine,.005f);
+                }
                 actors[i]=Sphere("Pilot",cart,Vector3.zero,.34f,i==0?corePos:coreNeg).transform;
                 Cyl("Copper equator",actors[i],Vector3.zero,.51f,.052f,matGold);
                 for(int j=0;j<3;j++){
@@ -89,6 +115,21 @@ namespace PolarityFacility
             for(int i=0;i<decks.Length;i++)BuildDeck(i);
             for(int i=0;i<walls.Length;i++)BuildSide(i);
             foreach(var o in rover.Items)BuildObject(o);
+            foreach(float at in new[]{38f,310,802,1030,1310,1650,1910}){
+                var zone=Child("Sector identification",transform);
+                Place(zone,at);
+                var accent=at<300?coreCyan:at<800?coreGold:at<1300?coreWhite:at<1600?coreViolet:coreCyan;
+                string id=at<300?"01   /   DOCK":at<800?"02   /   COILS":at<1300?"03   /   RELAY":at<1600?"04   /   WELL":"05   /   EXIT";
+                for(int side=-1;side<=1;side+=2){
+                    var marker=Child("Code panel",zone);
+                    marker.localPosition=new Vector3(10.9f*side,4,0);
+                    marker.localRotation=Quaternion.Euler(0,side*65,0);
+                    Box(marker,Vector3.zero,new Vector3(6.4f,2.3f,.27f),matSpine);
+                    Box(marker,new Vector3(0,1,-.18f),new Vector3(6.36f,.1f,.12f),accent);
+                    Label(id,marker,new Vector3(0,0,-.18f),.82f,Color.white);
+                    for(int k=0;k<3;k++)Cyl("Pressure pipe",zone,new Vector3(side*(11.45f+.36f*k),1.2f+k*.54f,0),.2f,23,at<780?matCopper:matSteel,2);
+                }
+            }
             well=Child("Gravity well",transform);
             Place(well,WellStart+32,-6.1f,3.1f);
             var dark=Own(new Material(Resources.Load<Shader>("RoverVoid")));
@@ -108,7 +149,13 @@ namespace PolarityFacility
                 }
             }
             particles=Child("Ejecta",well);
-            for(int i=0;i<48;i++) Box(particles,Vector3.zero,new Vector3(.12f,.11f,.41f),i%4==0?coreViolet:icePanel);
+            for(int i=0;i<48;i++){
+                if(i%6==0){
+                    var scrap=Child("Drawn bearing",particles);
+                    Cyl("Retaining ring",scrap,Vector3.zero,.17f,.09f,matGold,2,null,8);
+                    Cyl("Spindle",scrap,Vector3.zero,.09f,.13f,matSpine,2);
+                }else Box(particles,Vector3.zero,new Vector3(.09f,.08f,.34f),i%4==0?coreViolet:icePanel);
+            }
             berth=Child("Receiving dock",transform);Place(berth,Finish);
             Cyl("Dock",berth,new Vector3(0,-.74f,0),14,1.42f,matHullMid,0,null,56);
             for(int side=-1;side<=1;side+=2){
@@ -143,6 +190,10 @@ namespace PolarityFacility
                 Box(d,new Vector3(side*8.99f,.42f,0),new Vector3(.13f,.11f,2.4f),coreCyan);
             }
         }
+        readonly Transform[] crumple=new Transform[2];
+        readonly Transform[] guns=new Transform[2],muzzles=new Transform[2],driveJets=new Transform[2];
+        readonly Transform[] slipstream=new Transform[30];
+        readonly Renderer[,] sectorLamps=new Renderer[WallCount,2];
         readonly Transform[,] rotors=new Transform[WallCount,2];
         void BuildSide(int i)
         {
@@ -153,6 +204,7 @@ namespace PolarityFacility
                 Box(pier,new Vector3(0,1,0),new Vector3(1.73f,32,1.7f),matSteel);
                 Box(pier,new Vector3(-side*.94f,3,0),new Vector3(.23f,11,.62f),matGold);
                 Box(pier,new Vector3(4*side,0,0),new Vector3(.86f,40,13),matHullMid);
+                sectorLamps[i,side<0?0:1]=Box(pier,new Vector3(-side*1.12f,4,.42f),new Vector3(.21f,6.7f,.23f),coreCyan).GetComponent<Renderer>();
                 for(int j=0;j<3;j++){
                     Box(pier,new Vector3(side*1.8f,j*6-3,0),new Vector3(1.7f,.42f,12.2f),matSpine);
                     Box(pier,new Vector3(side*1.15f,j*6-2.72f,0),new Vector3(.34f,.16f,10.3f),j==2?coreWarm:coreCyan);
@@ -215,6 +267,9 @@ namespace PolarityFacility
                 walls[i].gameObject.SetActive(s<Finish+5 && straight);
                 if(straight){
                     Place(walls[i],s);
+                    var lamp=s<280?coreCyan:s<780?coreGold:s<1250?coreWhite:s<1440?coreViolet:s<1700?coreGold:coreCyan;
+                    for(int side=0;side<2;side++)
+                        if(sectorLamps[i,side].sharedMaterial!=lamp)sectorLamps[i,side].sharedMaterial=lamp;
                     if(!reducedMotion && rotors[i,0])
                         for(int side=0;side<2;side++)
                             rotors[i,side].localRotation=Quaternion.Euler(0,0,rover.Clock*(side==0?75:-75));

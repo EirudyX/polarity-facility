@@ -7,7 +7,7 @@ namespace PolarityFacility
     public sealed partial class DetachPodRun
     {
         readonly Command[] controls=new Command[2];
-        int seen;
+        int seen,shotsHeard;
         bool roadDebug;
         void Awake(){
             muteAudio=LevelNavigation.Muted;reducedMotion=LevelNavigation.Steady;
@@ -43,7 +43,7 @@ namespace PolarityFacility
             }
         }
         void BeginDrive(bool practice){
-            practiceDoor=practice;rover.Solo=soloMode;rover.Begin(practice);
+            shotsHeard=0;practiceDoor=practice;rover.Solo=soloMode;rover.Begin(practice);
             Array.Clear(controls,0,2);state=State.Running;showControls=false;controlled=0;
         }
         void Update(){
@@ -83,8 +83,12 @@ namespace PolarityFacility
             rover.Step(Time.fixedDeltaTime,controls[0],controls[1]);
             for(int i=0;i<2;i++)controls[i].fire=controls[i].flip=controls[i].boost=false;
             if(slotA!=rover.P[0].slot||slotB!=rover.P[1].slot)Play(clipSnap);
+            if(shotsHeard!=rover.Shots){
+                shotsHeard=rover.Shots;
+                Play(clipShoot,.43f,.83f);
+            }
             if(seen!=rover.Seq){
-                seen=rover.Seq;Play(rover.EventId switch{1=>clipBoom,2=>clipShoot,5=>clipDash,_=>clipCheck});
+                seen=rover.Seq;Play(rover.EventId switch{1=>clipBoom,2=>clipSnap,5=>clipDash,_=>clipCheck});
             }
             if(rover.Done)state=State.Result;
         }
@@ -96,17 +100,45 @@ namespace PolarityFacility
             cart.Rotate(0,rover.Yaw,0);
             TrackCameras();
             engineSource.pitch=.55f+rover.Speed*.044f;
-            foreach(var wheel in wheels)wheel.localRotation=Quaternion.Euler(-s/.504f*Mathf.Rad2Deg,0,0);
+            foreach(var wheel in wheels){
+                float steer=wheel.localPosition.z<0?rover.Yaw*3:0;
+                wheel.localRotation=Quaternion.Euler(0,steer,0)*Quaternion.Euler(-s/.504f*Mathf.Rad2Deg,0,0);
+            }
+            float thrust=Mathf.InverseLerp(16,32,rover.Speed);
+            for(int k=0;k<slipstream.Length;k++){
+                var line=slipstream[k];
+                bool active=!reducedMotion && thrust>0 && rover.Miss<0;
+                if(line.gameObject.activeSelf!=active)line.gameObject.SetActive(active);
+                if(!active)continue;
+                float where=Mathf.Repeat(k*8.39f-rover.Clock*(31+k%6),28)-6;
+                Place(line,s+where,(k%2==0?-1:1)*(8.4f+k%4*.61f),.8f+k%7*.69f);
+                line.localScale=new Vector3(.025f,.025f,thrust*(1.7f+k%5));
+            }
+            var aimPlane=rover.Target();
             for(int j=0;j<2;j++){
                 var b=rover.P[j];
                 var ball=actors[j];
+                var barrel=guns[j];
+                var mark=At(b.trace>0?b.shotS:aimPlane?.Face??s+45,b.trace>0?b.impact:b.aim,b.trace>0?b.shotY:aimPlane?.Height??3);
+                if((b.slot==2 || b.trace>0) && rover.Miss<0){
+                    Vector3 point=cart.InverseTransformDirection(mark-barrel.position);
+                    float yaw=Mathf.Clamp(Mathf.Atan2(point.x,point.z)*Mathf.Rad2Deg,-84,84);
+                    float pitch=-Mathf.Clamp(Mathf.Atan2(point.y,new Vector2(point.x,point.z).magnitude)*Mathf.Rad2Deg,-8,35);
+                    barrel.localRotation=Quaternion.Euler(pitch,yaw,0);
+                }else barrel.localRotation=Quaternion.identity;
+                muzzles[j].localPosition=Vector3.back*(reducedMotion?0:b.trace*1.45f);
+                var jet=driveJets[j];
+                jet.gameObject.SetActive(thrust>0 && rover.Miss<0);
+                float jetLength=.16f+thrust*(reducedMotion?.5f:1.8f+.18f*Mathf.Sin(rover.Clock*40));
+                jet.localPosition=new Vector3(j==0?-1.06f:1.06f,.72f,-3.45f-jetLength*.5f);
+                jet.localScale=new Vector3(.75f,.075f,jetLength);
                 ball.localPosition=new Vector3((j==0?-1.06f:1.06f)+b.x/Scale,1.54f,b.z/Scale);
                 ball.GetComponent<Renderer>().sharedMaterial=b.sign>0?corePos:coreNeg;
                 ball.localRotation=Quaternion.Euler(b.z/.34f*Mathf.Rad2Deg,0,-b.x/.34f*Mathf.Rad2Deg);
                 for(int k=0;k<3;k++)sockets[j,k].localScale=Vector3.one*(k==b.slot?1.56f:1.04f);
                 var bolt=bolts[j];bolt.gameObject.SetActive(b.trace>0);
                 if(b.trace>0){
-                    Vector3 start=cart.TransformPoint(j==0?-1.06f:1.06f,.98f,3.4f);
+                    Vector3 start=muzzles[j].TransformPoint(0,.14f,.65f);
                     Vector3 end=At(b.shotS,b.impact,b.shotY);
                     bolt.position=(start+end)*.5f;bolt.rotation=Quaternion.LookRotation(end-start);
                     float radius=.035f+b.trace*(reducedMotion?.35f:1.15f);
@@ -154,7 +186,9 @@ namespace PolarityFacility
             lens.power=hole?release*Mathf.SmoothStep(0,1,(s-1300)/74)*(reducedMotion?.2f:1):0;
             if(hole)for(int i=0;i<particles.childCount;i++){
                 var p=particles.GetChild(i);float t=Mathf.Repeat(i*.618f-rover.Clock*.33f,1);
-                float a=i*3.72f-t*4.6f; float r=1.4f+5*t;
+                float a=i*3.72f+(1-t)*(1-t)*6.8f; float r=1+5.7f*t;
+                p.gameObject.SetActive(!reducedMotion || i%6==0);
+                p.localScale=(i%6==0?Vector3.one:new Vector3(.09f,.08f,.34f))*Mathf.SmoothStep(0,1,t/.22f)*Mathf.SmoothStep(0,1,(1-t)/.15f);
                 p.localPosition=new Vector3(r*Mathf.Cos(a),r*.52f*Mathf.Sin(a),-1-t*5);
                 p.localRotation=Quaternion.Euler(i*61,a*32,a*60);
             }

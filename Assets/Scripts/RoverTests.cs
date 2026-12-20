@@ -178,6 +178,24 @@ namespace PolarityFacility
             Application.Quit(rover.Done?0:1);
         }
         IEnumerator RoverPlayback(string prefix,bool practice){
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-fullFilm")>=0 && !string.IsNullOrEmpty(prefix)){
+                using var movie=new RouteMovie(prefix);
+                BeginDrive(practice);
+                for(int step=0;step<13000 && !rover.Done;step++){
+                    rover.Step(.02f,RoverTests.Drive(rover,0),RoverTests.Drive(rover,1));
+                    if(step%2==0)continue;
+                    Conform();
+                    yield return movie.EndFrame;
+                    movie.Write();
+                    yield return null;
+                }
+                if(!rover.Done || rover.Faults!=0){Debug.LogError("FAIL rover film "+rover.S);Application.Quit(1);yield break;}
+                state=State.Result;
+                Conform();
+                for(int i=0;i<55;i++){yield return movie.EndFrame;movie.Write();yield return null;}
+                Debug.Log($"PASS rover film frames {movie.Count} time {rover.Clock} hits {rover.Hits} turns {rover.Turns}");
+                Application.Quit();yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-roverFilm")>=0){
                 yield return Showcase(prefix);yield break;
             }

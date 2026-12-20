@@ -107,7 +107,19 @@ namespace PolarityFacility
                     if(o.kind==Kind.Console)Cyl("Motor",a.body,v+Vector3.up*1.37f,.56f,1.47f,matCopper,2);
                 }
             }
-            for(int i=0;i<8;i++)a.chips[i]=Box(a.root,Vector3.zero,new Vector3(.62f,.43f,.95f),i%3==0?matGold:matSteel);
+            for(int i=0;i<8;i++){
+                var shard=a.chips[i]=Child("Released component",a.root);
+                if(o.kind==Kind.Wreck && i%2==0){
+                    Cyl("Torn tyre",shard,Vector3.zero,.52f,.42f,matRubber,1);
+                    Cyl("Broken hub",shard,Vector3.zero,.25f,.46f,matSteel,1);
+                }else if(o.kind==Kind.Falling || o.kind==Kind.Post){
+                    Cyl("Sheared strut",shard,Vector3.zero,.21f,.82f+.27f*(i%4),i%3==0?matGold:matSteel,1);
+                    Cyl("Collar",shard,Vector3.zero,.26f,.16f,matSpine,1);
+                }else{
+                    Box(shard,Vector3.zero,new Vector3(.86f,.16f,.71f),i%3==0?matGold:matSteel);
+                    Box(shard,new Vector3(0,.09f,0),new Vector3(.55f,.03f,.12f),coreWarm);
+                }
+            }
         }
 
         void DrawObjects()
@@ -150,7 +162,8 @@ namespace PolarityFacility
                         if(h<.35f)h=.35f+(.35f-h)*.22f;
                         c.localScale=Vector3.one*(1-Mathf.SmoothStep(0,1,(t-.48f)/.27f));
                         c.localPosition=new Vector3(Mathf.Clamp(o.Mid+(i-3.5f)*(.35f+2.8f*t),-8.4f,8.4f),h,4*t);
-                        c.localRotation=Quaternion.Euler(125*t,55*i,380*t);
+                        c.localRotation=o.kind==Kind.Wreck && i%2==0?Quaternion.Euler(t*540,i*20,15):
+                            Quaternion.Euler(125*t,55*i,380*t);
                     }
                 }
             }

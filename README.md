@@ -6,7 +6,18 @@
 
 当前制作请先读[三关统一美术与跨关验收规范](docs/归档/三关统一美术与跨关验收规范.md)，再看[第三关三维场景重建指导](docs/归档/小关三-互为开关-制作与验收指导.md)。
 
-### 第二关 · 双仓电磁车
+## 第一、二关完整实机录像
+
+| 01 · 断层滑行 | 02 · 双仓电磁车 |
+|---|---|
+| [![断层滑行实机截帧](docs/videos/collapse-full.jpg)](docs/videos/collapse-full.mp4) | [![引力井实机截帧](docs/videos/rover-full.jpg)](docs/videos/rover-full.mp4) |
+| [完整录像 · 03:25](docs/videos/collapse-full.mp4) | [完整录像 · 02:03](docs/videos/rover-full.mp4) |
+
+两段均为 Windows 自动输入实机录像，从实验室或车辆出发录到各自结算，含 HUD。视频为无声 H.264，1280×720，25 fps。若网页未直接播放，点击视频文件页的 Download raw file。游戏内保留机械、碰撞和操作音效。
+
+第一关增补了收集粒子、破盾飞散、擦边光迹、坍塌尘雾和封分庆祝。第二关增补炮台随动与后坐、分区指示灯、推进光迹和不同障碍的碎件。下方短片记录旧版错弯坠落和重试，完整录像使用本轮精修版。
+
+### 第二关 · 失误与重试短片
 
 [![第二关双人高速驾驶回放](docs/videos/rover-preview.jpg)](docs/videos/rover-duo.mp4)
 
@@ -53,7 +64,7 @@ $proof = Join-Path (Resolve-Path Logs) 'mutual-proof'
 - 初始电量 80，不自然恢复。异极双后槽稳定 0.25 秒后每秒 +24，电池 +30。没电也能移球和切极。引力区双负进中槽保持 0.45 秒。
 - 规则与回归用例见 `RoverCourse.cs`、`RoverTests.cs`。场景沿用 `Assets/Scenes/DetachPod.unity`，运行脚本为 `RoverRun.cs` 与同目录其他 Rover 分部类。
 
-在项目根目录构建后，可用以下命令跑全程。改用 `-detachSectionProof` 可跑练习段。加 `-roverFilm` 时使用窗口模式并输出连续 JPG，按 25 fps 编码。
+在项目根目录构建后，可用以下命令跑全程。若需录制完整录像，在窗口模式分别运行 `-fullFilm -collapseProof 输出前缀` 与 `-fullFilm -detachProof 输出前缀`。请给每次录制指定独立的已存在目录和新前缀，按 25 fps 编码 JPG 序列。改用 `-detachSectionProof` 可跑练习段。加 `-roverFilm` 时使用窗口模式并输出连续 JPG，按 25 fps 编码。
 
 ```powershell
 New-Item -ItemType Directory -Force Logs | Out-Null
