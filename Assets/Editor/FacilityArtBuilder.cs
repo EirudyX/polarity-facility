@@ -25,12 +25,14 @@ namespace PolarityFacility
         {
             DetachPodRun.VerifyDetachPod();
             CollapseRun.VerifyCollapse();
-            BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-LocalCampaign");
+            MutualSwitchRun.VerifyMutualSwitch();
+            BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-FirstLevel");
         }
 
         private static string[] RebuildFoundryDemos() => new[]
         {
-            MenuScenePath, StationForBuild(), DetachPodBuilder.ScenePath, "Assets/Scenes/CollapseRun.unity",
+            MenuScenePath, StationForBuild(), "Assets/Scenes/CollapseRun.unity", DetachPodBuilder.ScenePath,
+            "Assets/Scenes/MutualSwitch.unity",
             GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
             GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath),
             GenerateFoundryScene(ElasticScenePath), GenerateFoundryScene(RampScenePath), GenerateFoundryScene(FieldScenePath)

@@ -437,6 +437,15 @@ namespace PolarityFacility
                 LevelNavigation.ReturnToLevels();
                 yield break;
             }
+            if (LevelNavigation.ChapterProof >= 0)
+            {
+                Verify(Cleared, "chapter 01 train exit");
+                Time.timeScale = 1;
+                ClearTestSaves();
+                PlayerPrefs.Save();
+                LevelNavigation.ContinueFromTrain();
+                yield break;
+            }
             if(proofPass==3 || proofPass==4) PlayerPrefs.DeleteKey(TicketKey);
             if(proofPass==4) PlayerPrefs.DeleteKey(PlateKey);
             proofPass++;

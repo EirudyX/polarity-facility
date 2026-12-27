@@ -56,6 +56,14 @@ namespace PolarityFacility
         private Font menuFont;
         private Texture2D trainPreview;
         private static bool checkingTrain;
+        internal static bool Muted, Steady;
+        internal static readonly int ChapterProof = Array.IndexOf(Environment.GetCommandLineArgs(), "-chapterProof");
+        internal static bool Confirm => Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
+
+        internal static void ContinueFromTrain()
+        {
+            if (!OpenImported(CollapseRun.SceneName)) ReturnToLevels();
+        }
 
         internal static void ReturnToLevels()
         {
@@ -77,7 +85,7 @@ namespace PolarityFacility
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetNavigation()
         {
-            checkingTrain = reopenDemos = DemoTourProof = false;
+            Muted = Steady = checkingTrain = reopenDemos = DemoTourProof = false;
             proofIndex = lastDemoIndex = 0;
         }
 
@@ -140,9 +148,33 @@ namespace PolarityFacility
         private IEnumerator Start()
         {
             string[] args = Environment.GetCommandLineArgs();
-            if (Array.IndexOf(args, "-detachProof") >= 0 && OpenImported(DetachPodRun.SceneName)) yield break;
-            if (Array.IndexOf(args, "-collapseProof") >= 0 && OpenImported(CollapseRun.SceneName)) yield break;
-            if (Array.IndexOf(args, "-lastTrainProof") >= 0)
+            if (MutualSwitchRun.MenuProofReturned)
+            {
+                Debug.Log("PASS Mutual Switch navigation: returned to the formal level menu");
+                Application.Quit(0);
+                yield break;
+            }
+            if (Array.IndexOf(args, "-collapseProof") >= 0 &&
+                Application.CanStreamedLevelBeLoaded(CollapseRun.SceneName))
+            {
+                OpenImported(CollapseRun.SceneName);
+                yield break;
+            }
+            if ((Array.IndexOf(args, "-detachProof") >= 0 || Array.IndexOf(args, "-detachSectionProof") >= 0) &&
+                Application.CanStreamedLevelBeLoaded(DetachPodRun.SceneName))
+            {
+                OpenImported(DetachPodRun.SceneName);
+                yield break;
+            }
+            if ((Array.IndexOf(args, "-mutualProof") >= 0 || Array.IndexOf(args, "-mutualG0") >= 0 ||
+                    Array.IndexOf(args, "-mutualBerthProof") >= 0 ||
+                Array.IndexOf(args, "-mutualMenuTest") >= 0) &&
+                Application.CanStreamedLevelBeLoaded(MutualSwitchRun.SceneName))
+            {
+                OpenImported(MutualSwitchRun.SceneName);
+                yield break;
+            }
+            if (ChapterProof >= 0 || Array.IndexOf(args, "-lastTrainProof") >= 0)
             {
                 if (checkingTrain && LastTrain.ReplayCheck)
                 {
@@ -305,6 +337,7 @@ namespace PolarityFacility
                 else if (Input.GetKeyDown(KeyCode.Alpha2) && LastTrain.Completed) OpenTrain(true);
                 else if (Input.GetKeyDown(KeyCode.P)) OpenImported(DetachPodRun.SceneName);
                 else if (Input.GetKeyDown(KeyCode.L)) OpenImported(CollapseRun.SceneName);
+                else if (Input.GetKeyDown(KeyCode.M)) OpenImported(MutualSwitchRun.SceneName);
                 else if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
                 else for(int i=1;i<=LastTrain.Access;i++)
                     if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha2+i))) OpenTrain(false,i);
@@ -420,7 +453,7 @@ namespace PolarityFacility
             GUI.Label(new Rect(52, 181, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
             FacilityConsole.Trace(52, 225, 48, FacilityConsole.Cyan);
             if (FacilityConsole.Action(new Rect(50, 243, 320, 58),
-                    Local("第 1 关    末班车", "01    Last train"), "Enter", button, centered, true))
+                    Local("第 1 关    从末班车出发", "01    Last train"), "Enter", button, centered, true))
                 OpenTrain();
             FacilityConsole.Light(58, 322, LastTrain.Count > 0 ? FacilityConsole.Amber : FacilityConsole.Line);
             GUI.Label(new Rect(74, 311, 316, 26), LastTrain.Inventory(menuFont != null), small);
@@ -436,12 +469,16 @@ namespace PolarityFacility
                 FacilityConsole.Panel(new Rect(50, 358, 320, 44), true);
                 GUI.Label(new Rect(66, 358, 285, 44), Local("横移车间出站后开放分段重玩", "Finish transfer to unlock replay"), small);
             }
-            if (FacilityConsole.Action(new Rect(50, 460, 320, 58),
-                    Local("第 2 关    脱轨舱", "02    Detach Pod"), "P", button, centered, true))
-                OpenImported(DetachPodRun.SceneName);
-            if (FacilityConsole.Action(new Rect(648, 539, 213, 46),
-                    Local("附加试玩    坍塌", "Extra   Collapse"), "L", detail, centered, false))
+            GUI.Label(new Rect(422, 493, 620, 32), Local("第一关    /    后续分段直达", "LEVEL 01    /    JUMP TO SECTION"), accent);
+            if (FacilityConsole.Action(new Rect(420, 539, 202, 46),
+                    Local("02   断层滑行", "02   Collapse"), "L", detail, centered, false))
                 OpenImported(CollapseRun.SceneName);
+            if (FacilityConsole.Action(new Rect(636, 539, 210, 46),
+                    Local("03   双仓电磁车", "03   Rover"), "P", detail, centered, false))
+                OpenImported(DetachPodRun.SceneName);
+            if (FacilityConsole.Action(new Rect(860, 539, 202, 46),
+                    Local("04   互为开关", "04   Switch"), "M", detail, centered, false))
+                OpenImported(MutualSwitchRun.SceneName);
             if (FacilityConsole.Action(new Rect(50, 540, 320, 48), Local("进入功能演示", "Feature demos"),
                     "D", button, centered, false))
                 ShowDemoList();
@@ -449,10 +486,9 @@ namespace PolarityFacility
             bool savedEnabled=GUI.enabled;
             GUI.enabled=savedEnabled && available;
             string resetLabel=Time.unscaledTime<resetNotice?Local("藏品已重置","Items reset"):Local("重置藏品","Reset items");
-            if(FacilityConsole.Action(new Rect(420,539,213,46),resetLabel,"C",detail,centered,false))
+            if(FacilityConsole.Action(new Rect(50,466,320,46),resetLabel,"C",detail,centered,false))
                 confirmReset=true;
             GUI.enabled=savedEnabled;
-            GUI.Label(new Rect(881, 554, 177, 27), Local("01    末班车", "01    Last train"), centered);
         }
 
         private void DrawDemoList()

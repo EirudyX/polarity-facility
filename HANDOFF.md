@@ -1,52 +1,42 @@
 # 《极性失控》项目交接
 
-## 当前工作区 · 双关本地整合版
+## 当前版本 · 第一关四段联跑
 
-工程在 `D:\Codex\Projects02\polarity-facility`，使用 Unity `6000.3.25f1`。下一轮先在这个目录运行 `git status -sb`。**整合内容还在本地工作区，尚未提交或推送。** 切换分支、清理未跟踪文件或从远端重新拉取前，先保留工作区里的新增文件及其 `.meta`。
+工程位于 `D:/Codex/Projects02/polarity-facility`，Unity `6000.3.25f1`，分支 `feature/last-train-v0.3`。先运行 `git status -sb`。构建产物和验证日志留在本机，Git 忽略 Build 与 Logs。
 
-[启动整合版](Build/Windows-LocalCampaign/PolarityFacility.exe) · [Windows 完整包](Build/PolarityFacility-LocalCampaign-Windows-x64.zip) · [第一关续篇策划与解法](Docs/末班车_退回的两封信_v0.3.md)
+[启动游戏](Build/Windows-FirstLevel/PolarityFacility.exe) · [Windows x64 完整包](Build/PolarityFacility-FirstLevel-Windows-x64.zip) · [末班车解法](Docs/末班车_退回的两封信_v0.3.md)
 
-用户要求保留本地《末班车》作为第一关，把远端新增关卡原样接入，暂不调整玩法、美术或关卡节奏。远端说明把《脱轨舱》列为第二关，另一条独立路线《坍塌》在本地作为附加试玩。三个入口都在 [LevelMenu](Assets/Scenes/LevelMenu.unity)，可直接选择。
-
-| 首页入口 | 快捷键 | 说明 |
+| 分段 | 首页入口 | 如何继续 |
 | --- | --- | --- |
-| 第一关《末班车》 | Enter 或 1 | 保留 v0.3.1 的邮运线、三件藏品和存档。2–6 重玩已解锁的分段 |
-| 第二关《脱轨舱》 | P | 进入后按 Enter 出发，F2 切换单双人，R 重开，Esc 回首页。数字 2 仍用于横移车间 |
-| 附加试玩《坍塌》 | L | 独立场景 CollapseRun |
-| 功能演示 | D | 保留原有演示列表 |
-| 重置藏品 | C | 有藏品时可用，Y 确认，Esc 取消，保留关卡进度 |
+| 01 末班车 | Enter 或 1，2–6 重玩已解锁区段 | 信号楼送达两封退信，结算按 Enter 或点击「断层滑行」 |
+| 02 断层滑行 | L | 实验区与下滑路线保留分屏双人操作。共同抵达出口后按 Enter |
+| 03 双仓电磁车 | P | 准备页 Enter 发车，F2 切换单双人，正式路线靠泊后按 Enter。F4 练习路线保留原返回逻辑 |
+| 04 互为开关 | M | 合屏双人通过四个房间。Enter 可跳过复电演出，结算按 Enter 或 Esc 返回首页 |
 
-### 代码与版本边界
+各段均可按 Esc 返回首页。D 打开八项独立演示。C、Y 只重置《末班车》的三件藏品。原有玩家存档键不变，信号楼通关仅表示第一段完成。后三段允许直接选取，没有新增解锁限制或跨场景自动存档。
 
-- 本地分支 `feature/last-train-v0.3` 的 HEAD 是 `4ace449`，该提交已推送，包含第一关 v0.3.1。下方旧版启动链接仅用于对照。
-- 从 `origin/feature/mass-transfer-demo` 的 `f1d8dde` 导入 58 个新增文件，交接时均未跟踪，已逐一核对与来源提交一致。包括两个场景、`DetachPod*` 和 `Collapse*` 脚本、资源、编辑器构建脚本及配套元数据。没有合并整个远端分支。需要查看远端玩法说明时运行 `git show f1d8dde:README.md`。
-- 除本文外，仅改动三个已有文件。[LevelNavigation.cs](Assets/Scripts/LevelNavigation.cs) 负责首页布局、快捷键和测试入口，[FacilityArtBuilder.cs](Assets/Editor/FacilityArtBuilder.cs) 增加构建方法并扩展共用场景列表，[EditorBuildSettings.asset](ProjectSettings/EditorBuildSettings.asset) 注册两个场景。以后提交时需同时包含那 58 个新增文件，仅提交已跟踪改动会缺少依赖。
+![四段实机回放。上排为末班车、信号楼、断层滑行，下排为双仓电磁车、首次接应、主接收台](Docs/FirstLevel.jpg)
 
-### 构建与回归
+### 代码边界
 
-Unity 菜单选择 **Tools → Polarity Facility → Build Local Campaign for Windows**。也可关闭该项目的编辑器后在工程根目录用 PowerShell 执行以下命令。此入口输出到 `Build/Windows-LocalCampaign`，压缩包需要单独更新。
+- 本地提交 `5606fe2` 保存了交接时的《末班车》《坍塌》《脱轨舱》独立入口和全部依赖。当前采用同学分支 `origin/feature/mass-transfer-demo` 的 `6cafc39`，其中原 CollapseRun 和 DetachPod 场景分别承载《断层滑行》和《双仓电磁车》，MutualSwitch 为新增场景。保留本地主菜单和演示生成器。
+- 以《末班车》的深蓝钢构、青色边灯、红蓝发光核心为基准。后续三段共用 CollapseCameraFinish，电磁车保留 RoverLens，互为开关保留首房透视和后续合屏侧视。未调整路线、判定、计时或谜题。电磁车实际入口在 RoverRun.cs，旧版 DetachPodRun.cs 中的 Legacy 方法不负责主流程。
+- 正式构建使用 Unity 菜单 **Tools → Polarity Facility → Build Local Campaign for Windows** 或批处理入口 `PolarityFacility.FacilityBuilder.BuildLocalCampaign`。构建包含四个正式场景与八个演示。打包时压缩整个 Windows-FirstLevel 目录。
+
+### 复验
+
+在工程目录中运行下列 PowerShell 命令。回放会覆盖相同前缀的测试输出。
 
 ```powershell
-$root = (Get-Location).Path
-$unity = 'D:/Unity/Hub/Editor/6000.3.25f1/Editor/Unity.exe'
-$build = Start-Process $unity -WindowStyle Hidden -Wait -PassThru -ArgumentList "-batchmode -quit -projectPath $root -executeMethod PolarityFacility.FacilityBuilder.BuildLocalCampaign -logFile $root/Logs/local-campaign-build.log"
-$build.ExitCode
+$prefix = Join-Path (Resolve-Path Logs) 'chapter'
+& .\Build\Windows-FirstLevel\PolarityFacility.exe -chapterProof $prefix -logFile "$prefix.log"
 ```
 
-本次构建退出码为 0。以下测试均在整合版执行，退出码均为 0。日志和截图位于本机 `Logs/LocalCampaign/`。复测时把表中参数加在游戏可执行文件后，将 `<prefix>` 替换为可写的绝对路径前缀，例如 `D:/Codex/Projects02/polarity-facility/Logs/LocalCampaign/detachProof`，再用 `-logFile` 指定日志文件。
+`-chapterProof` 通过实际通关条件和切场函数跑完四段，检查最终返回首页。测试使用 LastTrain.ChapterTest 键。完整的藏品和重玩回归使用 `-lastTrainProof` 与独立的 LastTrain.Test 键。分项回放可换用 `-collapseProof`、`-detachProof`、`-mutualProof` 或 `-facilityCampaign -facilityProof`。后台隐藏窗口的菜单和 HUD 截图可能为黑屏，场景相机可正常出图。自动回放未模拟真实鼠标点击。
 
-| 参数 | 日志 | 验证结果 |
-| --- | --- | --- |
-| `-lastTrainProof <prefix>` | lastTrainProof.log | 567 条 PASS，包括分段重玩、藏品保存和重置、返回首页 |
-| `-detachProof <prefix>` | detachProof.log | 11 条 PASS，自动跑完 1260 米，模拟用时 251.1 秒，S 级 |
-| `-collapseProof <prefix>` | collapseProof.log | 1 条综合 PASS，覆盖双球下降、磁场转移、中继和共同出口 |
-| `-facilityCampaign -facilityProof <prefix>` | facilityProof.log | 57 条 PASS，各演示均能独立进入并返回列表 |
+本机记录可查 [构建日志](Logs/combined4.log)、[四段联跑](Logs/ChapterFinal/play.log)、[藏品与重玩](Logs/TrainFinal/play.log) 和 [八项演示](Logs/DemosA/play.log)。联跑通过信号楼、断层共同出口、电磁车靠泊和四室复电，并返回首页。复电路线完成时重试 0 次，同步 3 次。
 
-### 下一轮优先验证
-
-在可见窗口启动整合版，检查首页在未通关和已解锁全部分段时的排版，尤其是最后一排重玩按钮与第二关入口。分别用鼠标和 P、L 进入新增场景，再按 Esc 返回。自动测试通过命令行直接加载场景，未覆盖实际点击。后台运行时 Direct3D 12 和 11 都出现 `ReadPixels` 警告，菜单与部分 HUD 截图为空，尚未目视确认。场景相机截图可用。测试重置时使用测试存档，避免清掉玩家的真实藏品。
-
-## 第一关基线 v0.3.1　退回的两封信
+## 历史基线 · 末班车 v0.3.1　退回的两封信
 
 本次补丁新增首页「重置藏品」。按 C 查看确认框，Y 确认，Esc 取消。仅删除 Ticket、Plate、Seal 三个物品键，保留横移车间通关记录和邮运线进度。重试不会清空收藏。批处理入口 `PolarityFacility.FacilityBuilder.BuildTrainPatchWindows` 使用已保存的场景，输出到独立目录。
 

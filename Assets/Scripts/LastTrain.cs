@@ -27,9 +27,19 @@ namespace PolarityFacility
         bool Docked => powerTime >= 2.65f;
         bool Cleared => leg == Leg.Depot && departure >= 6;
         static readonly string[] Args = Environment.GetCommandLineArgs();
-        static readonly int ProofIndex = Array.IndexOf(Args, "-lastTrainProof");
+        static readonly int ProofIndex = LevelNavigation.ChapterProof >= 0 ? LevelNavigation.ChapterProof : Array.IndexOf(Args, "-lastTrainProof");
         public static string ProofPrefix => ProofIndex >= 0 && ProofIndex + 1 < Args.Length ? Args[ProofIndex + 1] : null;
-        static string TicketKey => ProofIndex >= 0 ? "LastTrain.Test.Ticket" : "LastTrain.Ticket.1";
+        // Keep chapter playback independent from the longer inventory/replay test.
+        static string SaveKey(string item)
+        {
+            if (LevelNavigation.ChapterProof >= 0) return "LastTrain.ChapterTest." + item;
+            return ProofIndex >= 0 ? "LastTrain.Test." + item : "LastTrain." + item + ".1";
+        }
+        static readonly string TicketKey = SaveKey("Ticket");
+        static readonly string PlateKey = SaveKey("Plate");
+        static readonly string ClearKey = SaveKey("Completed");
+        static readonly string DepotKey = SaveKey("Depot");
+        static readonly string SealKey = SaveKey("Seal");
         public static bool Collected => PlayerPrefs.GetInt(TicketKey, 0) == 1;
 
         void Awake()
@@ -49,7 +59,12 @@ namespace PolarityFacility
         void Update()
         {
             if (ProofIndex >= 0) return;
-            if (Input.GetKeyDown(KeyCode.Escape) || Cleared && Input.GetKeyDown(KeyCode.Return))
+            if (Cleared && LevelNavigation.Confirm)
+            {
+                LevelNavigation.ContinueFromTrain();
+                return;
+            }
+            if (Input.GetKeyDown(KeyCode.Escape))
             {
                 LevelNavigation.ReturnToLevels();
                 return;

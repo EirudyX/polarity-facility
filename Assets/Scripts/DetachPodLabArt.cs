@@ -16,12 +16,15 @@ namespace PolarityFacility
         private void BuildLab()
         {
             lab = Child("Collapsing lab", transform);
-            float length = DetachPodCourse.FinishTravel + 48f;
+            float length = DetachPodCourse.SharpTravel - 19f;
             const float floorY = -2.72f;
             var rng = new System.Random(20261216);
             matConcrete = Surface("concrete-rubble", 2, new Color32(124, 116, 104, 255), .12f, .26f);
-            labCableMat = new Material(glowShader != null ? glowShader : (signalShader != null ? signalShader : Shader.Find("Standard")));
-            strobeMat = new Material(coreShader != null ? coreShader : Shader.Find("Standard")) { color = new Color(.8f, .2f, .18f) };
+            labCableMat = Own(new Material(glowShader != null ? glowShader : (signalShader != null ? signalShader : Shader.Find("Standard"))));
+            strobeMat = Own(new Material(coreShader != null ? coreShader : Shader.Find("Standard")) { color = new Color(.8f, .2f, .18f) });
+            Shader haze = shaftLightShader != null ? shaftLightShader : Shader.Find("Standard");
+            dangerMat = Own(new Material(haze));
+            smokeMat = Own(new Material(haze));
 
             BuildLabFloor(length, floorY, rng);
             BuildLabWalls(length, floorY, rng);
@@ -51,7 +54,7 @@ namespace PolarityFacility
             Solid("Trench bed", lab, new Vector3(0f, floorY - 1.1f, length * .5f),
                 new Vector3(11.4f, .3f, length), matSpine, .15f);
             // 柱脚落地：给原有 ±8.9 灯柱补基座
-            for (float z = 26f; z < DetachPodCourse.FinishTravel + 40f; z += 52f)
+            for (float z = 26f; z < length; z += 52f)
             {
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -132,15 +135,6 @@ namespace PolarityFacility
                 Solid("Roof girder", lab, new Vector3(side * 4.3f, top + .55f, length * .5f), new Vector3(.32f, .26f, length), matHullDark, .06f);
                 Solid("Roof girder", lab, new Vector3(side * 8.6f, top + .55f, length * .5f), new Vector3(.32f, .26f, length), matHullDark, .06f);
             }
-            // 尽头端墙（封住走廊尽头，不再露黑；终点接收台后方）
-            Solid("End wall", lab, new Vector3(0f, (top + floorY) * .5f, length - .6f),
-                new Vector3(wx * 2f + 1.6f, top - floorY + 1.2f, 1.4f), matSteelDark, .25f);
-            Solid("End wall panel", lab, new Vector3(0f, 2.6f, length - 1.34f),
-                new Vector3(9.5f, 4.8f, .12f), matHullDark, .08f);
-            Solid("End wall band", lab, new Vector3(0f, 5.35f, length - 1.38f), new Vector3(wx * 2f - 2f, .34f, .1f), matGold, .06f);
-            Solid("End wall stripe", lab, new Vector3(0f, 8.6f, length - 1.38f), new Vector3(wx * 2f - 4f, .3f, .1f), coreRed, .06f);
-            Solid("End wall lamp", lab, new Vector3(-4.4f, 6.2f, length - 1.42f), new Vector3(.6f, .18f, .1f), coreWarm, .03f);
-            Solid("End wall lamp", lab, new Vector3(4.4f, 6.2f, length - 1.42f), new Vector3(.6f, .18f, .1f), coreWarm, .03f);
         }
 
         private void BuildLabRack(float x, float y, float z, int seed)
@@ -191,13 +185,9 @@ namespace PolarityFacility
             BuildCable(lab, cableMat, new[] { wallTop, wallTop + Vector3.forward * 1.2f }, ground, ground + Vector3.forward * .8f, .07f, false);
             // 应急红灯 + 红晕 + 烟柱
             Sphere("Emergency strobe", lab, new Vector3(side * (wx - .55f), 8.2f, z + 4.2f), .2f, strobeMat);
-            if (dangerMat == null)
-                dangerMat = new Material(shaftLightShader != null ? shaftLightShader : Shader.Find("Standard"));
             var halo = Sheet("Strobe halo", lab, new Vector3(side * (wx - .8f), 8.1f, z + 4.2f),
                 new Vector2(4.4f, 4.4f), dangerMat, Quaternion.Euler(0f, side * 25f, 0f));
             halo.shadowCastingMode = ShadowCastingMode.Off;
-            if (smokeMat == null)
-                smokeMat = new Material(shaftLightShader != null ? shaftLightShader : Shader.Find("Standard"));
             Sheet("Collapse smoke", lab, new Vector3(side * (wx - 3.0f), floorY + 3.2f, z),
                 new Vector2(4.6f, 7.6f), smokeMat, Quaternion.identity);
             // 墙顶剥落
@@ -253,7 +243,7 @@ namespace PolarityFacility
                     Sphere("Wall alarm lamp", lab, new Vector3(side * 11.85f, 8.35f, z), .15f, strobeMat);
                     if (((int)(z / 37f)) % 2 == 0)
                         Sheet("Alarm halo", lab, new Vector3(side * 11.6f, 8.3f, z), new Vector2(3.4f, 3.4f),
-                            dangerMat ?? (dangerMat = new Material(shaftLightShader != null ? shaftLightShader : Shader.Find("Standard"))),
+                            dangerMat,
                             Quaternion.Euler(0f, side * 30f, 0f));
                 }
             }
@@ -261,8 +251,6 @@ namespace PolarityFacility
             for (float z = 120f; z < length; z += 205f)
             {
                 int side = ((int)(z / 205f) & 1) == 0 ? -1 : 1;
-                if (smokeMat == null)
-                    smokeMat = new Material(shaftLightShader != null ? shaftLightShader : Shader.Find("Standard"));
                 Sheet("Low smoke", lab, new Vector3(side * 10.2f, floorY + 2.7f, z), new Vector2(4.4f, 6.6f), smokeMat);
             }
         }

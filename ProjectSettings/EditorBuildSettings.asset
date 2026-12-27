@@ -41,5 +41,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/CollapseRun.unity
     guid: f430cd14c8f243218a201886f364dfb5
+  - enabled: 1
+    path: Assets/Scenes/MutualSwitch.unity
+    guid: 9b3b03a5b5e844944903b5594c50dfb4
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

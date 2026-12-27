@@ -4,7 +4,15 @@
 
 当前机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。
 
-## 第 1 关《末班车》v0.3.1
+## 第一关 · 四段联跑
+
+[启动 Windows 版](Build/Windows-FirstLevel/PolarityFacility.exe) · [完整压缩包](Build/PolarityFacility-FirstLevel-Windows-x64.zip)
+
+首页按 Enter 或 1 从《末班车》出发，随后依次进入《断层滑行》《双仓电磁车》和《互为开关》。每段结束后按 Enter 继续，电磁车准备页再按一次 Enter 发车。最后一段设施复电后才显示第一关完成。全程建议两人共用键盘，按 Esc 返回首页。
+
+首页按 L、P、M 可分别直达后三段，2–6 重玩《末班车》已解锁的区段，D 进入八项独立演示。构建与回放见 [交接记录](HANDOFF.md)。
+
+## 历史版本 · 《末班车》v0.3.1
 
 [直接运行](Build/Windows-LastTrain-v0.3.1/PolarityFacility.exe) 或解压 [v0.3.1 Windows x64 完整包](Build/PolarityFacility-LastTrain-v0.3.1-Windows-x64.zip)，首页按 Enter 或点击第 1 关。第一次发车后会进入横移车间。两球重逢后，列车上还留着两封退信。续篇有称重桥、退信局、弧轨井和信号楼四处可操作的场景。选关界面按 D 仍可进入八项功能演示。
 

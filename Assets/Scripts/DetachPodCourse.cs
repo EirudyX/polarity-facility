@@ -44,6 +44,8 @@ namespace PolarityFacility
         internal const float SharpWarnDistance = 25f;  // 急转提前预警距离
         internal const float AutoResetDelay = 1.1f;
         internal const float CrackHalfWidth = .78f;    // 裂纹障碍挡道半宽（横向单位）
+        internal const float DoubleSectionStart = 540f, DoubleSectionEnd = 680f;
+        private const double WindowTolerance = .000001d;
 
         internal const int SlotCharge = 0, SlotSteer = 1, SlotCannon = 2;
         internal static readonly Vector2 ChargeSlot = new Vector2(-.72f, -2.05f);
@@ -106,17 +108,38 @@ namespace PolarityFacility
         internal static readonly string[] ZoneNames = { "2-1 起飞", "2-2 首充", "2-3 单色墙", "2-4 双色墙", "2-5 混合压力", "2-6 急转脱出" };
 
         internal enum FaultKind { None, Energy, Gate, Wall, Sharp, Crack }
+        internal enum ActionKind { Shot, Opened, Expired, Passed, Dash, Respawn }
+        internal enum ActionResult { Hit, Duplicate, Unlocked, NotSeated, Cooling, LowPower, Miss }
+
+        internal readonly struct ActionEvent
+        {
+            internal readonly ActionKind Kind;
+            internal readonly ActionResult Result;
+            internal readonly int Cabins, Wall, Broken, Step;
+            internal readonly double Time;
+            internal readonly float Before, After;
+            internal ActionEvent(ActionKind kind, ActionResult result, int cabins, int wall, int broken,
+                int step, double time, float before, float after)
+            {
+                Kind = kind; Result = result; Cabins = cabins; Wall = wall; Broken = broken;
+                Step = step; Time = time; Before = before; After = after;
+            }
+            internal bool Fired => Kind == ActionKind.Shot &&
+                (Result == ActionResult.Hit || Result == ActionResult.Duplicate || Result == ActionResult.Miss);
+        }
 
         internal sealed class Wall
         {
             internal float Travel;
             internal int Parts, Broken;
-            internal float FirstHit;
+            internal double FirstHit;
+            internal int Owner;
             internal bool Open;
             internal WallKind Kind;
             internal bool HalfOpen => !Open && Broken != 0 && Broken != Parts;
-            internal float WindowLeft(float elapsed) =>
-                !Open && Broken != 0 ? Mathf.Max(0f, DoubleWallWindow - (elapsed - FirstHit)) : 0f;
+            internal bool WindowExpired(double now) => HalfOpen && now - FirstHit > DoubleWallWindow + WindowTolerance;
+            internal float WindowLeft(double now) =>
+                HalfOpen ? Mathf.Max(0f, (float)(DoubleWallWindow - (now - FirstHit))) : 0f;
         }
 
         internal sealed class Crack
@@ -171,7 +194,31 @@ namespace PolarityFacility
         internal int ShotsFired, NearMisses, CracksSmashed, DashesUsed, Faults, DashDeniedCount;
         internal int LastFiredMask; // 本步真正开火的舱位（1=A, 2=B），供特效/音频按舱播放
         internal float SharpTurnedAt = -1f;
+        internal int SharpSide;
+        internal float LastBatteryGain;
         internal float TotalTime;
+        internal double ActionTime { get; private set; }
+        internal int StepId { get; private set; }
+        internal ActionEvent[] Events { get; } = new ActionEvent[WallSpecs.Length * 2 + 8];
+        internal int EventCount { get; private set; }
+        internal float Nose => Travel + ShipNose;
+
+        internal float ImpactDistance(float at) => at - Nose;
+
+        internal float ImpactTime(float at)
+        {
+            float distance = Mathf.Max(0, ImpactDistance(at)), boost = DashTimer * DashSpeed;
+            return distance <= boost ? distance / DashSpeed : DashTimer + (distance - boost) / ShipSpeed;
+        }
+
+        internal bool OppositeCharge => Balls[0].Slot == SlotCharge && Balls[1].Slot == SlotCharge &&
+            Balls[0].Charge != Balls[1].Charge;
+
+        private void Emit(ActionKind kind, ActionResult result, int cabins = 0, int wall = -1,
+            int broken = 0, float? before = null)
+        {
+            Events[EventCount++] = new ActionEvent(kind, result, cabins, wall, broken, StepId, ActionTime, before ?? Energy, Energy);
+        }
 
         internal DetachPodCourse() => Reset();
 
@@ -216,14 +263,15 @@ namespace PolarityFacility
         internal void Reset()
         {
             Travel = 0f; Energy = MaxEnergy; Lateral = 0f; Elapsed = 0f; TotalTime = 0f;
-            Finished = false; SharpTurned = false; SharpTurnedAt = -1f;
+            Finished = false; SharpTurned = false; SharpTurnedAt = -1f; SharpSide = 0;
             Charging = false; ChargeMismatch = false;
-            MismatchPulse = NearMissPulse = BatteryPulse = DashDenyPulse = 0f;
+            MismatchPulse = NearMissPulse = BatteryPulse = DashDenyPulse = LastBatteryGain = 0f;
             DashTimer = 0f; DashLeft = 0f;
             SteerDirection = 0;
             Fault = null; FaultType = FaultKind.None; ResetTimer = 0f;
             CheckpointIndex = 0; CheckpointEnergy = MaxEnergy; CheckpointWallMask = 0;
             ShotsFired = NearMisses = CracksSmashed = DashesUsed = Faults = DashDeniedCount = 0;
+            ActionTime = 0; StepId = EventCount = LastFiredMask = 0;
             Walls = new Wall[WallSpecs.Length];
             for (int i = 0; i < Walls.Length; i++)
                 Walls[i] = new Wall { Travel = WallSpecs[i].Travel, Parts = WallSpecs[i].Parts, Kind = WallSpecs[i].Kind };
@@ -236,15 +284,25 @@ namespace PolarityFacility
             PlaceBalls();
         }
 
+        internal void ResetDoubleSection()
+        {
+            Reset();
+            CheckpointIndex = System.Array.IndexOf(Checkpoints, DoubleSectionStart);
+            for (int i = 0; i < Walls.Length; i++)
+                if (Walls[i].Travel < DoubleSectionStart) CheckpointWallMask |= 1 << i;
+            ResetToCheckpoint();
+        }
+
         internal void ResetToCheckpoint()
         {
             Travel = Checkpoints[CheckpointIndex];
             Energy = Mathf.Max(CheckpointEnergy, 0f);
             Lateral = 0f;
             Elapsed = 0f;
-            Finished = false; SharpTurned = false; SharpTurnedAt = -1f;
+            ActionTime = 0; EventCount = LastFiredMask = 0;
+            Finished = false; SharpTurned = false; SharpTurnedAt = -1f; SharpSide = 0;
             Charging = false; ChargeMismatch = false;
-            MismatchPulse = NearMissPulse = BatteryPulse = DashDenyPulse = 0f;
+            MismatchPulse = NearMissPulse = BatteryPulse = DashDenyPulse = LastBatteryGain = 0f;
             DashTimer = 0f; DashLeft = 0f;
             SteerDirection = 0;
             Fault = null; FaultType = FaultKind.None; ResetTimer = 0f;
@@ -255,6 +313,7 @@ namespace PolarityFacility
                 Walls[i].Open = open;
                 Walls[i].Broken = open ? Walls[i].Parts : 0;
                 Walls[i].FirstHit = 0f;
+                Walls[i].Owner = 0;
             }
             for (int i = 0; i < Cracks.Length; i++)
                 Cracks[i].Alive = Cracks[i].Travel > Travel;
@@ -281,17 +340,23 @@ namespace PolarityFacility
 
         internal void Step(float dt, Input inputA, Input inputB)
         {
+            EventCount = LastFiredMask = 0;
             if (Fault != null)
             {
                 ResetTimer -= dt;
-                if (ResetTimer <= 0f) ResetToCheckpoint();
+                if (ResetTimer <= 0f)
+                {
+                    ResetToCheckpoint();
+                    Emit(ActionKind.Respawn, ActionResult.Unlocked);
+                }
                 return;
             }
             if (Finished) return;
 
             float previousTravel = Travel;
-            LastFiredMask = 0;
+            StepId++;
             Elapsed += dt;
+            ActionTime += dt;
             TotalTime += dt;
             MismatchPulse = Mathf.Max(0f, MismatchPulse - dt);
             NearMissPulse = Mathf.Max(0f, NearMissPulse - dt);
@@ -312,7 +377,7 @@ namespace PolarityFacility
 
             // 充能槽：位置激活，双球异号同槽才回电
             bool bothCharge = Balls[0].Slot == SlotCharge && Balls[1].Slot == SlotCharge;
-            bool oppositePair = bothCharge && Balls[0].Charge != Balls[1].Charge;
+            bool oppositePair = OppositeCharge;
             ChargeMismatch = bothCharge && Balls[0].Charge == Balls[1].Charge;
             Charging = oppositePair && Energy < MaxEnergy - .0001f;
             if (ChargeMismatch) MismatchPulse = ChargePulse;
@@ -326,19 +391,22 @@ namespace PolarityFacility
             }
 
             // 过载冲刺（槽外按冲刺键；扣 15%，0.4s 提速，3s 冷却）
-            if (inputA.Dash) TryDash(Balls[0]);
-            if (inputB.Dash) TryDash(Balls[1]);
+            int dashMask = (inputA.Dash ? 1 : 0) | (inputB.Dash ? 2 : 0);
+            if (dashMask != 0) TryDash(dashMask);
 
             // 转向槽：正 = 左变道、负 = 右变道；双球同号 = 急转；异号或无球 = 直行
             SteerDirection = SteerDirectionNow();
             Lateral = Mathf.Clamp(Lateral + SteerDirection * SteerSpeed * dt, -LaneSpan, LaneSpan);
 
             // 双色墙窗口过期复位
-            foreach (Wall wall in Walls)
-                if (!wall.Open && wall.Broken != 0 && Elapsed - wall.FirstHit > DoubleWallWindow)
+            for (int i = 0; i < Walls.Length; i++)
+                if (Walls[i].WindowExpired(ActionTime))
                 {
+                    Wall wall = Walls[i];
+                    Emit(ActionKind.Expired, ActionResult.Unlocked, wall.Owner, i, wall.Broken);
                     wall.Broken = 0;
                     wall.FirstHit = 0f;
+                    wall.Owner = 0;
                 }
 
             // 炮位开火（A 仓固定正电炮，B 仓固定负电炮）
@@ -354,12 +422,12 @@ namespace PolarityFacility
             {
                 if (prevNose >= gate.Travel || nose < gate.Travel) continue;
                 float diff = Mathf.Abs(Lateral - gate.Lane);
-                if (diff > GateTolerance)
+                if (diff > GateTolerance + .000001f)
                 {
                     Fail(FaultKind.Gate, $"擦到航道闸 · 须在{LaneName(gate.Lane)}道");
                     return;
                 }
-                if (diff >= NearMissEdge)
+                if (diff >= NearMissEdge - .000001f)
                 {
                     Energy = Mathf.Min(MaxEnergy, Energy + NearMissReward);
                     NearMisses++;
@@ -368,13 +436,16 @@ namespace PolarityFacility
             }
 
             // 撞墙 / 终点门
-            foreach (Wall wall in Walls)
+            for (int i = 0; i < Walls.Length; i++)
             {
-                if (prevNose < wall.Travel && nose >= wall.Travel && !wall.Open)
+                Wall wall = Walls[i];
+                if (prevNose >= wall.Travel || nose < wall.Travel) continue;
+                if (!wall.Open)
                 {
                     Fail(FaultKind.Wall, $"撞上{WallName(wall)} · 用对应船仓开炮");
                     return;
                 }
+                Emit(ActionKind.Passed, ActionResult.Unlocked, wall.Owner, i, wall.Broken);
             }
 
             // 裂纹障碍：冲刺中撞碎，否则撞上失败
@@ -399,7 +470,8 @@ namespace PolarityFacility
             {
                 if (battery.Taken || previousTravel >= battery.Travel || Travel < battery.Travel) continue;
                 battery.Taken = true;
-                Energy = Mathf.Min(MaxEnergy, Energy + BatteryBonus);
+                LastBatteryGain = Mathf.Min(BatteryBonus, MaxEnergy - Energy);
+                Energy += LastBatteryGain;
                 BatteryPulse = .7f;
             }
 
@@ -413,6 +485,7 @@ namespace PolarityFacility
                 }
                 SharpTurned = true;
                 SharpTurnedAt = Elapsed;
+                SharpSide = Balls[0].Charge > 0 ? -1 : 1;
             }
 
             // 检查点
@@ -522,48 +595,77 @@ namespace PolarityFacility
             }
         }
 
-        private void TryDash(Ball ball)
+        private void TryDash(int requested)
         {
-            if (ball.Slot >= 0) return; // 槽内不可冲刺
-            if (DashLeft > 0f || DashTimer > 0f) { DashDenyPulse = .3f; DashDeniedCount++; return; }
-            if (Energy < DashCost) { DashDenyPulse = .3f; DashDeniedCount++; return; }
+            int available = requested & ((Balls[0].Snapped ? 0 : 1) | (Balls[1].Snapped ? 0 : 2));
+            ActionResult result = available == 0 ? ActionResult.NotSeated :
+                DashLeft > 0f || DashTimer > 0f ? ActionResult.Cooling :
+                Energy < DashCost ? ActionResult.LowPower : ActionResult.Unlocked;
+            if (result != ActionResult.Unlocked)
+            {
+                DashDenyPulse = .3f;
+                DashDeniedCount++;
+                Emit(ActionKind.Dash, result, requested);
+                return;
+            }
+            float before = Energy;
             Energy -= DashCost;
             DashTimer = DashTime;
             DashLeft = DashCooldown;
             DashesUsed++;
+            Emit(ActionKind.Dash, ActionResult.Unlocked, available, before: before);
+        }
+
+        // Targeting stays polarity-filtered. A nearer opposite-color wall does not block this cannon.
+        internal int CannonTarget(int cabin)
+        {
+            int bit = 1 << cabin, target = -1;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < Walls.Length; i++)
+            {
+                Wall wall = Walls[i];
+                if (wall.Open || (wall.Parts & bit) == 0) continue;
+                float distance = wall.Travel - Travel;
+                if (distance < -1f || distance > CannonRange) continue;
+                if (distance < nearest) { nearest = distance; target = i; }
+            }
+            return target;
         }
 
         private void Fire(Ball ball, int cabin)
         {
-            if (ball.Slot != SlotCannon || ball.Cooldown > 0f) return;
-            if (Energy < ShotCost) return;
+            int bit = 1 << cabin;
+            ActionResult result = ball.Slot != SlotCannon ? ActionResult.NotSeated :
+                ball.Cooldown > 0f ? ActionResult.Cooling :
+                Energy < ShotCost ? ActionResult.LowPower : ActionResult.Unlocked;
+            if (result != ActionResult.Unlocked)
+            {
+                Emit(ActionKind.Shot, result, bit);
+                return;
+            }
+            float before = Energy;
+            int index = CannonTarget(cabin);
             Energy -= ShotCost;
             ball.Cooldown = CannonCooldown;
             ShotsFired++;
-            LastFiredMask |= cabin == 0 ? 1 : 2;
-            int bit = cabin == 0 ? 1 : 2;
-            Wall target = null;
-            float nearest = float.MaxValue;
-            foreach (Wall wall in Walls)
+            LastFiredMask |= bit;
+            if (index < 0)
             {
-                if (wall.Open || (wall.Parts & bit) == 0) continue;
-                float distance = wall.Travel - Travel;
-                if (distance < -1f || distance > CannonRange) continue;
-                if (distance < nearest) { nearest = distance; target = wall; }
-            }
-            if (target == null || (target.Broken & bit) != 0) return;
-            if (target.Broken == 0)
-            {
-                target.Broken = bit;
-                target.FirstHit = Elapsed;
-                if (target.Broken == target.Parts) target.Open = true;
+                Emit(ActionKind.Shot, ActionResult.Miss, bit, before: before);
                 return;
             }
-            if (Elapsed - target.FirstHit <= DoubleWallWindow + .0001f)
+            Wall wall = Walls[index];
+            if ((wall.Broken & bit) != 0)
             {
-                target.Broken |= bit;
-                if (target.Broken == target.Parts) target.Open = true;
+                Emit(ActionKind.Shot, ActionResult.Duplicate, bit, index, wall.Broken, before);
+                return;
             }
+            if (wall.Broken == 0) wall.FirstHit = ActionTime;
+            wall.Broken |= bit;
+            wall.Owner |= bit;
+            wall.Open = wall.Broken == wall.Parts;
+            Emit(ActionKind.Shot, ActionResult.Hit, bit, index, wall.Broken, before);
+            if (wall.Open) Emit(ActionKind.Opened, ActionResult.Unlocked, wall.Owner, index, wall.Broken);
         }
 
         private void Fail(FaultKind kind, string message)

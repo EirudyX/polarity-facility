@@ -19,8 +19,6 @@ namespace PolarityFacility
         public static readonly Vector3 ReleasePad = new(1.87f,0,-3.92f);
         public static readonly Vector3 CabinetMouth = new(4.64f,.42f,3.64f);
         public static readonly Vector3 Register = new(8.98f,.63f,3.37f);
-        static string PlateKey => ProofIndex >= 0 ? "LastTrain.Test.Plate" : "LastTrain.Plate.1";
-        static string ClearKey => ProofIndex >= 0 ? "LastTrain.Test.Completed" : "LastTrain.Completed.1";
         public static bool HasPlate => PlayerPrefs.GetInt(PlateKey,0)==1;
         public static bool Completed => PlayerPrefs.GetInt(ClearKey,0)==1;
         public static int Count => (Collected?1:0)+(HasPlate?1:0)+(Stamped?1:0);

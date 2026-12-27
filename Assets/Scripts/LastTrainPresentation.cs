@@ -261,11 +261,11 @@ namespace PolarityFacility
                 GUI.matrix *= Matrix4x4.Translate(Vector3.down*346);
                 FacilityConsole.Panel(new Rect(37,383,376,209));
                 FacilityConsole.Trace(55,385,187,FacilityConsole.Cyan);
-                GUI.Label(new Rect(59,399,297,31),L("第 1 关    /    已通关","01    /    COMPLETE"),tiny);
+                GUI.Label(new Rect(59,399,297,31),L("第一关    /    01 已完成     Esc 返回","01 / 04    COMPLETE    Esc Menu"),tiny);
                 GUI.Label(new Rect(57,431,324,54),L("末班车","Last train"),title);
                 GUI.Label(new Rect(59,481,320,29),Inventory(font!=null),tiny);
-                if(FacilityConsole.Action(new Rect(57,527,182,46),L("返回选关","Levels"),"Enter",label,key,true))
-                    LevelNavigation.ReturnToLevels();
+                if(FacilityConsole.Action(new Rect(57,527,182,46),L("断层滑行","Next"),"Enter",label,key,true))
+                    LevelNavigation.ContinueFromTrain();
                 if(FacilityConsole.Action(new Rect(251,527,141,46),L("重玩","Retry"),"R",label,key,false))
                     Restart();
             }

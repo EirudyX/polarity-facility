@@ -4,8 +4,6 @@ namespace PolarityFacility
 {
     public sealed partial class LastTrain
     {
-        static string DepotKey=>ProofIndex>=0?"LastTrain.Test.Depot":"LastTrain.Depot.1";
-        static string SealKey=>ProofIndex>=0?"LastTrain.Test.Seal":"LastTrain.Seal.1";
         public static int Access=>Completed?Mathf.Clamp(PlayerPrefs.GetInt(DepotKey,1),1,4):0;
         public static bool Stamped=>PlayerPrefs.GetInt(SealKey)==1;
         internal static int startRoom;

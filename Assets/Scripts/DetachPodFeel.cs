@@ -9,22 +9,20 @@ namespace PolarityFacility
 
         private void Flash(Color color, float alpha)
         {
+            if (reducedMotion) return;
             flashColor = color;
             flashAlpha = Mathf.Max(flashAlpha, alpha);
         }
 
-        private void Shake(float amount) => camShake = Mathf.Max(camShake, amount);
+        private void Shake(float amount) { if (!reducedMotion) camShake = Mathf.Max(camShake, amount); }
 
         private void SyncFxBaseline()
         {
             fxInit = true;
-            fxTravel = course.Travel;
-            fxShots = course.ShotsFired;
             fxNear = course.NearMisses;
             fxBatteries = course.BatteriesTaken;
             fxDashes = course.DashesUsed;
             fxCracks = course.CracksSmashed;
-            fxFaults = course.Faults;
             fxCheckpoint = course.CheckpointIndex;
             fxSharp = course.SharpTurned;
             fxFinished = course.Finished;
@@ -33,16 +31,6 @@ namespace PolarityFacility
             {
                 fxSlots[i] = course.Balls[i].Slot;
                 fxCharges[i] = course.Balls[i].Charge;
-            }
-            for (int i = 0; i < fxWallOpen.Length; i++)
-            {
-                fxWallOpen[i] = false;
-                fxWallHalf[i] = false;
-            }
-            for (int i = 0; i < course.Walls.Length && i < fxWallOpen.Length; i++)
-            {
-                fxWallOpen[i] = course.Walls[i].Open;
-                fxWallHalf[i] = course.Walls[i].HalfOpen;
             }
         }
 
@@ -53,13 +41,15 @@ namespace PolarityFacility
                 SyncFxBaseline();
                 return;
             }
-            if (course.Travel < fxTravel - 1f || (course.Faults == 0 && fxFaults > 0))
+            if (course.EventCount == 1 && course.Events[0].Kind == DetachPodCourse.ActionKind.Respawn)
             {
-                respawnFade = 1f;
+                ResetActionPresentation();
+                respawnFade = reducedMotion ? 0f : .72f;
+                SyncAudioBaseline();
                 SyncFxBaseline();
+                Play(clipSnap, .32f, .76f);
                 return;
             }
-            fxTravel = course.Travel;
 
             // 槽位：吸附 / 脱槽 / 切极
             for (int cabin = 0; cabin < 2; cabin++)
@@ -91,82 +81,7 @@ namespace PolarityFacility
                 fxCharges[cabin] = ball.Charge;
             }
 
-            // 开火：按真实开火舱位（LastFiredMask）播炮口闪光 + 曳光 + 轻震；曳光只瞄 30m 内吃该极性的墙
-            int firedShots = course.ShotsFired - fxShots;
-            if (firedShots > 0)
-            {
-                for (int cabin = 0; cabin < 2; cabin++)
-                {
-                    if ((course.LastFiredMask & (cabin == 0 ? 1 : 2)) == 0) continue;
-                    DetachPodCourse.Ball shooter = course.Balls[cabin];
-                    float cx = cabin == 0 ? -DetachPodCourse.CabinOffset : DetachPodCourse.CabinOffset;
-                    Vector3 muzzle = ship.TransformPoint(new Vector3(cx + shooter.Position.x, .56f, DetachPodCourse.CannonSlot.y + .12f));
-                    Color c = cabin == 0 ? ZoneLightPos : ZoneLightNeg;
-                    FxFlash(muzzle + Vector3.forward * .35f, c, new Vector2(1.0f, 1.0f), .14f);
-                    FxRing(muzzle, c, .3f, 1.45f, .22f, true);
-                    int bit = cabin == 0 ? 1 : 2;
-                    DetachPodCourse.Wall target = null;
-                    foreach (DetachPodCourse.Wall wall in course.Walls)
-                    {
-                        if (wall.Open || (wall.Parts & bit) == 0 || wall.Travel < course.Travel + DetachPodCourse.ShipNose) continue;
-                        if (wall.Travel - course.Travel > DetachPodCourse.CannonRange) continue;
-                        if (target == null || wall.Travel < target.Travel) target = wall;
-                    }
-                    float endZ = target != null ? target.Travel - .38f : course.Travel + 13f;
-                    float endY = target != null ? ((target.Kind == DetachPodCourse.WallKind.FinalGate ? 4.3f : 2.9f) * .52f) : 1.15f;
-                    FxShotTracer(muzzle, new Vector3(target != null && target.Parts == 3 && cabin == 0 ? -3.4f : target != null && target.Parts == 3 ? 3.4f : muzzle.x * .45f, endY, endZ), c);
-                }
-                Shake(.17f);
-            }
-            fxShots = course.ShotsFired;
-
-            // 墙：破门 / 半开
-            for (int i = 0; i < course.Walls.Length && i < fxWallOpen.Length; i++)
-            {
-                DetachPodCourse.Wall wall = course.Walls[i];
-                bool final = wall.Kind == DetachPodCourse.WallKind.FinalGate;
-                float height = final ? 4.3f : 2.9f;
-                if (wall.Open && !fxWallOpen[i])
-                {
-                    Color c = wall.Parts == 1 ? new Color(1f, .42f, .46f) : wall.Parts == 2 ? new Color(.46f, .68f, 1f) : MintColor;
-                    Vector3 center = new Vector3(0f, height * .5f, wall.Travel - .45f);
-                    FxRing(center, c, 1.0f, final ? 7.6f : 5.0f, final ? .6f : .45f, true);
-                    FxFlash(center, new Color(1f, 1f, 1f, .9f), new Vector2(final ? 10f : 7.4f, final ? 5.2f : 3.4f), .16f);
-                    FxDebrisBurst(center, matFxShard, final ? 15 : 10, final ? 4.5f : 3.8f, Vector3.forward * .8f);
-                    FxDebrisBurst(center, wall.Parts == 1 ? matWallRed : matWallBlue, final ? 6 : 4, final ? 3.8f : 3.2f, Vector3.forward * .7f);
-                    if (wall.Parts == 3)
-                        FxDebrisBurst(center + Vector3.left * 2.4f, matWallRed, final ? 5 : 3, 3.2f, Vector3.forward * .5f);
-                    if (final)
-                    {
-                        FxDebrisBurst(center, matGold, 6, 4.8f, Vector3.forward * .8f);
-                        fovKick = Mathf.Max(fovKick, 1.2f);
-                        Shake(.95f);
-                        Flash(new Color(1f, .96f, .86f), .6f);
-                        hitStop = .11f;
-                    }
-                    else
-                    {
-                        fovKick = Mathf.Max(fovKick, .5f);
-                        Shake(.56f);
-                        Flash(c, .3f);
-                        hitStop = .07f;
-                    }
-                }
-                if (wall.HalfOpen && !fxWallHalf[i])
-                {
-                    int brokenPart = (wall.Broken & 1) != 0 ? 0 : 1;
-                    float side = brokenPart == 0 ? -3.2f : 3.2f;
-                    Color c = brokenPart == 0 ? new Color(1f, .45f, .5f) : new Color(.45f, .7f, 1f);
-                    FxFlash(new Vector3(side, height * .52f, wall.Travel - .45f), c,
-                        new Vector2(4.4f, height * .86f), .18f);
-                    FxDebrisBurst(new Vector3(side, height * .5f, wall.Travel - .3f),
-                        brokenPart == 0 ? matWallRed : matWallBlue, 5, 2.6f);
-                    FxPulse(new Vector3(side, .12f, wall.Travel - 1.2f), c, 2.4f, .3f);
-                    Shake(.22f);
-                }
-                fxWallOpen[i] = wall.Open;
-                fxWallHalf[i] = wall.HalfOpen;
-            }
+            ConsumeActionEvents();
 
             // 裂纹障碍撞碎
             if (course.CracksSmashed > fxCracks)
@@ -244,7 +159,6 @@ namespace PolarityFacility
                 hitStop = .08f;
             }
             fxFaulting = course.Fault != null;
-            fxFaults = course.Faults;
 
             if (course.Finished && !fxFinished)
             {

@@ -19,6 +19,11 @@ namespace PolarityFacility
         private Renderer[] checkpointStrips;
         private readonly Renderer[] gateFloorStrips = new Renderer[0];
         private Transform[,] wallParts;
+        private Transform[,] wallLockAnchors, lockBodies, lockChecks;
+        private Renderer[,] lockCores;
+        private Transform[] wallBars;
+        private Renderer[,] windowTicks;
+        private Light doubleBayBeacon;
         private Transform[] wallSeams;
         private Renderer[,] wallLamps;
         private Renderer finalBurst;
@@ -31,7 +36,7 @@ namespace PolarityFacility
         private void BuildRoute()
         {
             route = Child("Route", transform);
-            float length = DetachPodCourse.FinishTravel + 40f;
+            float length = DetachPodCourse.SharpTravel;
             float half = length * .5f;
 
             // 磁轨主梁 + 侧梁 + 下层弦杆
@@ -41,7 +46,7 @@ namespace PolarityFacility
             {
                 float len = Mathf.Min(10.44f, length - z);
                 Solid("Track plate", route, new Vector3(0f, -.62f, z + len * .5f), new Vector3(10.4f, .22f, Mathf.Max(.2f, len - .07f)),
-                    plateIndex % 2 == 0 ? matSteelDark : matHullDark, .08f);
+                    plateIndex % 2 == 0 ? matSteelDark : matHullDark, .08f).receiveShadows = true;
             }
             var hazardMat = SignalMat("hazard-band", new Color(1f, .58f, .16f), .72f);
             for (int side = -1; side <= 1; side += 2)
@@ -72,6 +77,7 @@ namespace PolarityFacility
                     new Vector3(.05f, .03f, length), matGold, .012f);
             }
             Solid("Rail edge gold", route, new Vector3(0f, 0f, 0f), new Vector3(.01f, .01f, .01f), matGold, .01f);
+            BuildBend(route);
 
             // 航道闸
             matCurtain = SignalMat("gate-curtain", new Color(1f, .55f, .3f), .5f, false, true);
@@ -100,7 +106,14 @@ namespace PolarityFacility
                         open ? coreCyan : coreGold);
                     if (open)
                     {
-                        FlatStrip("Open lane strip", portal, x, -1.1f, 1.1f, 2.4f, sigMint);
+                        float safe = DetachPodCourse.NearMissEdge * DetachPodCourse.LaneOffset;
+                        float edge = DetachPodCourse.GateTolerance * DetachPodCourse.LaneOffset;
+                        FlatStrip("Clear center", portal, x, -1.1f, 1.1f, safe * 2f, sigMint);
+                        foreach (int side in new[] { -1, 1 })
+                        {
+                            FlatStrip("Scrape band", portal, x + side * (safe + edge) * .5f, -1.1f, 1.1f, edge - safe, sigGold);
+                            FlatStrip("Gate limit", portal, x + side * edge, -1.2f, 1.2f, .11f, sigRed);
+                        }
                     }
                     else
                     {
@@ -117,6 +130,12 @@ namespace PolarityFacility
             // 墙 / 终点双色门
             int wallCount = DetachPodCourse.WallSpecs.Length;
             wallParts = new Transform[wallCount, 2];
+            wallLockAnchors = new Transform[wallCount, 2];
+            lockBodies = new Transform[wallCount, 2];
+            lockChecks = new Transform[wallCount, 2];
+            lockCores = new Renderer[wallCount, 2];
+            wallBars = new Transform[wallCount];
+            windowTicks = new Renderer[wallCount, 10];
             wallSeams = new Transform[wallCount];
             wallLamps = new Renderer[wallCount, 2];
             for (int i = 0; i < wallCount; i++)
@@ -126,7 +145,7 @@ namespace PolarityFacility
                 float height = final ? 4.3f : 2.9f;
                 float halfW = final ? 3.5f : 3.25f;
                 float thick = final ? .62f : .46f;
-                var wall = Child("Wall " + i, route);
+                var wall = Child("Wall " + i, final ? terminalRoute : route);
                 wall.localPosition = new Vector3(0f, 0f, spec.Travel);
                 for (int side = -1; side <= 1; side += 2)
                 {
@@ -137,7 +156,8 @@ namespace PolarityFacility
                     wallLamps[i, side == -1 ? 0 : 1] = Sphere("Wall status lamp", wall,
                         new Vector3(side * 7.05f, height + 1.02f, .1f), .17f, coreRed);
                 }
-                Solid("Wall lintel", wall, new Vector3(0f, height + .38f, .08f), new Vector3(14.9f, .5f, 1.0f), matSteelDark, .1f);
+                Solid("Wall lintel", wall, new Vector3(0f, height + .38f, .08f), new Vector3(14.9f, .5f, 1.0f),
+                    matSteelDark, .1f, shadows: spec.Parts == 3);
                 FlatStrip("Wall hazard band", wall, 0f, -1.75f, -1.05f, 11.6f, hazardMat);
                 FlatStrip("Wall hazard band thin", wall, 0f, -2.32f, -2.06f, 11.6f, hazardMat);
                 for (int part = 0; part < 2; part++)
@@ -158,18 +178,30 @@ namespace PolarityFacility
                     // 发光机关徽记：圆盘 + 极性符号
                     var emblem = Child("Emblem", partRoot);
                     emblem.localPosition = new Vector3(cx, height * .52f, -thick * .5f - .16f);
+                    lockBodies[i, part] = emblem;
+                    var impact = Child("Lock surface impact", partRoot);
+                    impact.localPosition = new Vector3(cx, height * .52f, -thick * .5f - 1.12f);
+                    wallLockAnchors[i, part] = impact;
                     Material core = part == 0 ? corePos : coreNeg;
                     Cyl("Emblem disc", emblem, Vector3.zero, .92f, .12f, matSpine, 2, null, 30);
-                    Sphere("Emblem core", emblem, new Vector3(0f, 0f, -.14f), .74f, core);
+                    lockCores[i, part] = Sphere("Emblem core", emblem, new Vector3(0f, 0f, -.14f), .68f, core);
                     if (part == 0)
                     {
-                        Solid("Emblem bar H", emblem, new Vector3(0f, 0f, -.58f), new Vector3(1.02f, .2f, .1f), coreWarm, .04f);
-                        Solid("Emblem bar V", emblem, new Vector3(0f, 0f, -.58f), new Vector3(.2f, 1.02f, .1f), coreWarm, .04f);
+                        Solid("Emblem bar H", emblem, new Vector3(0f, 0f, -.83f), new Vector3(1.02f, .17f, .07f), matSpine, .035f);
+                        Solid("Emblem bar V", emblem, new Vector3(0f, 0f, -.83f), new Vector3(.17f, 1.02f, .07f), matSpine, .035f);
                     }
                     else
                     {
-                        Solid("Emblem bar", emblem, new Vector3(0f, 0f, -.58f), new Vector3(1.02f, .2f, .1f), coreWarm, .04f);
+                        Solid("Emblem bar", emblem, new Vector3(0f, 0f, -.83f), new Vector3(1.02f, .17f, .07f), matSpine, .035f);
                     }
+                    var check = Child("Confirmed mechanical latch", partRoot);
+                    check.localPosition = impact.localPosition;
+                    lockChecks[i, part] = check;
+                    Solid("Latch recess", check, new Vector3(0f, 0f, .17f), new Vector3(1.30f, 1.30f, .12f), matSpine, .09f);
+                    Solid("Check short", check, new Vector3(-.20f, -.16f, .07f), new Vector3(.33f, .11f, .13f),
+                        coreCyan, .025f, Quaternion.Euler(0, 0, -42));
+                    Solid("Check long", check, new Vector3(.10f, -.07f, .07f), new Vector3(.63f, .105f, .13f),
+                        coreCyan, .025f, Quaternion.Euler(0, 0, 39));
                 }
                 if (spec.Parts == 3)
                 {
@@ -178,6 +210,22 @@ namespace PolarityFacility
                     wallSeams[i] = seam;
                     Solid("Seam lock", seam, new Vector3(0f, height * .5f, -.3f), new Vector3(.2f, height * .9f, .2f), matGold, .04f);
                     Sphere("Seam core", seam, new Vector3(0f, height * .52f, -.44f), .26f, coreWarm);
+                    var barrier = Child("Full-span closed barrier", wall);
+                    wallBars[i] = barrier;
+                    for (int rail = 0; rail < 3; rail++)
+                        Solid("Compression bar", barrier, new Vector3(0, .52f + rail * height * .34f, .28f),
+                            new Vector3(14.2f, .47f, .58f), matWallFrame, .07f, shadows: true);
+                    for (int pillar = -5; pillar <= 5; pillar++)
+                        Solid("Pressure grille", barrier, new Vector3(pillar * 1.19f, height * .41f, .37f),
+                            new Vector3(.23f, height * .85f, .34f), matSpine, .027f);
+                    for (int tick = 0; tick < 10; tick++)
+                        windowTicks[i, tick] = Solid("Lock window segment", seam,
+                            new Vector3((tick - 4.5f) * .34f, height + .13f, -.51f), new Vector3(.27f, .12f, .07f),
+                            coreWarm, .014f);
+                    foreach (int side in new[] { -1, 1 })
+                        Solid("Lock feed to seam", seam, new Vector3(side * 1.59f, height * .36f, -.68f),
+                            new Vector3(2.8f, .09f, .09f), matGold, .014f, Quaternion.Euler(0, 0, 3f * side));
+                    if (Mathf.Abs(spec.Travel - 600f) < .01f) BuildDoubleBayReveal(wall);
                 }
                 if (final)
                 {
@@ -243,54 +291,84 @@ namespace PolarityFacility
             for (int i = 0; i < DetachPodCourse.ChargeWindows.Length; i++)
             {
                 float z = DetachPodCourse.ChargeWindows[i];
+                float lampX = z >= DetachPodCourse.DoubleSectionStart && z < DetachPodCourse.DoubleSectionEnd ? -5.8f : 0f;
                 chargeMats[i] = new Material(shaftLightShader != null ? shaftLightShader : Shader.Find("Standard"))
                 {
                     color = new Color(1f, .84f, .58f, .09f)
                 };
+                Own(chargeMats[i]);
                 chargePads[i] = Sheet("Charge pool", route, new Vector3(0f, -.44f, z), new Vector2(7.8f, 8.6f), chargeMats[i],
                     Quaternion.Euler(90f, 0f, 0f));
-                chargeShafts[i] = Sheet("Charge shaft", route, new Vector3(0f, 3.4f, z), new Vector2(4.6f, 4.4f), shaftWarm);
-                Cyl("Lamp rod", route, new Vector3(0f, 7.8f, z), .04f, 4.8f, matSpine, 0, null, 12);
-                Solid("Lamp housing", route, new Vector3(0f, 5.2f, z), new Vector3(1.0f, .22f, .5f), matSpine, .07f);
-                Solid("Lamp trim", route, new Vector3(0f, 5.33f, z), new Vector3(1.12f, .05f, .6f), matGold, .02f);
-                chargeLamps[i] = Sphere("Lamp bulb", route, new Vector3(0f, 5.03f, z), .14f, coreWarm);
-                Solid("Lamp halo", route, new Vector3(0f, 5.07f, z), new Vector3(.62f, .035f, .3f), coreWarm, .02f);
+                chargeShafts[i] = Sheet("Charge shaft", route, new Vector3(lampX, 3.4f, z), new Vector2(4.6f, 4.4f), shaftWarm);
+                if (lampX == 0f) Cyl("Lamp rod", route, new Vector3(0f, 7.8f, z), .04f, 4.8f, matSpine, 0, null, 12);
+                else Solid("Side lamp bracket", route, new Vector3(-6.5f, 5.38f, z), new Vector3(1.65f, .14f, .24f), matSteel, .025f);
+                Solid("Lamp housing", route, new Vector3(lampX, 5.2f, z), new Vector3(1.0f, .22f, .5f), matSpine, .07f);
+                Solid("Lamp trim", route, new Vector3(lampX, 5.33f, z), new Vector3(1.12f, .05f, .6f), matGold, .02f);
+                chargeLamps[i] = Sphere("Lamp bulb", route, new Vector3(lampX, 5.03f, z), .14f, coreWarm);
+                Solid("Lamp halo", route, new Vector3(lampX, 5.07f, z), new Vector3(.62f, .035f, .3f), coreWarm, .02f);
             }
 
+            BuildLandmarks();
+
             // 底台 / 接收台落地区
-            Cyl("Landing pad", route, new Vector3(0f, -.52f, DetachPodCourse.FinishTravel + 5f), 4.05f, .16f, matSteelDark, 0, null, 40);
-            Cyl("Landing hub", route, new Vector3(0f, -.4f, DetachPodCourse.FinishTravel + 5f), 1.25f, .07f, matSteel, 0, null, 30);
-            Sheet("Landing gold ring", route, new Vector3(0f, -.44f, DetachPodCourse.FinishTravel + 5f), new Vector2(6.9f, 6.9f),
+            Cyl("Landing pad", terminalRoute, new Vector3(0f, -.52f, PadCenter), 4.45f, .16f, matSteelDark, 0, null, 40);
+            Cyl("Landing hub", terminalRoute, new Vector3(0f, -.4f, PadCenter), 1.25f, .07f, matSteel, 0, null, 30);
+            Sheet("Landing gold ring", terminalRoute, new Vector3(0f, -.44f, PadCenter), new Vector2(6.9f, 6.9f),
                 SignalRingMat("landing-gold", GoldColor, .72f), Quaternion.Euler(90f, 0f, 0f));
-            Sheet("Landing gold ring inner", route, new Vector3(0f, -.445f, DetachPodCourse.FinishTravel + 5f), new Vector2(3.5f, 3.5f),
+            Sheet("Landing gold ring inner", terminalRoute, new Vector3(0f, -.445f, PadCenter), new Vector2(3.5f, 3.5f),
                 SignalRingMat("landing-inner", GoldColor, .5f), Quaternion.Euler(90f, 0f, 0f));
-            finishRing = Sheet("Finish ring", route, new Vector3(0f, -.36f, DetachPodCourse.FinishTravel + 5f),
+            finishRing = Sheet("Finish ring", terminalRoute, new Vector3(0f, -.36f, PadCenter),
                 new Vector2(6.6f, 6.6f), SignalRingMat("finish-ring", MintColor, .42f), Quaternion.Euler(90f, 0f, 0f));
-            FlatStrip("Finish gate line", route, 0f, DetachPodCourse.FinishTravel - .45f, DetachPodCourse.FinishTravel + .45f, 7.6f,
+            FlatStrip("Finish gate line", terminalRoute, 0f, DetachPodCourse.FinishTravel - .65f, DetachPodCourse.FinishTravel - .47f, 7.6f,
                 SignalMat("finish-line", MintColor, .34f));
             for (int side = -1; side <= 1; side += 2)
             {
-                Solid("Landing beacon", route, new Vector3(side * 5.9f, 2.4f, DetachPodCourse.FinishTravel + 5f),
+                Solid("Landing beacon", terminalRoute, new Vector3(side * 5.9f, 2.4f, PadCenter),
                     new Vector3(.55f, 5.2f, .55f), matSteelDark, .1f);
-                Sphere("Landing beacon lamp", route, new Vector3(side * 5.9f, 5.12f, DetachPodCourse.FinishTravel + 5f), .2f, coreWarm);
-                Sheet("Landing beacon shaft", route, new Vector3(side * 5.9f, 2.2f, DetachPodCourse.FinishTravel + 5f),
+                Sphere("Landing beacon lamp", terminalRoute, new Vector3(side * 5.9f, 5.12f, PadCenter), .2f, coreWarm);
+                Sheet("Landing beacon shaft", terminalRoute, new Vector3(side * 5.9f, 2.2f, PadCenter),
                     new Vector2(3.4f, 4.8f), ShaftMat("shaft-warm", new Color(.96f, .82f, .58f, .09f)));
             }
-            Solid("Receiver arch beam", route, new Vector3(0f, 6.0f, DetachPodCourse.FinishTravel + 16f),
+            Solid("Receiver arch beam", terminalRoute, new Vector3(0f, 6.0f, DetachPodCourse.FinishTravel + 16f),
                 new Vector3(14.2f, .6f, 1.0f), matSteelDark, .12f);
             for (int side = -1; side <= 1; side += 2)
-                Solid("Receiver arch leg", route, new Vector3(side * 6.9f, 3.0f, DetachPodCourse.FinishTravel + 16f),
+                Solid("Receiver arch leg", terminalRoute, new Vector3(side * 6.9f, 3.0f, DetachPodCourse.FinishTravel + 16f),
                     new Vector3(.8f, 6.4f, 1.0f), matSteelDark, .12f);
             for (int i = -2; i <= 2; i++)
-                Sphere("Receiver arch lamp", route, new Vector3(i * 2.4f, 5.62f, DetachPodCourse.FinishTravel + 15.6f), .15f, coreWarm);
+                Sphere("Receiver arch lamp", terminalRoute, new Vector3(i * 2.4f, 5.62f, DetachPodCourse.FinishTravel + 15.6f), .15f, coreWarm);
+        }
+
+        private void BuildDoubleBayReveal(Transform frame)
+        {
+            var bay = Child("Door reveal", frame);
+            bay.localPosition = new Vector3(0, 0, 10.5f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Solid("Reveal buttress", bay, new Vector3(side * 6.55f, 4f, 0), new Vector3(1.1f, 8.9f, 1.5f),
+                    matSteelDark, .16f, shadows: true);
+                for (int cell = 0; cell < 4; cell++)
+                    Solid("Warm window behind wall", bay, new Vector3(side * 6.01f, 2.4f + cell * 1.3f, -.79f),
+                        new Vector3(.42f, .78f, .08f), coreWarm, .037f);
+            }
+            Solid("Reveal header", bay, new Vector3(0, 8f, 0), new Vector3(13.2f, .72f, 1.35f), matSpine, .12f);
+            var lamp = Child("Light from open bay", frame);
+            lamp.localPosition = new Vector3(0, 4.8f, 6.7f);
+            lamp.localRotation = Quaternion.LookRotation(new Vector3(0, -.57f, -1));
+            doubleBayBeacon = lamp.gameObject.AddComponent<Light>();
+            doubleBayBeacon.type = LightType.Spot;
+            doubleBayBeacon.color = new Color(1f, .78f, .47f);
+            doubleBayBeacon.intensity = 2.5f;
+            doubleBayBeacon.spotAngle = 108f;
+            doubleBayBeacon.range = 26f;
+            doubleBayBeacon.enabled = false;
         }
 
         // ── 场景：塔柱、吊臂灯、远景竖井、管线桥、电缆 ─────────────────
         private void BuildScenery()
         {
             scenery = Child("Scenery", transform);
-            var cableMat = new Material(glowShader != null ? glowShader : (signalShader != null ? signalShader : Shader.Find("Standard")));
-            float length = DetachPodCourse.FinishTravel + 40f;
+            var cableMat = Own(new Material(glowShader != null ? glowShader : (signalShader != null ? signalShader : Shader.Find("Standard"))));
+            float length = DetachPodCourse.SharpTravel - 18f;
             Vector3[] prevTop = null;
             int pylonIndex = 0;
             for (float z = 26f; z < length; z += 52f, pylonIndex++)
@@ -430,7 +508,7 @@ namespace PolarityFacility
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
-            var mesh = new Mesh { name = "FlatStrip" };
+            var mesh = Own(new Mesh { name = "FlatStrip" });
             float x0 = x - width * .5f, x1 = x + width * .5f;
             mesh.SetVertices(new List<Vector3>
             {
@@ -454,15 +532,12 @@ namespace PolarityFacility
         // ── 每帧更新：槽位状态 / 墙 / 闸 / 裂纹 / 电池 / 充电窗 / 风扇 ────
         private void UpdateWorld(float realDt)
         {
-            var ringIdle = new[] { SignalRingMat("slotring-idle-cyan", ChargeColor, .38f), SignalRingMat("slotring-idle-gold", SteerColor, .38f),
-                SignalRingMat("slotring-idle-violet", CannonColor, .38f) };
-            var ringLive = new[] { SignalRingMat("slotring-live-cyan", ChargeColor, .98f), SignalRingMat("slotring-live-gold", SteerColor, .98f),
-                SignalRingMat("slotring-live-violet", CannonColor, .98f) };
             var ringWarn = SignalRingMat("slotring-warn", WarnColor, .98f);
             var ringSharp = SignalRingMat("slotring-sharp", MintColor, .98f);
             for (int cabin = 0; cabin < 2; cabin++)
             {
                 DetachPodCourse.Ball ball = course.Balls[cabin];
+                UpdateSlotClamps(cabin, ball);
                 for (int slot = 0; slot < 3; slot++)
                 {
                     bool occupied = ball.Slot == slot;
@@ -492,15 +567,28 @@ namespace PolarityFacility
                     Transform partRoot = wallParts[i, part];
                     if (partRoot == null) continue;
                     int bit = part == 0 ? 1 : 2;
-                    bool visible = !wall.Open && (wall.Broken & bit) == 0;
-                    partRoot.gameObject.SetActive(visible);
+                    bool broken = !wall.Open && (wall.Broken & bit) != 0;
+                    partRoot.gameObject.SetActive(!wall.Open);
+                    lockBodies[i, part].gameObject.SetActive(!broken && !wall.Open);
+                    lockChecks[i, part].gameObject.SetActive(broken);
+                    bool locked = course.CannonTarget(part) == i && course.Balls[part].Slot == DetachPodCourse.SlotCannon;
+                    if (lockCores[i, part] != null)
+                        lockCores[i, part].sharedMaterial = locked ? part == 0 ? corePos : coreNeg : matSteelDark;
                 }
+                if (wallBars[i] != null) wallBars[i].gameObject.SetActive(!wall.Open);
+                int lit = Mathf.CeilToInt(wall.WindowLeft(course.ActionTime) / DetachPodCourse.DoubleWallWindow * 10);
+                for (int tick = 0; tick < 10; tick++)
+                    if (windowTicks[i, tick] != null)
+                        windowTicks[i, tick].enabled = wall.HalfOpen && tick < lit;
                 if (wallSeams[i] != null) wallSeams[i].gameObject.SetActive(!wall.Open);
                 Material lampMat = wall.Open ? coreCyan : wall.HalfOpen ? coreWarm : coreRed;
                 for (int s = 0; s < 2; s++)
                     if (wallLamps[i, s] != null) wallLamps[i, s].sharedMaterial = lampMat;
             }
+            if (doubleBayBeacon != null)
+                doubleBayBeacon.enabled = course.Walls[4].Open && course.Travel > 565 && course.Travel < 635;
             if (finalBurst != null) finalBurst.enabled = course.Walls[course.Walls.Length - 1].Open;
+            UpdateLandmarks();
 
             // 裂纹 / 电池
             for (int i = 0; i < course.Cracks.Length; i++)
