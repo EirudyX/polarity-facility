@@ -20,9 +20,18 @@ namespace PolarityFacility
             EditorSceneManager.OpenScene(MenuScenePath);
         }
 
+        [MenuItem("Tools/Polarity Facility/Build Local Campaign for Windows")]
+        public static void BuildLocalCampaign()
+        {
+            DetachPodRun.VerifyDetachPod();
+            CollapseRun.VerifyCollapse();
+            BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-LocalCampaign");
+        }
+
         private static string[] RebuildFoundryDemos() => new[]
         {
-            MenuScenePath, StationForBuild(), GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
+            MenuScenePath, StationForBuild(), DetachPodBuilder.ScenePath, "Assets/Scenes/CollapseRun.unity",
+            GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
             GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath),
             GenerateFoundryScene(ElasticScenePath), GenerateFoundryScene(RampScenePath), GenerateFoundryScene(FieldScenePath)
         };

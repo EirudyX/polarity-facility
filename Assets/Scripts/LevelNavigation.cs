@@ -140,6 +140,8 @@ namespace PolarityFacility
         private IEnumerator Start()
         {
             string[] args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-detachProof") >= 0 && OpenImported(DetachPodRun.SceneName)) yield break;
+            if (Array.IndexOf(args, "-collapseProof") >= 0 && OpenImported(CollapseRun.SceneName)) yield break;
             if (Array.IndexOf(args, "-lastTrainProof") >= 0)
             {
                 if (checkingTrain && LastTrain.ReplayCheck)
@@ -255,6 +257,13 @@ namespace PolarityFacility
             selected = previousSelection = lastDemoIndex;
         }
 
+        private static bool OpenImported(string scene)
+        {
+            if (!Application.CanStreamedLevelBeLoaded(scene)) return false;
+            SceneManager.LoadScene(scene);
+            return true;
+        }
+
         private bool confirmReset;
         private float resetNotice;
 
@@ -294,6 +303,8 @@ namespace PolarityFacility
                 if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Alpha1))
                     OpenTrain();
                 else if (Input.GetKeyDown(KeyCode.Alpha2) && LastTrain.Completed) OpenTrain(true);
+                else if (Input.GetKeyDown(KeyCode.P)) OpenImported(DetachPodRun.SceneName);
+                else if (Input.GetKeyDown(KeyCode.L)) OpenImported(CollapseRun.SceneName);
                 else if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
                 else for(int i=1;i<=LastTrain.Access;i++)
                     if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha2+i))) OpenTrain(false,i);
@@ -405,26 +416,32 @@ namespace PolarityFacility
             GUI.Label(new Rect(68, 46, 293, 27), "POLARITY FACILITY", accent);
             FacilityConsole.Fill(new Rect(50, 84, 311, 1), FacilityConsole.Line);
 
-            GUI.Label(new Rect(47, 140, 484, 102), Local("极性失控", "Polarity Facility"), title);
-            GUI.Label(new Rect(52, 242, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
-            FacilityConsole.Trace(52, 299, 48, FacilityConsole.Cyan);
-            if (FacilityConsole.Action(new Rect(50, 322, 320, 64),
+            GUI.Label(new Rect(47, 87, 484, 102), Local("极性失控", "Polarity Facility"), title);
+            GUI.Label(new Rect(52, 181, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
+            FacilityConsole.Trace(52, 225, 48, FacilityConsole.Cyan);
+            if (FacilityConsole.Action(new Rect(50, 243, 320, 58),
                     Local("第 1 关    末班车", "01    Last train"), "Enter", button, centered, true))
                 OpenTrain();
-            FacilityConsole.Light(58, 410, LastTrain.Count > 0 ? FacilityConsole.Amber : FacilityConsole.Line);
-            GUI.Label(new Rect(74, 399, 316, 26), LastTrain.Inventory(menuFont != null), small);
+            FacilityConsole.Light(58, 322, LastTrain.Count > 0 ? FacilityConsole.Amber : FacilityConsole.Line);
+            GUI.Label(new Rect(74, 311, 316, 26), LastTrain.Inventory(menuFont != null), small);
             if (LastTrain.Completed)
             {
                 string[] stops={Local("横移车间","Transfer"),Local("称重桥","Weighbridge"),Local("退信局","Mailroom"),Local("弧轨井","Arc lift"),Local("信号楼","Signals")};
                 for(int i=0;i<=LastTrain.Access;i++)
-                    if(FacilityConsole.Action(new Rect(50+i%2*164,427+i/2*35,156,32),stops[i],(i+2).ToString(),small,centered,false))
+                    if(FacilityConsole.Action(new Rect(50+i%2*164,342+i/2*35,156,32),stops[i],(i+2).ToString(),small,centered,false))
                         OpenTrain(i==0,i);
             }
             else
             {
-                FacilityConsole.Panel(new Rect(50, 441, 320, 44), true);
-                GUI.Label(new Rect(66, 441, 285, 44), Local("横移车间出站后开放分段重玩", "Finish transfer to unlock replay"), small);
+                FacilityConsole.Panel(new Rect(50, 358, 320, 44), true);
+                GUI.Label(new Rect(66, 358, 285, 44), Local("横移车间出站后开放分段重玩", "Finish transfer to unlock replay"), small);
             }
+            if (FacilityConsole.Action(new Rect(50, 460, 320, 58),
+                    Local("第 2 关    脱轨舱", "02    Detach Pod"), "P", button, centered, true))
+                OpenImported(DetachPodRun.SceneName);
+            if (FacilityConsole.Action(new Rect(648, 539, 213, 46),
+                    Local("附加试玩    坍塌", "Extra   Collapse"), "L", detail, centered, false))
+                OpenImported(CollapseRun.SceneName);
             if (FacilityConsole.Action(new Rect(50, 540, 320, 48), Local("进入功能演示", "Feature demos"),
                     "D", button, centered, false))
                 ShowDemoList();
