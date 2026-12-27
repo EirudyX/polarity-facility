@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="590" viewBox="0 0 1440 590" role="img" aria-labelledby="t d">
+<title id="t">南站翻面剖面</title><desc id="d">沿水平轴看，A、B 在踏板两侧到达轴心，两端锁舌退出，翻面时外环被链轮带动。B 到上侧，A 到下侧。</desc>
+<defs>
+<linearGradient id="bg" x2="0" y2="1"><stop stop-color="#152d47"/><stop offset="1" stop-color="#071525"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#93c1ed" opacity=".08"/></pattern>
+<marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7" fill="#ffc475"/></marker>
+<g id="A"><circle r="22" fill="#ec416b" stroke="#ffc3cb" stroke-width="3"/><text y="7" text-anchor="middle" fill="#fff" font-size="21" font-weight="700">A</text></g>
+<g id="B"><circle r="22" fill="#2580f6" stroke="#badeff" stroke-width="3"/><text y="7" text-anchor="middle" fill="#fff" font-size="21" font-weight="700">B</text></g>
+<g id="board">
+<rect x="-151" y="-18" width="302" height="36" rx="6" fill="#456485" stroke="#9cb3c9"/>
+<path d="M-145 -15H145" stroke="#74e8ff" stroke-width="5"/><path d="M-145 15H145" stroke="#ffbd66" stroke-width="5"/>
+<path d="M-141 0H141" stroke="#92aac3" stroke-width="6" stroke-dasharray="4 16"/>
+<circle r="19" fill="#0a1c2e" stroke="#9cbbd7" stroke-width="3"/><circle r="8" fill="#ffcc79"/>
+</g>
+<g id="frame">
+<rect x="-210" y="-8" width="48" height="160" fill="#172e45"/><rect x="162" y="-8" width="48" height="160" fill="#172e45"/>
+<path d="M-210 -14H-164V32H-210M210 -14H164V32H210" fill="#345777" stroke="#8aacc5" stroke-width="2"/>
+<path d="M-210 161H210" stroke="#4c92ba" stroke-width="2"/><path d="M-210 163H210V181H-210" fill="#285678" opacity=".5"/>
+<path d="M-210 169H210" stroke="#80c6d1" opacity=".5" stroke-dasharray="14 11 23 19"/>
+</g>
+</defs>
+<g font-family="Microsoft YaHei, sans-serif">
+<rect width="1440" height="590" fill="#071523"/>
+<text x="30" y="48" font-size="26" letter-spacing="2" font-weight="700" fill="#e3f5ff">南站翻面　/　沿东西轴看向站台</text>
+<text x="1406" y="46" text-anchor="end" font-size="17" fill="#9bbad1">青色　01 面　　　金色　02 面　　　·　　　示意图，未按比例</text>
+<g transform="translate(250 282)">
+<rect x="-219" y="-201" width="438" height="393" rx="12" fill="url(#bg)" stroke="#36536e"/>
+<rect x="-219" y="-200" width="438" height="390" rx="12" fill="url(#grid)"/>
+<use href="#frame"/>
+<use href="#board"/><use href="#A" x="-110" y="-42"/><use href="#B" x="111" y="42"/><path d="M-74 -42H-16M75 42H16" stroke="#ffc475" stroke-width="3" marker-end="url(#arrow)"/><path d="M-188 0H-147M188 0H147" stroke="#eaa94b" stroke-width="12"/><text x="90" y="-37" fill="#7fe4fe" font-size="19">01</text><text x="-120" y="53" fill="#ffbf77" font-size="19">02</text>
+<text x="0" y="-165" font-size="20" font-weight="700" fill="#d5edff" text-anchor="middle">01　隔板会合</text>
+<text x="0" y="233" text-anchor="middle" font-size="18" fill="#bed1e3">外环背头朝南，啮合链轮。</text>
+<text x="0" y="264" text-anchor="middle" font-size="18" fill="#8eafc9">两球异极，一上一下移到同一位置。</text>
+</g><g transform="translate(720 282)">
+<rect x="-219" y="-201" width="438" height="393" rx="12" fill="url(#bg)" stroke="#36536e"/>
+<rect x="-219" y="-200" width="438" height="390" rx="12" fill="url(#grid)"/>
+<use href="#frame"/>
+<circle r="153" stroke="#7192ae" fill="none" stroke-dasharray="6 8"/><use href="#board" transform="rotate(48)"/><use href="#A" x="31" y="-28"/><use href="#B" x="-31" y="28"/><ellipse rx="31" ry="74" transform="rotate(48)" fill="none" stroke="#addef9" stroke-width="2"/><path d="M0 -132A132 132 0 0 1 132 0M0 132A132 132 0 0 1 -132 0" stroke="#ffc475" fill="none" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="0" y="-165" font-size="20" font-weight="700" fill="#d5edff" text-anchor="middle">02　护笼锁定，整板翻转</text>
+<text x="0" y="233" text-anchor="middle" font-size="18" fill="#bed1e3">两端退闩，沿轴转动 180°。</text>
+<text x="0" y="264" text-anchor="middle" font-size="18" fill="#8eafc9">外环被单独带动，中环、内环不动。</text>
+</g><g transform="translate(1190 282)">
+<rect x="-219" y="-201" width="438" height="393" rx="12" fill="url(#bg)" stroke="#36536e"/>
+<rect x="-219" y="-200" width="438" height="390" rx="12" fill="url(#grid)"/>
+<use href="#frame"/>
+<use href="#board" transform="rotate(180)"/><use href="#B" y="-42"/><use href="#A" y="42"/><path d="M-188 0H-147M188 0H147" stroke="#eaa94b" stroke-width="12"/><path d="M34 -42H113M-34 42H-113" stroke="#ffc475" stroke-width="3" marker-end="url(#arrow)"/><text x="-125" y="-36" fill="#ffbf77" font-size="19">02</text><text x="95" y="53" fill="#7fe4fe" font-size="19">01</text>
+<text x="0" y="-165" font-size="20" font-weight="700" fill="#d5edff" text-anchor="middle">03　站台换面，双球换层</text>
+<text x="0" y="233" text-anchor="middle" font-size="18" fill="#bed1e3">固定墩重新落闩，02 朝上。</text>
+<text x="0" y="264" text-anchor="middle" font-size="18" fill="#8eafc9">上、下出口都通向固定环廊。</text>
+</g>
+</g></svg>

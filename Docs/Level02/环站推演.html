@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>背面的站台 · 极性失控 02 | 环站推演</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#06111e;color:#e4f3ff;font:15px/1.65 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;--ink:#879eb7;--ice:#79eaff;--gold:#ffc67b;--edge:#213a52}
+main{max-width:1730px;margin:auto;padding:0 3vw 18px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #33516c;border-radius:5px;background:#10243a;padding:7px 13px;line-height:1.55}
+button:hover:not(:disabled){background:#203d55;border-color:var(--ice);color:#fff}
+button:disabled{cursor:default;opacity:.45}button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+header,#heading,.bar,.tools,.tally,.row,.track,.footer,.stepper{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:22px 0 20px}.brand{display:flex;align-items:center;gap:17px}.icon{width:55px;height:55px}
+h1,h2,p{margin:0}h1{font-weight:650;font-size:clamp(24px,2.1vw,36px);line-height:1.3;letter-spacing:.08em}
+.kicker,small,.tag,.counter{font:600 12px/1.7 Consolas,monospace;color:var(--ice);letter-spacing:.14em}
+.kicker{margin-bottom:3px}.tag{color:var(--ink);letter-spacing:.08em}
+#heading{gap:22px}a{color:#9ad7ed;text-decoration:none}a:hover{text-decoration:underline}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(358px,27vw,430px);gap:16px}
+.map,aside,.bar{border:1px solid var(--edge);background:#0a1929;border-radius:10px;overflow:hidden}
+.map{display:flex;flex-direction:column;position:relative;background:radial-gradient(ellipse at 48% 43%,#14314b 0%,#081727 65%,#071422)}
+.tools{padding:14px 18px 0;z-index:1}.tools button{font-size:13px;padding:5px 12px}.active{background:#163b4e!important;color:var(--ice);border-color:#4097b0!important}
+#drawing{flex:1;display:grid;place-items:center;min-width:0}
+svg{display:block;width:100%}#world{max-height:max(640px,75vh);overflow:visible}svg text{user-select:none;pointer-events:none;font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+svg .link{cursor:pointer}.link:hover .plate,.link:focus .plate{stroke:#fff;stroke-width:2.5}
+.track{font-size:13px;color:#9cb5cb;justify-content:center;flex-wrap:wrap;column-gap:20px;row-gap:6px;padding:12px 10px;border-top:1px solid var(--edge);background:#0b1a2c}
+.track span{white-space:nowrap}.track i{display:inline-block;width:17px;height:3px;vertical-align:middle;margin-right:7px}
+aside{display:flex;flex-direction:column;background:#0d1c2e}
+section{padding:19px 22px}section+section{border-top:1px solid var(--edge)}
+section.info{flex:1;display:flex;flex-direction:column;gap:11px;background:linear-gradient(145deg,#132942,#0b1929 70%)}
+h2{font-size:24px;line-height:1.4;font-weight:650}p{color:#afc4d9;font-size:14px}
+#status{font-size:12px;color:var(--gold);white-space:nowrap}#explain{margin-top:2px;min-height:45px}
+.duo{display:grid;grid-template-columns:auto minmax(0,1fr);font-size:14px;column-gap:10px;row-gap:7px;align-items:start}
+.duo b{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#551e37;color:#ffa8b2;font:700 14px Consolas;margin-top:2px}
+.duo b:nth-of-type(2){color:#a4daff;background:#1a4272}
+#goal{padding:10px 12px;border-left:2px solid #5dd8ed;background:#0c2435;color:#c1e9f7;font-size:13px;line-height:1.65}
+#action{width:100%;margin-top:auto;background:#87ebff;color:#072436;font-weight:700;border-color:transparent;padding:10px}
+#action:not(:disabled):hover{background:#b8f4ff;color:#092c3e}
+.tally{font-size:14px;font-weight:600}.tally small{color:#94abc4;font-weight:400;letter-spacing:.02em}.counter{color:var(--gold)}
+#gears{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.dial{background:#081522;border:1px solid #243e55;display:flex;gap:6px;padding:10px 3px;justify-content:center;align-items:center;border-radius:5px;font-size:13px}
+.dial strong{display:block;font-size:16px}.dial em{font:30px/1.2 Consolas;font-style:normal}.dial.locked{filter:grayscale(.75);opacity:.58}
+#turns{display:grid;grid-template-columns:repeat(2,1fr);gap:6px 8px}#turns button{font-size:13px;white-space:nowrap;padding:7px 1px}
+.note{font-size:12px;margin-top:11px;color:#9cb5cb;min-height:40px}
+.bar{margin-top:15px;padding:15px 19px;gap:20px;flex-wrap:wrap}
+.bar .tag{display:block}.bar button{font-size:14px}.stepper{gap:8px}.stepper button:last-child{border-color:#347998;color:var(--ice)}
+#feedback{flex:1;min-width:260px;color:#bfd5e9;font-size:14px}
+.footer{font-size:12px;color:#7891ac;padding-top:11px}
+@media(max-width:1100px){main{padding:0 13px 14px}.layout{grid-template-columns:minmax(0,1fr) 340px;gap:10px}section{padding:14px}.tools{padding:12px 12px 0}.tools .tag{font-size:11px}#heading .tag{display:none}}
+@media(max-width:900px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr}section+section{border:0;border-left:1px solid var(--edge)}#world{max-height:66vh}.bar{gap:12px}.footer{flex-wrap:wrap}.track{font-size:12px;column-gap:10px}}
+@media(max-width:660px){header{padding:15px 0}.icon{width:37px;height:37px}.brand{gap:9px}.kicker{font-size:10px}.tools .tag,#heading a,.footer span:last-child{display:none}.tools{justify-content:center}aside{display:flex}section+section{border-top:1px solid var(--edge)}.track{font-size:11px}.bar{padding:12px}.stepper{width:100%;justify-content:flex-start}.stepper button{flex:1}#feedback{font-size:13px}button{font-size:13px}#gears{margin-top:9px}h2{font-size:21px}}
+@media(min-width:901px) and (max-height:1100px){
+header{padding:12px 0}.bar{margin-top:10px;padding:9px 14px;gap:13px}.icon{width:46px;height:46px}h1{font-size:26px}.tools{padding:9px 13px 0}#world{max-height:calc(100vh - 278px);min-height:447px}
+section{padding:12px 16px}section.info{gap:7px}#gears{margin:7px 0}.dial{padding:4px 3px}
+#turns button{padding:5px 0}#turns{gap:5px}.note{margin-top:6px;min-height:36px}.footer{padding-top:6px}.track{padding:8px}#action{padding:7px}#goal{padding:6px 9px}
+}
+@media(min-width:901px) and (max-height:810px){
+main{padding:0 2vw 5px}header{padding:8px 0}.brand{gap:10px}h1{font-size:22px}.icon{width:39px;height:39px}#heading .tag{display:none}
+section{padding:9px 13px}section.info{gap:5px}#explain,.duo{font-size:13px;line-height:1.5}#explain{min-height:35px}.duo{row-gap:4px}h2{font-size:20px}
+#goal,.note{font-size:12px;line-height:1.4}.dial strong{font-size:14px}.dial{padding:1px}.note{min-height:31px}
+.track{padding:6px}.bar{padding:6px 10px}.bar button{padding:6px 10px}#turns button{padding:4px 0}.kicker,.tag,.counter{font-size:11px}.footer{padding-top:4px}#world{min-height:400px;max-height:calc(100vh - 251px)}
+}
+</style></head><body><main>
+<header>
+<div class="brand"><svg class="icon" viewBox="0 0 64 64" fill="none">
+<path d="M32 3A29 29 0 1 1 3 32" stroke="#47728f" stroke-width="2"/><path d="M7 32A25 25 0 0 1 32 7M32 57A25 25 0 0 0 57 32" stroke="#73e4f9" stroke-width="5"/>
+<path d="M7 45 57 19" stroke="#547691" stroke-width="2"/><circle cx="21" cy="38" r="8" fill="#ff5476"/><circle cx="43" cy="26" r="8" fill="#439fff"/>
+<path stroke="white" stroke-width="2" d="M17 38h8m-4-4v8m18-16h8"/></svg>
+<div><div class="kicker">极性失控　/　LEVEL 02</div><h1>背面的站台</h1></div></div>
+<div id="heading"><span class="tag">协作解谜　·　路线推演　/　V0.1</span><a href="背面的站台.md">查看策划案 ↗</a><button id="reset">重置地图</button></div></header>
+<div class="layout">
+<div class="map">
+<div class="tools"><span class="tag">环站总图　/　北向固定</span><div><button id="iso" class="active">轴测</button> <button id="top">俯视</button> <button id="secret">显示藏品</button></div></div>
+<div id="drawing"></div>
+<div class="track"><span><i style="background:#72dcff"></i>可通行</span><span><i style="height:0;border-top:2px dashed #b5cadd"></i>待接通</span><span><i style="background:#ffbe69"></i>永久接通</span><span>▲ 车头　◇ 反面接头</span></div>
+</div>
+<aside>
+<section class="info">
+<div class="row"><div class="kicker" id="label"></div><span id="status"></span></div>
+<h2 id="title"></h2><p id="explain"></p>
+<div class="duo"><b>A</b><div id="a"></div><b>B</b><div id="b"></div></div>
+<div id="goal"></div><button id="action"></button></section>
+<section>
+<div class="tally">双球转环台 <small>可动环 <span id="count"></span> / 3　接桥 <span id="links"></span> / 3</small></div>
+<div id="gears"></div><div id="turns"></div>
+<p class="note" id="hint"></p>
+</section></aside>
+</div>
+<div class="bar"><div><div class="tag">演示路线　/　西 → 北 → 东</div><div class="counter" id="step"></div></div>
+<div id="feedback" role="status" aria-live="polite"></div>
+<div class="stepper"><button id="advice">提示</button><button id="undo">撤销</button><button id="last">上一步</button><button id="next">演示下一步 →</button></div></div>
+<div class="footer"><span>点图中地名查看分工，或用演示逐步看地图变化。此图略去步行和局部操作，只验证路线与环位。</span><span>POLARITY FACILITY　/　02</span></div>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id), ring=['外','中','内'], dir=['北','东','南','西'], cols=['#59e5ff','#ffc174','#b497ff'];
+const jobs={
+ s:['00　/　南 · 起点','候车厅','一列亮着暖灯的车停在井心。你们站在 01，广播却说，请到对面 02 接车。水里映出半个倒写的 2。','站上靠水的试重板，压低翘板，让同伴够到翻边。','绕到板底，隔着薄板吸住同伴。并排滚到尽头，反拉同伴出槽。','向外拉远镜头，看见三座地标和脚下的整圈栈道。','走上环廊'],
+ w:['01　/　西 · 外环','吊秤坞','空斗够轻才能上升，顶端的离合器却必须由重球压住。先把重的留在地面。','在地秤接重，抬起同伴。等上面的横闩落定，把重量交还给对方。','轻装随斗上去，卡住棘爪。接重压下顶秤，再翻转桥底磁轨接人。','西侧直梯贯通天井。外环脱离抱闸。','完成换重 · 释放外环'],
+ n:['02　/　北 · 中环','摆钟房','大钟缺了一只擒纵爪。向同一头猛推，摆锤只会撞回去。','在摆锤接近西端时吸住它，掠过线圈时改为斥推。','在东端接摆并送回。抬到第二道刻线后，换位制动让同伴上桥。','钟摆停在水平位，成为北侧直达天井的桥。中环可转。','止摆成桥 · 释放中环'],
+ e:['03　/　东 · 内环','回邮塔','透明井里有一枚送不出的试投筒。塔顶和塔底看见的是同一条弧线。','改变入射方向，先让筒碰到回程簧，再从背面穿过铜环。','在上层弯转磁场，读筒尾的划痕。等筒返程时换向，把它接进闸座。','邮筒井的回程带接通天井。内环可转。','接住邮筒 · 释放内环'],
+ a:['04　/　西 · 外中接缝','逆流渠','两道干涸的水渠只在西面吻合。下方是断轨，上方有一扇过不去的栅栏。','走上渠面，隔板把同伴牵过断轨。碰到栅栏时松开方向。','在板底换到偏轨，隔栅反牵上方滑块。锁住闸门后，再接回同伴。','水流倒灌，回水轮抬起西侧栈桥，露出通往南站背面的牵索。','打开水闸 · 留下西桥'],
+ b:['05　/　东 · 中内接缝','无字编组场','两辆小车总往相反方向走。空车有一道挡块，载纸带的那辆却没有。','驱动共用齿条，先让空车抵住端墙，借机错开两车，再把它送到岔口。','在岔口吸住空车当挡块，让纸带车单独进格。换手送回空车。','两车拼为东侧轨桥，冲出一张双面纸带。','收拢车厢 · 留下东桥'],
+ c:['06　/　北 · 内外接缝','悬钟长桥','两枚反面接头在北面相遇，一座高桥从中环上空掠过。两端的道床一次只能承住一颗重球。','把重量送给外环端的同伴，沿顶轨越过中央缺口。先别落地，吸住桥腹的制动芯。','借重压住近端，等制动芯锁定后交重，从桥下回摆到对面。','吊索绷紧，北桥落在固定桥墩上。南站的翻转轴露出。','锁住制动芯 · 留下北桥'],
+ f:['07　/　南 · 站台下方','把站台翻过来','三桥修好，三个车头却怎么也不能同时朝南。观察水里的倒影，外环的空心接头可以咬住站台齿轮。','沿 01 上表面推试重板，隔板吸住同伴，一起移向轴心。','沿回水检修道到板底，同步滚到轴心。两球进入护笼后，沿相反方向推开两瓣锁。','站台翻面，外环单独转半周。02 朝上，旧的 01 留在水面下。','翻站一次 · 外环转半周'],
+ z:['08　/　终点','等另一边上车','把三个车头排向南方。列车要驶过刚拼成的长坡，但一张老纸带只会打开一侧车门。','沿车外透明检修板把下方同伴带过断口。到站后，倒卷纸带并压住第一排孔。','从车底牵开隔门。到站后从对侧移针打出第二排孔，两人分别上车。','窗灯从车头依次亮到车尾。这一回，站台两侧都响起了脚步声。','双侧开门 · 完成接车']
+};
+const ids='swneabcfz', needs=[[0,3,1,1],[1,1,2,3],[2,2,0,2]], dock=['西','东','北'], mask=i=>1<<ids.indexOf(i);
+const empty=()=>({flags:0,r:[0,0,0]});
+function done(s,k){return !!(s.flags&mask(k))}
+function can(s,k){
+ if(done(s,k))return false;
+ if(k==='s')return true;
+ if(!done(s,'s'))return false;
+ if('wne'.includes(k))return true;
+ if('abc'.includes(k)){
+ const [u,x,v,y]=needs['abc'.indexOf(k)];
+ return done(s,'wne'[u])&&done(s,'wne'[v])&&s.r[u]===x&&s.r[v]===y;
+ }
+ if(k==='f')return [...'abc'].every(i=>done(s,i))&&s.r[0]===0;
+ return k==='z'&&done(s,'f')&&s.r.every(x=>x===2);
+}
+function go(s,k){
+ if(done(s,'z'))return;
+ let t={flags:s.flags,r:s.r.slice()};
+ if(k.length===2){
+ let u=+k[0],v=+k[1];
+ if(u===v||!done(s,'wne'[u])||!done(s,'wne'[v]))return;
+ t.r[u]=(t.r[u]+1)%4;t.r[v]=(t.r[v]+3)%4;
+ }else{
+ if(!can(s,k))return;
+ t.flags|=mask(k);
+ if(k==='f')t.r[0]=2;
+ }
+ return t;
+}
+const tour=[
+ ['s','先看南边的水面。两球学会隔板互牵，随后可自由去三座工坊。'],
+ ['w','向西走，修复外环。一个环没法独自转动，看另外两座工坊的光柱。'],
+ ['n','北侧摆钟停下。已有两只环，先接西桥也可以先去东塔。'],
+ ['10','中环顺转，外环逆转。西侧的实心车头和空心接头正好相遇。'],
+ ['a','两人在西边上下换手。桥落到固定墩上，之后转环也不会拆掉它。'],
+ ['e','沿环廊去东塔取回试投筒。现在三个环都可驱动。'],
+ ['20','内环顺转，外环逆转。先把外环的空心接头送到北面。'],
+ ['21','保持外环不动，再把内环的空心接头也送到北面。'],
+ ['c','二人一上一下穿过悬钟长桥。北桥落墩，翻站制动器松开。'],
+ ['10','中环顺转，外环逆转。中环车头就位，内环还差一格。'],
+ ['20','内环顺转，外环逆转。东侧对齐，外环车头刚好回到北面。'],
+ ['b','接住双面纸带。三座桥都已离开转盘，南站露出可以咬合的齿轮。'],
+ ['f','两人站在同一块板的正反面，翻出 02 站台。它还带着外环单独转了半圈。'],
+ ['12','中环顺转，内环逆转。三个车头同时朝南，列车终于有路了。'],
+ ['z','在车厢上下两层补齐另一排孔。轨道的终点，正是你们出发的地方。']
+];
+
+let state=empty(), selected='s', plan=false, showItems=false, pos=0, historyStack=[], message='先选一处地名看分工。按「演示下一步」跟着两颗球走完整张地图，或直接从候车厅开始自由推演。';
+const dirText=r=>r.map((x,i)=>ring[i]+dir[x]).join(' · ');
+function draw(){
+const cx=520,cy=400,k=4.18,d=plan?3.38:2.88,h=plan?0:2.53,rad=[61,43,25],ht=[8,14,20],tau=Math.PI/180;
+let html='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 770" id="world" role="group" aria-label="环形换乘站空间推演图"><defs>'+
+'<pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#477195" opacity=".19"/></pattern>'+
+'<linearGradient id="iron" x1="0" y1="0" x2="0.2" y2="1"><stop stop-color="#355474"/><stop offset="1" stop-color="#152c45"/></linearGradient>'+
+'<linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#010a15"/><stop offset="1" stop-color="#153954"/></linearGradient>'+
+'<linearGradient id="wall"><stop stop-color="#162f47"/><stop offset=".48" stop-color="#315675"/><stop offset="1" stop-color="#10253c"/></linearGradient>'+
+'<filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.2"/></filter></defs>'+
+'<rect width="1040" height="770" fill="url(#grid)"/>';
+const p=(x,z,y=0)=>[cx+x*k,cy+z*d-y*h],q=(r,a,y=0)=>p(r*Math.sin(a*tau),-r*Math.cos(a*tau),y);
+const fmt=A=>A.map(t=>t.toFixed(1)).join(','), path=(pts,stroke,w=1,fill='none',ext='')=>{html+='<path d="M'+pts.map(fmt).join('L')+(fill==='none'?'':'Z')+'" stroke="'+stroke+'" stroke-width="'+w+'" fill="'+fill+'" '+ext+'/>'};
+const arc=(r,a,b,y=0,n=Math.ceil((b-a)/4))=>Array.from({length:n+1},(_,i)=>q(r,a+(b-a)*i/n,y));
+const dot=(P,r,color,line='none',w=1)=>{html+='<circle cx="'+P[0]+'" cy="'+P[1]+'" r="'+r+'" fill="'+color+'" stroke="'+line+'" stroke-width="'+w+'"/>'};
+function text(P,t,c,size=14,weight=600,extra=''){html+='<text x="'+P[0]+'" y="'+P[1]+'" text-anchor="middle" fill="'+c+'" font-size="'+size+'" font-weight="'+weight+'" '+extra+'>'+t+'</text>'}
+function rect(x,y,w,l,fill,stroke='none',r=3,ext=''){html+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+l+'" rx="'+r+'" fill="'+fill+'" stroke="'+stroke+'" '+ext+'/>'}
+const tube=(a,b,c,w=2)=>{path([a,b],c,w+6,'none','opacity=".13"');path([a,b],c,w)};
+const box=(x,z,y,s,b,t,top='#3d6182',side='#162d47')=>{
+ let a=x-s/2,u=x+s/2,v=z-b/2,f=z+b/2;
+ if(!plan){
+ path([p(a,v,y),p(a,f,y),p(a,f,y-t),p(a,v,y-t)],'#081728',1,'#1e3a54');
+ path([p(a,f,y),p(u,f,y),p(u,f,y-t),p(a,f,y-t)],'#0b1b2d',1,side);
+ }
+ path([p(a,v,y),p(u,v,y),p(u,f,y),p(a,f,y)],'#6987a3',.8,top);
+};
+const rail=(r1,r2,a,y1,y2,c,w=12)=>{
+ let ends=[q(r1,a,y1),q(r2,a,y2)];
+ path(ends,'#04131f',w+6);path(ends,'#304964',w+2);path(ends,'#102139',w-2);
+ path(ends,c,w-5,'none','stroke-dasharray="2 6" opacity=".65"');path(ends,c,1.8);
+};
+function drum(r,y,t,fill,edge){
+ if(!plan)path([...arc(r,90,270,y-t),...arc(r,90,270,y).reverse()],'#0a1d30',1,'url(#wall)');
+ path(arc(r,0,360,y),edge,1.5,fill);
+}
+const ice='#72e4ff',amber='#ffc275',edge='#4a718e',dim='#7795ae',on=i=>done(state,i);
+const solved=on('z'),docked=on('f')&&state.r.every(x=>x===2);
+path(arc(97,0,360),edge,1,'none','opacity=".4" stroke-dasharray="2 9"');
+for(let i=0;i<120;i++)path([q(93.4,i*3),q(i%5===0?96:94.4,i*3)],edge,i%5===0?1.6:.7);
+drum(89,-9,5,'url(#well)','#325579');
+for(let r=15;r<88;r+=7)path(arc(r,0,360,-8),'#2b5069',.65,'none','opacity=".55"');
+for(let a=0;a<360;a+=15){let A=q(77,a,-8),B=q(77,a,0);path([A,B],'#112339',14);path([A,B],edge,3)}
+for(let i=0;i<4;i++){
+ let a=i*90,stop='nesw'[i],live=on(stop);
+ const pts=[q(78,a,0),q(13,a,-6)];
+ path(pts,'#04101d',22);path(pts,'#264359',16);path(pts,live?amber:dim,2.5,'none',live?'':'stroke-dasharray="6 8"');
+}
+for(let i=0;i<4;i++){
+ let a=i*90;
+ path(arc(80,a+2,a+88), '#001224',36);path(arc(80,a+2,a+88),'#355472',32);
+ path(arc(80,a+2,a+88),'#152d49',24);
+ path(arc(80,a+2,a+88),'#557796',18,'none','stroke-dasharray="1 16"');
+ for(let r of [77.4,82.6])path(arc(r,a+2,a+88),on('s')?ice:'#54839f',1.6);
+ for(let j=10;j<90;j+=10)dot(q(80,a+j),2.6,ice);
+}
+function gate(i){
+ let [u,x,v,y]=needs[i],id='abc'[i],a=[270,90,0][i],at=can(state,id),c=on(id)?amber:at?ice:'#91abc1';
+ let r1=rad[u],r2=rad[v],y1=ht[u],y2=ht[v];
+ let ends=i===2?[q(r1,a,y1),q(30,a,29),q(56,a,29),q(r2,a,y2)]:[q(r1,a,y1),q(r2,a,y2)];
+ if(on(id)||at){
+ path(ends,'#071724',21);path(ends,c,16);path(ends,'#19354d',12);path(ends,c,8,'none','stroke-dasharray="2 7"')
+ }else path(ends,c,3,'none','stroke-dasharray="5 6"');
+ for(let P of [ends[0],ends.at(-1)])dot(P,4,c,'#102438',1.2);
+}
+function disc(i){
+ let a=state.r[i]*90,r=rad[i],y=ht[i],c=cols[i],ready=on('wne'[i]);
+ for(let j=0;j<360;j+=30){
+ let low=q(r,j,-7),high=q(r,j,y-2);
+ path([low,high],'#041427',14);path([low,high],'#223f5a',9);path([low,high],'#416583',2);
+ }
+ if(!plan)for(let z of [r+4.1,r-4.1]){
+ let b=z>r?90:-90;
+ path([...arc(z,b,b+180,y-5),...arc(z,b,b+180,y).reverse()],'#071526',1,'url(#wall)');
+ path(arc(z,b,b+180,y-3.5),ready?c:'#527494',1.3);
+ }
+ path(arc(r,0,360,y),'#041423',35);
+ path(arc(r,0,360,y),'url(#iron)',31);
+ path(arc(r,0,360,y),'#6486a1',29,'none','stroke-dasharray="1 16" opacity=".62"');
+ path(arc(r,0,360,y),'#1b344c',16);
+ for(let z of [r-2,r+2])path(arc(z,0,360,y),ready?c:'#6389a1',1.4);
+ for(let j=0;j<360;j+=15){
+ const L=q(r,j,y);dot(L,2.1,ready?c:'#42657f');if(j%90===0)dot(L,7,'#0c1e30',c,1.2);
+ }
+ for(let z of [r-3.5,r+3.5])path(arc(z,a-13,a+13,y),c,2.6);
+}
+for(let i=0;i<3;i++)disc(i);
+for(let i=0;i<3;i++)gate(i);
+if(on('f')||[...'abc'].every(on)){
+ let e=[q(12,180,22),q(25,180,20),q(43,180,14),q(61,180,8),q(80,180,0)];
+ if(docked) {path(e,'#0c1c30',26);path(e,amber,18);path(e,'#304564',13);path(e,'#ffd890',10,'none','stroke-dasharray="2 6"')}
+ else path(e,amber,2,'none','stroke-dasharray="5 7"');
+}
+drum(14,22,14,'#142a40','#467899');
+path(arc(11.5,0,360,22),amber,2);
+for(let j of [45,135,225,315]){
+ const L=q(12,j,22);dot(L,3,amber);
+}
+function train(x,z,y){
+ box(x,z,y,6,17,4,'#eee3c6','#a36034');
+ box(x,z-1,y+.6,4,9,.6,'#597085');
+ const a=p(x,z+8,y);rect(a[0]-10,a[1]-2,20,8,'#ffbd61','#ffedb6',2);
+ for(let j of [-1,1])dot([a[0]+j*7,a[1]+5],2.7,'#fff9d9');
+}
+if(!solved)train(0,0,26);
+function landmarks(){
+ // Fixed maintenance yards and the four shared cranks.
+ for(let [x,z,k1] of [[-80,0,'w'],[80,0,'e'],[0,-80,'n'],[0,80,'s']]){
+ box(x,z,1,22,20,11,'#274863');box(x,z,1.5,18,16,.5,'#10253a');
+ let c=on(k1)?amber:ice;
+ for(let s of [-1,1])tube(p(x+8*s,z-7,2),p(x+8*s,z+7,2),c,2);
+ if(k1==='w'){
+ for(let j of [-1,1]){
+ box(x+j*6,z,25,2.8,4,24,'#637d92');
+ tube(p(x+j*6,z+2.1,4),p(x+j*6,z+2.1,23),c,1.6);
+ }
+ box(x,z,27,17,5,3,'#c99758','#775238');
+ for(let j of [-1,1])path([p(x+j*2.8,z,26),p(x+j*2.8,z,on(k1)?18:9)],amber,1.6);
+ box(x,z,on(k1)?18:9,7,6,4,'#b5c6cb','#456784');
+ }else if(k1==='n'){
+ box(0,-80,22,11,9,22,'#6584a0');box(0,-80,24,13,11,3,'#b78351');
+ let face=plan?p(0,-80):p(0,-75,15);
+ dot(face,22,'#0b1c2f',amber,2.8);
+ for(let j=0;j<12;j++)dot([face[0]+17*Math.cos(j*30*tau),face[1]+17*Math.sin(j*30*tau)],1.2,amber);
+ path([[face[0]-10,face[1]-4],face,[face[0]+(on('n')?11:3),face[1]-13]],'#ffe5ae',2);
+ }else if(k1==='e'){
+ box(x,z,29,7,7,28,'#627685');
+ for(let j=0;j<5;j++){
+ box(x,z,6+j*5,11-j,10-j,1.5,j%2?'#4a658d':'#9b7498');
+ tube(p(x-5+j*.5,z+5-j*.5,6+j*5),p(x+5-j*.5,z+5-j*.5,6+j*5),cols[2],2);
+ }
+ dot(p(x,z,31),5,'#f2ddff','#b78dff',2);
+ }else{
+ box(0,80,2.4,29,11,4,on('f')?'#846642':'#506985');
+ for(let j of [-1,1])box(j*11,80,6,2,12,4,'#ffc27a');
+ let v=p(0,80,3);rect(v[0]-22,v[1]-14,44,28,'#071b2c',c,3);text([v[0],v[1]+6],on('f')?'02':'01',c,18);
+ if(solved)train(0,70,8);
+ }
+}
+}
+landmarks();
+function marks(){
+ for(let i=0;i<3;i++){
+ let r=rad[i],y=ht[i],a=state.r[i]*90,c=cols[i];
+ for(let rev of [1,0]){
+ let P=q(r,a+180*rev,y);
+ if(rev)path([[P[0],P[1]-9],[P[0]+9,P[1]],[P[0],P[1]+9],[P[0]-9,P[1]]],c,2.6,'#06192e');
+ else{
+ dot(P,14,'#071625',c,2.5);
+ html+='<path transform="translate('+fmt(P)+') rotate('+a+')" d="M0 -10L8 6L0 3L-8 6Z" fill="'+c+'"/>';
+ }
+ }
+ }
+}
+marks();
+if(!solved){
+ let t=selected==='z'?'f':selected,base=({s:[0,89,0],w:[-80,10,1],n:[0,-68,1],e:[80,10,1],a:[-52,0,10],b:[34,0,16],c:[0,-43,29],f:[0,89,0]})[t];
+ for(let j of [-1,1]){
+ let P=p(base[0]+j*2.65,base[1],base[2]);
+ dot(P,10,j<0?'#fe4669':'#2589ff','#def4ff',1.7);text([P[0],P[1]+4],j<0?'A':'B','white',11,700);
+ }
+}
+let spots={w:[-80,0,5],e:[80,0,5],n:[0,-80,8],s:[0,80,2],a:[-52,0,11],b:[34,0,17],c:[0,-43,25],z:[0,0,25]};
+for(let [id,v] of Object.entries(spots)){
+ let [x,y]=p(...v);
+ html+='<circle cx="'+x+'" cy="'+y+'" r="32" class="link" fill="transparent" data-id="'+id+'"/>';
+}
+let defs=[
+ ['n',312,66,q(80,0,14)],['w',140,498,q(80,270,3)],['e',900,498,q(80,90,3)],
+ ['a',178,242,q(52,270,11)],['b',865,242,q(34,90,17)],['c',737,80,q(43,0,29)],
+ ['s',520,plan?741:716,q(80,180)],['f',254,625,q(78,180,-5)],['z',789,625,p(0,7,24)]
+];
+for(let [key,x,y,anchor] of defs){
+ let hot=selected===key,ok=can(state,key),complete=on(key);
+ let c=hot?'#f1fbff':complete?amber:ok?ice:'#92abc3',name=jobs[key][1];
+ if(key==='f')name='南站翻面';
+ let width=key==='b'?176:158,X=x-width/2;
+ let tx=x<400?x+width/2:x>620?x-width/2:x;
+ let ty=x===520?y-21:y;
+ let bend=key==='z'?[684,plan?440:390]:[tx+(anchor[0]-tx)*.45,ty];
+ path([anchor,bend,[tx,ty]],c,hot?1.7:1,'none','opacity=".72"');
+ dot(anchor,2.6,c);
+ html+='<g tabindex="0" role="button" aria-label="'+name+'" class="link" data-id="'+key+'">';
+ rect(X,y-22,width,44,hot?'#124663':'#091c2f',hot?ice:c,5,'class="plate"');
+ text([X+22,y+5],complete?'✓':jobs[key][0].slice(0,2),complete?amber:c,15,700);
+ text([x+14,y+6],name,c,17,600);
+ if(ok&&!hot)dot([X+width-6,y-17],3,ice);
+ html+='</g>';
+}
+if(showItems){
+ let items=[[-30,74,0],[-82,-12,6],[12,-81,3],[84,-12,20],[-52,7,11],[35,8,17],[10,80,-6]];
+ items.forEach((pt,i)=>{let P=p(...pt);dot(P,12,'#3d2a20','#ffcc7b',1.8);text([P[0],P[1]+4],String(i+1),'#ffe5b8',13)});
+}
+text([55,43],'N','#9fd1eb',15);
+path([[55,54],[48,84],[55,75],[62,84]],'#8dc2dc',1,'#547f9d');
+text([520,33],plan?'俯视   /   对位':'北   ·   摆钟','#7597b3',14,500);
+$('drawing').innerHTML=html+'</svg>';
+document.querySelectorAll('[data-id]').forEach(el=>{
+ function choose(){selected=el.dataset.id;render();$('action').focus({preventScroll:true})}
+ el.onclick=choose;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose()}};
+});
+}
+
+function criteria(id){
+ if(!done(state,'s')&&id!=='s')return '先从南侧候车厅走上环廊。';
+ if('abc'.includes(id)){
+ const i='abc'.indexOf(id),[u,x,v,y]=needs[i];
+ return '在'+dock[i]+'侧对接。'+ring[u]+'环车头朝'+dir[x]+'，'+ring[v]+'环车头朝'+dir[y]+'。先释放这两只环。';
+ }
+ if(id==='f')return '三座桥分别落墩后，把外环车头转向北，让反面接头朝南。';
+ if(id==='z')return '先翻出南站的 02 面，再让外、中、内三只车头都朝南。';
+ return '沿常开环廊前往。';
+}
+function render(){
+ let k=selected,job=jobs[k],completed=done(state,k),enabled=can(state,k);
+ $('label').textContent=job[0];$('title').textContent=job[1];
+ $('status').textContent=completed?'已完成':enabled?'可探索':'未接通';
+ $('explain').textContent=job[2];$('a').textContent=job[3];$('b').textContent=job[4];
+ $('goal').textContent=(completed?'已改变　':enabled?'完成后　':'如何到达　')+(!completed&&!enabled?criteria(k):job[5]);
+ $('action').disabled=!enabled;
+ $('action').textContent=completed?'✓ 已完成':enabled?job[6]:'尚未到达';
+ let drive=[...'wne'].filter(i=>done(state,i)).length;
+ $('count').textContent=drive;$('links').textContent=[...'abc'].filter(i=>done(state,i)).length;
+ $('gears').innerHTML=state.r.map((x,i)=>'<div class="dial '+(done(state,'wne'[i])?'':'locked')+'" style="color:'+cols[i]+'"><em>'+'↑→↓←'[x]+'</em><div>'+ring[i]+'环<strong>'+(done(state,'wne'[i])?dir[x]:'锁定')+'</strong></div></div>').join('');
+ $('turns').innerHTML='';
+ for(let pair of ['01','10','12','21','20','02']){
+ let bt=document.createElement('button'),t=go(state,pair);
+ bt.disabled=!t;bt.textContent=ring[pair[0]]+' ↻　'+ring[pair[1]]+' ↺';
+ if(t)bt.title='转动后　'+dirText(t.r);
+ bt.onclick=()=>manual(pair);$('turns').append(bt);
+ }
+ $('hint').textContent=done(state,'z')?'列车已到站。撤销一步可回看接车前的全图。':drive<2?'两人需要各选一个已释放的环。先去西、北、东三座工坊中的任意两座。':'每次两环反向各转 90°。左边顺时针，右边逆时针。点地图接缝查看目标。';
+ $('step').textContent=pos<0?'自由推演':String(pos).padStart(2,'0')+' / '+tour.length;
+ $('next').textContent=pos<0?'从头演示 →':pos===tour.length?'重新演示 ↻':'演示下一步 →';
+ $('last').disabled=pos<=0;$('undo').disabled=!historyStack.length;
+ $('feedback').textContent=showItems?'藏品编号　① 反印票　② 空斗砝码　③ 慢一拍的簧片　④ 盲文信封　⑤ 水位尺　⑥ 作废车签　⑦ 另一面来信。再按「隐藏藏品」恢复路线说明。':message;
+ $('secret').textContent=showItems?'隐藏藏品':'显示藏品';
+ for(let [key,toggle] of [['secret',showItems],['iso',!plan],['top',plan]]){
+ $(key).classList.toggle('active',toggle);$(key).setAttribute('aria-pressed',String(toggle));
+ }
+ draw();
+}
+function keep(){historyStack.push({state,selected,pos,message})}
+function manual(k){
+ let t=go(state,k);if(!t)return;
+ keep();pos=-1;state=t;showItems=false;
+ const ready=[...'abcfz'].filter(i=>can(state,i));
+ if(k.length===1)message=jobs[k][5];
+ else message='当前朝向　'+dirText(state.r)+'。';
+ if(ready.length){selected=ready[0];message+=' 已接通「'+jobs[selected][1]+'」。'}
+ else if(k.length===1&&!done(state,'z')){
+ selected=[...'wneabcfz'].find(i=>!done(state,i));
+ message+=' 可点选其他地名查看分工。';
+ }
+ render();
+}
+function replay(n){
+ keep();state=empty();pos=n;showItems=false;
+ for(let i=0;i<n;i++)state=go(state,tour[i][0]);
+ let last=n?tour[n-1][0]:'s';
+ selected=last.length===1?last:tour.slice(n).find(([id])=>id.length===1)[0];
+ message=n?tour[n-1][1]:'回到候车厅。点演示下一步，或在右侧自行选择操作。';
+ render();
+}
+$('undo').onclick=()=>{if(!historyStack.length)return;({state,selected,pos,message}=historyStack.pop());showItems=false;render()};
+$('advice').onclick=()=>{
+ showItems=false;
+ let queue=[[state,[]]],seen=new Set(),target=done(state,selected)?'z':selected;
+ while(queue.length){
+  let [cur,route]=queue.shift();
+  let key=cur.flags+'-'+cur.r.join('');
+  if(seen.has(key))continue;
+  seen.add(key);
+  if(done(cur,target)){
+   let k=route[0];
+   if(!k)message='列车已经进站。按「重置地图」可以试另一种修桥顺序。';
+   else if(k.length===1)message='建议下一步去「'+jobs[k][1]+'」，'+jobs[k][6].replace(' · ','，')+'。';
+   else message='要到「'+jobs[target][1]+'」，试试'+ring[k[0]]+'环顺时针、'+ring[k[1]]+'环逆时针。转完将是 '+dirText(go(state,k).r)+'。';
+   render();return;
+  }
+  for(let cmd of [...ids,'01','10','12','21','20','02']){
+   let next=go(cur,cmd);
+   if(next)queue.push([next,[...route,cmd]]);
+  }
+ }
+};
+$('action').onclick=()=>manual(selected);
+$('reset').onclick=()=>replay(0);
+$('last').onclick=()=>replay(pos-1);
+$('next').onclick=()=>replay(pos<0||pos===tour.length?1:pos+1);
+$('top').onclick=()=>{plan=true;render()};$('iso').onclick=()=>{plan=false;render()};
+$('secret').onclick=()=>{showItems=!showItems;render()};
+render();
+</script></body></html>
