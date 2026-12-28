@@ -288,6 +288,11 @@ namespace PolarityFacility
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-captureHud")>=0)yield return LevelNavigation.CaptureFrame(path+"platform-hud.png");
             yield return new WaitForSeconds(.4f);
             Physics.SyncTransforms();OpenDoors();
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-surfaceReview")>=0)
+            {
+                yield return SurfaceReview(path);
+                yield break;
+            }
             map=true;notice=0;yield return null;measuringLabels=true;ReservePlayers();MapCaptions();measuringLabels=false;
             Check(captions.Count==13,"map labels "+captions.Count);
             for(int k=2;k<captions.Count;k++)for(int j=0;j<k;j++)Check(!captions[k].Overlaps(captions[j]),"map overlap");
