@@ -233,7 +233,10 @@ namespace PolarityFacility
                 float run=p.magnitude+i;
                 if(controls&&run>=(d.z<-.9f?71:70))continue;
                 V a=Ground(p+i*d),b=Ground(p+(i+1)*d);
-                Beam(a-V.up*.49f,b-V.up*.49f,2*r,.63f,navy,false,parent);
+                // Follow the slope with a recessed backing. The illuminated ring
+                // beneath the platform must not shine through subpixel tile joints.
+                V backing=V.up*.08f-V.Cross(b-a,w).normalized*.315f;
+                Beam(a+backing,b+backing,2*r,.63f,navy,false,parent);
                 for(int j=-r;j<r;j+=2)
                 {
                     V s=Ground(p+i*d+w*(j+1)),e=Ground(p+(i+1)*d+w*(j+1));

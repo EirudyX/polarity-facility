@@ -23,7 +23,15 @@ namespace PolarityFacility
             void Link(Color c,string key,bool lit=false)
             {
                 Material m=System.Array.Find(trainMaterials,x=>x!=null&&x.name==key);
-                if(m)surface[(c,lit)]=m;
+                if(!m)return;
+                if((c==deck||c==steel)&&m.HasProperty("_FilterDeckGrain"))
+                {
+                    // Never change the shared Last Train assets. Mat owns these copies.
+                    var filtered=new Material(m);
+                    filtered.SetFloat("_FilterDeckGrain",1);
+                    mats[(c,lit)]=filtered;
+                }
+                else surface[(c,lit)]=m;
             }
             Link(navy,"Midnight steel");Link(steel,"Cast aluminium");Link(deck,"Foundry cladding");
             Link(ochre,"Safety ochre");Link(aged,"Ceramic deck");Link(tile,"Ceramic panel");

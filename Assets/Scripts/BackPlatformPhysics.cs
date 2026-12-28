@@ -194,8 +194,14 @@ namespace PolarityFacility
                 var b=bodies[i];pos[i]=MagnetRules.Planar(b.position);vel[i]=MagnetRules.Planar(b.linearVelocity);
                 if(b.position.y<Height(pos[i])-2.8f||b.position.y< -3)
                 {Respawn(i);Cancel();Tone(110);continue;}
-                bool hit=Physics.SphereCast(b.position,.36f,V.down,out var info,.26f,1,QueryTriggerInteraction.Ignore);
-                grounded[i]=hit&&info.normal.y>.62f&&V.Dot(b.linearVelocity,info.normal)<.65f;
+                // On a change of grade the old tangent points away from the new face.
+                // Allow for the solver deflecting a rolling ball at the lip. The 12 cm
+                // gap is smaller than the normal landing probe's 14 cm allowance.
+                bool rolling=Done(0)&&grounded[i]&&surge<=0;
+                bool hit=rolling?
+                    Physics.SphereCast(b.position+V.up*.2f,MagnetRules.Radius,V.down,out var info,.32f,1,QueryTriggerInteraction.Ignore):
+                    Physics.SphereCast(b.position,.36f,V.down,out info,.26f,1,QueryTriggerInteraction.Ignore);
+                grounded[i]=hit&&(rolling?info.normal.y>RollingNormal:info.normal.y>.62f&&V.Dot(b.linearVelocity,info.normal)<.65f);
                 floorNormal[i]=grounded[i]?info.normal:V.up;
                 if(leap[i]&&grounded[i])
                 {b.linearVelocity=vel[i]+V.up*4.07f;grounded[i]=false;Tone(510,.13f);}
@@ -246,7 +252,26 @@ namespace PolarityFacility
                 if(grounded[i])force-=V.ProjectOnPlane(Physics.gravity,floorNormal[i]);
                 b.AddForce(force,ForceMode.Acceleration);
                 if(planar.magnitude>MagnetRules.SpeedLimit)b.linearVelocity=planar.normalized*MagnetRules.SpeedLimit+V.up*b.linearVelocity.y;
+                if(Done(0)&&grounded[i]&&surge<=0)FollowDeck(b,dt);
             }
+        }
+        // The 8:7 south grade plus the plate bevel is steeper than the bare ramp.
+        const float RollingNormal=.48f;
+        // At a crest PhysX carries the uphill velocity onto the next face. Probe one
+        // step ahead with the rolling radius. Never pull an airborne ball onto a deck.
+        static void FollowDeck(Rigidbody body,float dt)
+        {
+            V velocity=body.linearVelocity;
+            V step=MagnetRules.Planar(velocity)*dt;
+            if(step.sqrMagnitude<.0001f)return;
+            const float lift=.55f;
+            float reach=step.magnitude*1.84f+.12f;
+            if(!Physics.SphereCast(body.position+step+V.up*lift,MagnetRules.Radius,V.down,
+                out var support,lift+reach,1,QueryTriggerInteraction.Ignore)||support.normal.y<RollingNormal)return;
+            float rise=lift-support.distance;
+            if(velocity.y*dt<=rise+.001f)return;
+            velocity.y=rise/dt;
+            body.linearVelocity=velocity;
         }
         int PadAt(int i,float radius)
         {

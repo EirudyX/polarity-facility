@@ -42,6 +42,7 @@ namespace PolarityFacility
                 PutBody(0,start);sprint[0]=fast;AtRest(12);
                 int air=0,longest=0,steps=0;
                 float travel=0,worst=0,peak=0;
+                V peakAt=start;
                 V p=MagnetRules.Planar(bodies[0].position);
                 while(travel<length&&steps++<length*(fast?14:28)+60)
                 {
@@ -52,17 +53,23 @@ namespace PolarityFacility
                     V steer=dir-drift*.84f-V.ProjectOnPlane(MagnetRules.Planar(bodies[0].linearVelocity),dir)*.13f;
                     Sim(steer.normalized,V.zero,1);
                     V next=MagnetRules.Planar(bodies[0].position);
+                    if(fast&&name=="down"&&next.z< -62&&next.z> -71)
+                    {
+                        Physics.SphereCast(bodies[0].position+V.up,MagnetRules.Radius,V.down,out var contact,8,1);
+                        Debug.Log($"STEP z={next.z:F2} vy={bodies[0].linearVelocity.y:F2} floor={grounded[0]} gap={contact.distance-1:F3} normal={contact.normal.y:F3}");
+                    }
                     if(Dist(p,next)>.5f||heldByMachine)break;
                     travel+=V.Dot(next-p,dir);
                     worst=Max(worst,drift.magnitude);
                     air=grounded[0]?0:air+1;longest=Max(longest,air);
-                    peak=Max(peak,bodies[0].position.y-DeckY(next)-MagnetRules.Radius);
+                    float clearance=bodies[0].position.y-DeckY(next)-MagnetRules.Radius;
+                    if(clearance>peak){peak=clearance;peakAt=next;}
                     if(name=="down"&&fast)descent.Add(bodies[0].position);
                     p=next;
                 }
                 bool ok=travel>=length&&worst<(ring>0?2.5f:.68f)&&longest<=6&&peak<.45f;
                 if(!ok)errors++;
-                Debug.Log($"MAP-02 {name} fast={fast} completed={ok} dist={travel:F2} drift={worst:F2} airSteps={longest} clearance={peak:F3} end={p}");
+                Debug.Log($"MAP-02 {name} fast={fast} completed={ok} dist={travel:F2} drift={worst:F2} airSteps={longest} clearance={peak:F3} peakAt={peakAt} end={p}");
             }
             foreach(bool fast in new[]{false,true})
             {
