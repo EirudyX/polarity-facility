@@ -81,15 +81,6 @@ namespace PolarityFacility
             Debug.Log("PASS detach pod proof: route finished in " + course.TotalTime.ToString("F1") + "s, energy " +
                 Mathf.CeilToInt(course.Energy) + ", grade " + course.Grade + ", shots " + course.ShotsFired +
                 ", near " + course.NearMisses + ", cracks " + course.CracksSmashed + $", branch {course.SharpSide:+0;-0;0}");
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-detachToMutual") >= 0)
-            {
-                if (!TryEnterMutualSwitch())
-                {
-                    Debug.LogError("FAIL campaign: Detach Pod result cannot enter Mutual Switch");
-                    Application.Quit(1);
-                }
-                yield break;
-            }
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-detachMetrics") >= 0)
             {
                 yield return StressDetachPod();

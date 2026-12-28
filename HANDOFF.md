@@ -1,83 +1,63 @@
 # 《极性失控》项目交接
 
-## 接手先读
+## 当前开发基线 · 三桥版
 
-**第一关可在 Windows 上完整试玩。第二关《背面的站台》已完成 v0.1 策划和浏览器推演，Unity 灰盒尚未开工。** 当前协作基线是 [feature/last-train-v0.3](https://github.com/EirudyX/polarity-facility/tree/feature/last-train-v0.3)，Unity 版本为 `6000.3.25f1`。第一关整合提交为 `4a23985`，第二关策划提交为 `243c582`。本文后半段的旧版构建与记录仅供回查。
+Unity 6000.3.25f1，分支 `feature/last-train-v0.3`。打开 `Assets/Scenes/LevelMenu.unity`。接手前运行 `git status -sb`，核对分支和未提交改动。以本分支的三桥版提交为起点。下方历史版本和旧版同学分享包不包含本轮更新。
 
-接手时先运行 `git status -sb`，确认分支与本地改动。首次拿工程可在空目录中运行以下命令，再用 Unity Hub 打开工程根目录，进入 `Assets/Scenes/LevelMenu.unity`。
+[启动 Windows 版](Build/Windows-Campaign/PolarityFacility.exe) · [双人操作与路线](Docs/Level02/实机试玩.md) · [南厅实机](Logs/platform-start.png) · [吊秤坞](Logs/platform-west.png) · [全站](Logs/platform-map.png) · [原始策划与解法](Docs/Level02/背面的站台.md) · [验收目标](Docs/Level02/搭建与验收.md) · [浏览器推演](Docs/Level02/环站推演.html)
+
+### 下次接手先做什么
+
+继续优化第二关。三工坊、三桥已能单独练习，下一轮从环站到接车，按下表顺序推进。先从首页按 B 进入，关掉 H 提示，看玩家能否从装置和短句判断下一步。正式进度会自动续玩。不要用 F8 加 Y 清空玩家存档来准备测试。
+
+| 顺序 | 代码入口（Assets/Scripts） | 实机验收 |
+| --- | --- | --- |
+| 1. 环形地图 | BackPlatformView.cs 的 MapCaptions、ReservePlayers，BackPlatformWorld.cs 和 BackPlatformStation.cs | 复查北桥与三个环名重叠的位置。两球分开和汇合时，检查镜头切换、标签遮挡、浅灰色带闪烁和坡面接缝。用普通速度及疾跑逐一撞测柱子、机台和桥边。 |
+| 2. 转环 | BackPlatform.cs 的 Turned、Motion、Commit，BackPlatformPuzzles.cs 和 BackPlatformMachinery.cs | 操作前能辨认两人各自控制的环和方向。转动中能跟踪指针与桥口，停稳后检查灯光、通路、碰撞和存档是否一致。保留已修桥与当前环位相互独立的规则。 |
+| 3. 南站翻面 | BackPlatform.cs、BackPlatformView.cs、BackPlatformStation.cs，机关编号 7 | 三桥完成、外环朝北后，检查返回南站的指引。让玩家看清翻动起点、机械运动和落位，检查双球与镜头是否突跳，翻面后读档复验。 |
+| 4. 最终接车 | BackPlatformRelay.cs、BackPlatformPuzzles.cs、BackPlatformView.cs，机关编号 8 | 三环朝南后，三段检修轨应清楚显示谁领路、往哪走、何时换手。测试断磁、恢复、局部重试、列车靠站和结局后补收藏。 |
+
+保留《末班车》的双球吸斥与碰撞、接地即压盘、独立疾跑和材质风格。每处先让机械动作连续、反馈与碰撞同步，再补文案。提示直接写场景里看得见的物件、哪一边操作、按什么和成功信号。检查按错、松手、重试和途中读档。原策划与浏览器推演只作参考。
+
+交付时按下方构建与复验步骤重跑 Windows 版。逻辑搜索、局部物理回放、连续双人试玩分开记录。当前尚缺真人双人连续试玩，尤其是动态遮挡、穿模和不开提示时的可理解性。提交不含 Build、Logs 和本机试玩包，换机后需要重新构建。
+
+### 首页与第一关
+
+首页 Enter 或 1 从末班车出发，B 进入背面的站台，Tab 展开第一关分段与藏品，D 进入八个功能演示。分段页按 Esc 收起，C 后按 Y 仅重置第一关藏品。L 直达断层滑行，P 直达双仓电磁车。末班车 2–6 的已解锁重玩入口保留。
+
+第一关正式路线为末班车 → 断层滑行 → 双仓电磁车。正式靠泊后按 Enter 返回选关。第四段废稿的场景、生成器、控制器、回放及构建入口已移除。后两段仍分别使用 CollapseRun 和 DetachPod，电磁车正式流程在 RoverRun.cs。旧版 DetachPodRun.cs 中的 Legacy 方法不负责主流程。
+
+### 第二关 · 背面的站台
+
+BackPlatformBridges.cs 负责逆流渠双闸排水、编组场换轨交票和北桥双配重调平。F9 / F10 / F11 对应三个独立试玩入口，F6 重试，Esc 读回正式进度。编组场按 Backspace 撤回最近一步。回放覆盖单闸卡停、压泵次序、提前制动、松开道岔、交接换手、横梁力矩、六段侧桥碰撞及三种模拟旧编组场存档。仍需双人连续实玩确认节奏和镜头。
+
+BackPlatformWorkshops.cs 负责吊斗双轴控制、摆钟节拍和回邮圆环对准。Engage 进入操作，Operate 接收两位玩家各自的方向键，CompleteControl 衔接 Motion 和 Commit。吊斗的升降和横移可以分别操作，摆锤使用 clockPhase，邮筒直穿环心后飞向弹簧。工坊解锁仍使用原始步数，兼容旧存档。第二关 F2 / F3 / F4 分别进入独立试玩，F6 重新试玩，Esc 读回正式存档。试玩时 Save 直接返回。回放验证过分轴操作、错拍重试、交换位置、环心位置和试玩存档隔离。后续重点是环形地图、转环、南站翻面和终局接车。
+
+上一轮增加 BackPlatformContacts.cs。压盘共用带斜边的 MeshCollider，运行中按位置与颜色复用。压盘升降由 AnimatePlates 管理。七件收藏的成功演出由 Bank 驱动。F6 加 Y 只重试当前未完成机关，F8 加 Y 重置全关。地图使用 MapCaptions 与 ReservePlayers 避让标签。新增测试覆盖地图初始朝向、票盘碰撞与下沉、升降中间帧、局部重试和摆钟手动敲击。地图测试基于投影矩形，仍需双人在不同分辨率下检查动态标签、分屏以及机关过渡。详见 Docs/Level02/实机试玩.md。
+
+按住左 Shift（A）或 /、小键盘 1（B）独立疾跑。圆轨改为 RingDeck 扇区网格，四处控制坡面和工坊按区间分配地砖。压盘和球心采样 DeckNormal。开场后的回放额外检查疾跑速度差及松键制动，输出 Logs/platform-arc.png 和 Logs/platform-slope.png。
+
+独立场景 `Assets/Scenes/BackPlatform.unity` 在运行时生成地图。控制器放在 Assets/Scripts，按职责拆成 BackPlatform（输入、进度）、Physics（刚体、地表、压盘）、Departure（候车厅分闸）、Puzzles（机关与路线搜索）、World / Detail / Station（场景、材质、灯光）、View（双视口与界面）、Machinery（机械传动）、Relay（双面牵引）、Keepsakes（收藏）、Sound（机械音与环境声）、Proof（自动回放）。场景直接引用 Assets/Art/LastTrain 的材质。不要删除或移动这些材质的 meta。FacilityFoundryAtmosphere 沿用第一关后处理，第二关使用随焦点移动的雾层。存档键 `BackPlatform.Save.1` 依赖 Unity 内置 JSON 模块。F8 后按 Y 重开第二关。
+
+本版覆盖候车厅、三工坊、三座工程、翻站和接车。环位和永久落桥独立存储。先写稳定态，演出完毕再提交。第二关回放使用 BackPlatform.Proof，开场通过方向输入、切极和 Physics.Simulate 验证吸合、分闸、玻璃挡球、滑梭与两侧出口。后续以网格搜索检查路径，在各踏座附近放置刚体，验证局部交互与提交逻辑。跳过等待机械动画，按测试值控制节拍，不等于人工连续操作。
+
+**范围与待验收项**　地图采用径向坡道和环形步道，球使用 Rigidbody 和 SphereCollider，地面采用连续 MeshCollider，机组用独立碰撞箱。接地入盘触发，空格和右 Ctrl 用于跳跃。玻璃板两侧使用各自的轨道坐标、速度和弹簧阻尼，依靠异极牵引过缝。开场改为双球分闸、交替守盘和隔窗引梭。接车保留三段检修轨，西渠改为双闸排水。七件收藏按双印启动各自的协作实验。换重、制动等用双人站位、极性和节拍表达，回邮筒沿受控曲线运动。原案中的自由三维板底运动、井底独立捷径和完整叙事过场仍有差距。优先找双人实测镜头、提示和交接节奏。原策划与 HTML 用于对照设计。
+
+### 构建与复验
+
+使用 Unity 菜单 Tools → Polarity Facility → Build Local Campaign for Windows，或批处理 `PolarityFacility.FacilityBuilder.BuildLocalCampaign`。生成目录为 Build/Windows-Campaign。打包整个目录。Build 和 Logs 不由 Git 跟踪。
+
+在项目根目录运行，每次等上一次退出后再启动。
 
 ```powershell
-git clone --branch feature/last-train-v0.3 https://github.com/EirudyX/polarity-facility.git
+$game = Join-Path $PWD 'Build/Windows-Campaign/PolarityFacility.exe'
+& $game -chapterProof "$PWD/Logs/chapter3" -logFile "$PWD/Logs/chapter3.log"
+& $game -platformProof -logFile "$PWD/Logs/platform-play.log"
 ```
 
-### 给同学发什么
+本轮 Windows x64 构建通过。第一关此前回放通过三段并返回选关，三桥版只重跑了第二关。第二关自动路线先走西北、修西桥，再开东塔、修北桥和东桥，翻站后读档，零收藏接车，随后补齐七件收藏再读档。包含路线搜索和检修轨断磁测试。另用游戏的 Open 与 Turned 逻辑搜索，验证了 48 种工坊与工程顺序均能到达接车条件，包括 022 直达。仅其中一条顺序验证了局部双球交互。后台窗口未验证菜单鼠标点击及 HUD 排版。
 
-| 需求 | 发给对方 | 打开方法 |
-| --- | --- | --- |
-| 只讨论第二关 | [单文件阅读版](Docs/Level02/极性失控_第二关_背面的站台.html) | 下载后用浏览器打开，点「演示下一步」看完整路线。已内嵌策划、地图、翻站剖面与搭建说明，含解法 |
-| 还想试玩第一关 | [第一关与第二关同学分享包](Build/极性失控_同学分享包.zip) | 完整解压后看「先读我.txt」。运行 Windows-FirstLevel 目录内的游戏，第二关单独打开 HTML |
-| 要一起改工程 | 上方 GitHub 分支链接 | 先看本文件，再读 [搭建与验收](Docs/Level02/搭建与验收.md)。修改文案和地图时保留整个 Docs/Level02 目录的相对路径 |
-
-`Build/` 与 `Logs/` 仅在出包电脑上存在，Git 不跟踪。分享包包含试玩和策划，工程源码从 GitHub 获取。后续改过策划或地图，重新导出单文件阅读版并更新分享包，避免同学拿到旧快照。
-
-## 下一步 · 第二关《背面的站台》v0.1
-
-[完整策划与解法](Docs/Level02/背面的站台.md) · [搭建与验收](Docs/Level02/搭建与验收.md) · [交互推演](Docs/Level02/环站推演.html) · [总图](Docs/Level02/环站总图.png) · [翻站剖面](Docs/Level02/翻站剖面.svg)
-
-两球从 01 候车厅出发，在一张无缝大地图上自由选择工坊、转动三环、拼接三座桥，再回到起点。两人分别进入站台正反面，翻出脚下的 02 站台，接回列车。沿用《末班车》的钢蓝结构、青色导光、红蓝极性球和暖灯列车。七件藏品均可回头补拿，主线不依赖收集进度。初见 70–100 分钟是设计目标，尚未实测。
-
-### 下一轮先搭 10–15 分钟的双人灰盒
-
-1. 新建一张独立场景，建议名为 `BackPlatform`。用最终地图坐标搭南厅、外廊、三只简环和西侧吊秤坞、逆流渠。保留东塔与北钟的轮廓，用仅编辑器可见的开关模拟其余工程已完成。第一关继续用原来的场景、存档与输入规则。
-2. 先关文字提示，做出“上球隔板牵下球过断轨，下球绕到侧槽反牵上球”的换手。两人交换角色再试。分开探索时避免沿用现有全局牵绳，跨层磁力仅在同一块透磁板两侧启用。
-3. 两球异极分别入座，预览两环反向各转 90°，两人确认才执行。桥一旦落墩就由固定支承接管。转走两只环后，两人仍须能走回西桥。
-4. 回南厅，从两面入笼，翻板绕水平轴转 180°，外环单独转半周。验证两球换层后都能回固定环廊。测试中途退出、单球坠落和读档，防止重复翻转或困住同伴。
-
-### 建议三人分工
-
-| 方向 | 首次交付 | 合作边界 |
-| --- | --- | --- |
-| 世界与镜头 | 根场景、三环预览、站台翻面、合屏与分屏 | 统一锚点、碰撞交接和美术基准，集中维护根场景 |
-| 双球与机关 | 移动、换重、双面牵引、西坞与西渠 | 各机关用独立 Prefab，提供入座、离座、完成和复位事件 |
-| 进度与内容 | 世界状态、临时调试入口、提示、存读档与回放 | 地图、演出和存档共用一份稳定状态，完成后再接东塔、编组和接车 |
-
-**验收边界。** 环站推演已检查 174 个可达状态，均有通关路径。三工坊和三桥共有 48 种完成顺序。推演把局部谜题视作一次完成操作，未验证 Unity 物理、实际可达性、镜头遮挡和双人节奏。首轮录屏要能看到两次主动权交接、一次永久改路、两球重回起点并完成翻面。优先修复单人包办、长期等待和卡死。
-
-## 当前版本 · 第一关四段联跑
-
-工程位于 `D:/Codex/Projects02/polarity-facility`，Unity `6000.3.25f1`，分支 `feature/last-train-v0.3`。先运行 `git status -sb`。构建产物和验证日志留在本机，Git 忽略 Build 与 Logs。
-
-[启动游戏](Build/Windows-FirstLevel/PolarityFacility.exe) · [Windows x64 完整包](Build/PolarityFacility-FirstLevel-Windows-x64.zip) · [末班车解法](Docs/末班车_退回的两封信_v0.3.md)
-
-| 分段 | 首页入口 | 如何继续 |
-| --- | --- | --- |
-| 01 末班车 | Enter 或 1，2–6 重玩已解锁区段 | 信号楼送达两封退信，结算按 Enter 或点击「断层滑行」 |
-| 02 断层滑行 | L | 实验区与下滑路线保留分屏双人操作。共同抵达出口后按 Enter |
-| 03 双仓电磁车 | P | 准备页 Enter 发车，F2 切换单双人，正式路线靠泊后按 Enter。F4 练习路线保留原返回逻辑 |
-| 04 互为开关 | M | 合屏双人通过四个房间。Enter 可跳过复电演出，结算按 Enter 或 Esc 返回首页 |
-
-各段均可按 Esc 返回首页。D 打开八项独立演示。C、Y 只重置《末班车》的三件藏品。原有玩家存档键不变，信号楼通关仅表示第一段完成。后三段允许直接选取，没有新增解锁限制或跨场景自动存档。
-
-![四段实机回放。上排为末班车、信号楼、断层滑行，下排为双仓电磁车、首次接应、主接收台](Docs/FirstLevel.jpg)
-
-### 代码边界
-
-- 本地提交 `5606fe2` 保存了交接时的《末班车》《坍塌》《脱轨舱》独立入口和全部依赖。当前采用同学分支 `origin/feature/mass-transfer-demo` 的 `6cafc39`，其中原 CollapseRun 和 DetachPod 场景分别承载《断层滑行》和《双仓电磁车》，MutualSwitch 为新增场景。保留本地主菜单和演示生成器。
-- 以《末班车》的深蓝钢构、青色边灯、红蓝发光核心为基准。后续三段共用 CollapseCameraFinish，电磁车保留 RoverLens，互为开关保留首房透视和后续合屏侧视。未调整路线、判定、计时或谜题。电磁车实际入口在 RoverRun.cs，旧版 DetachPodRun.cs 中的 Legacy 方法不负责主流程。
-- 正式构建使用 Unity 菜单 **Tools → Polarity Facility → Build Local Campaign for Windows** 或批处理入口 `PolarityFacility.FacilityBuilder.BuildLocalCampaign`。构建包含四个正式场景与八个演示。打包时压缩整个 Windows-FirstLevel 目录。
-
-### 复验
-
-在工程目录中运行下列 PowerShell 命令。回放会覆盖相同前缀的测试输出。
-
-```powershell
-$prefix = Join-Path (Resolve-Path Logs) 'chapter'
-& .\Build\Windows-FirstLevel\PolarityFacility.exe -chapterProof $prefix -logFile "$prefix.log"
-```
-
-`-chapterProof` 通过实际通关条件和切场函数跑完四段，检查最终返回首页。测试使用 LastTrain.ChapterTest 键。完整的藏品和重玩回归使用 `-lastTrainProof` 与独立的 LastTrain.Test 键。分项回放可换用 `-collapseProof`、`-detachProof`、`-mutualProof` 或 `-facilityCampaign -facilityProof`。后台隐藏窗口的菜单和 HUD 截图可能为黑屏，场景相机可正常出图。自动回放未模拟真实鼠标点击。
-
-本机记录可查 [构建日志](Logs/combined4.log)、[四段联跑](Logs/ChapterFinal/play.log)、[藏品与重玩](Logs/TrainFinal/play.log) 和 [八项演示](Logs/DemosA/play.log)。联跑通过信号楼、断层共同出口、电磁车靠泊和四室复电，并返回首页。复电路线完成时重试 0 次，同步 3 次。
+[构建日志](Logs/platform-build.log) · [第一关三段联跑](Logs/chapter3.log) · [第二关回放](Logs/platform-play.log)。第一关原有的 `-lastTrainProof`、`-collapseProof`、`-detachProof` 和 `-facilityCampaign -facilityProof` 仍可用。
 
 ## 历史基线 · 末班车 v0.3.1　退回的两封信
 

@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &348711507
+--- !u!1 &1795530513
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -127,40 +127,119 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 348711509}
-  - component: {fileID: 348711508}
+  - component: {fileID: 1795530517}
+  - component: {fileID: 1795530516}
+  - component: {fileID: 1795530515}
+  - component: {fileID: 1795530514}
   m_Layer: 0
-  m_Name: Mutual Switch
+  m_Name: Back Platform
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &348711508
+--- !u!114 &1795530514
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 348711507}
+  m_GameObject: {fileID: 1795530513}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a254da99a3e5df74ebd34cd7f281c853, type: 3}
+  m_Script: {fileID: 11500000, guid: f3e7dc9f1b764b29864334527a546f7e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PolarityFacility.MutualSwitchRun
-  surfaceShader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
-  berthPlateShader: {fileID: 4800000, guid: aa47139cd536365488affc063b7b0d4e, type: 3}
-  berthSteelShader: {fileID: 4800000, guid: 45528c51c6697da4697e62d2182e3747, type: 3}
-  berthFinishShader: {fileID: 4800000, guid: ce63d3e41fe440678d2dab5b6c9d2900, type: 3}
-  berthCoreShader: {fileID: 4800000, guid: dfc6d7ee64c5bce4cbb3298c80c207e5, type: 3}
-  berthSignalShader: {fileID: 4800000, guid: 1ba30ba710a81a04a8ed958699aff8d4, type: 3}
---- !u!4 &348711509
+  m_EditorClassIdentifier: Assembly-CSharp::PolarityFacility.BackPlatform
+  trainMaterials:
+  - {fileID: 2100000, guid: 24e734b6cd30d534598de587545dbe9b, type: 2}
+  - {fileID: 2100000, guid: f1371d7c38407cb4d9602d529f77a4ce, type: 2}
+  - {fileID: 2100000, guid: 9f9e9cf96c51ca24db9bb863eec6b902, type: 2}
+  - {fileID: 2100000, guid: e92a23bcc199c3e4e83a0e69bcf74c89, type: 2}
+  - {fileID: 2100000, guid: 694f8c66eaaa659448cfda6f25dc48cf, type: 2}
+  - {fileID: 2100000, guid: 094b4c804724a6546bead6eedeb167c0, type: 2}
+  - {fileID: 2100000, guid: 8d2c6051410f17e44ae2c4c8519b3027, type: 2}
+  - {fileID: 2100000, guid: 9a04008537b2bfe4090cb47fa84bc4ab, type: 2}
+  - {fileID: 2100000, guid: 53b27aac96fd0cc42b712a33a3311b57, type: 2}
+  - {fileID: 2100000, guid: 470061ffb1943f04ca588b4b8bd7b13a, type: 2}
+  - {fileID: 2100000, guid: 22a265ea166cdd64eb460cfa75d752a7, type: 2}
+  - {fileID: 2100000, guid: d1a1bd80ab266ad48b9afb43beca17ac, type: 2}
+  - {fileID: 2100000, guid: 0de6fbb7da1dfee49b4d9ab8c8b301bd, type: 2}
+  - {fileID: 2100000, guid: 2c307d96516eeb4489af94b25398ed52, type: 2}
+  - {fileID: 2100000, guid: af159bdd03051cd4faa4ddec7c5c7fd3, type: 2}
+  - {fileID: 2100000, guid: dd1473ef3fe62204fba7119cad22e032, type: 2}
+  - {fileID: 2100000, guid: 7c20e360d4e25b64a8b241024f09c8bd, type: 2}
+  - {fileID: 2100000, guid: 1bf5c2bf6d2d5ca4bb15451c58a0f8a7, type: 2}
+  - {fileID: 2100000, guid: ac2a13c00b2854a4d9f390bd4cea123b, type: 2}
+  - {fileID: 2100000, guid: 0bd14cb03482a384c845966441b6bf25, type: 2}
+  - {fileID: 2100000, guid: ad7a74d1a0c0c8b4b9572b7a28e81613, type: 2}
+  - {fileID: 2100000, guid: afcc396e346899249b133523d8bcf5bc, type: 2}
+  - {fileID: 2100000, guid: b346bfbe42cff6048b7e11510440f5ae, type: 2}
+--- !u!81 &1795530515
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1795530513}
+  m_Enabled: 1
+--- !u!20 &1795530516
+Camera:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1795530513}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.08627451, g: 0.13725491, b: 0.20784314, a: 1}
+  m_projectionMatrixMode: 1
+  m_GateFitMode: 2
+  m_FOVAxisMode: 0
+  m_Iso: 200
+  m_ShutterSpeed: 0.005
+  m_Aperture: 16
+  m_FocusDistance: 10
+  m_FocalLength: 50
+  m_BladeCount: 5
+  m_Curvature: {x: 2, y: 11}
+  m_BarrelClipping: 0.25
+  m_Anamorphism: 0
+  m_SensorSize: {x: 36, y: 24}
+  m_LensShift: {x: 0, y: 0}
+  m_NormalizedViewPortRect:
+    serializedVersion: 2
+    x: 0
+    y: 0
+    width: 1
+    height: 1
+  near clip plane: 0.3
+  far clip plane: 1000
+  field of view: 60
+  orthographic: 0
+  orthographic size: 5
+  m_Depth: 0
+  m_CullingMask:
+    serializedVersion: 2
+    m_Bits: 0
+  m_RenderingPath: -1
+  m_TargetTexture: {fileID: 0}
+  m_TargetDisplay: 0
+  m_TargetEye: 3
+  m_HDR: 1
+  m_AllowMSAA: 1
+  m_AllowDynamicResolution: 0
+  m_ForceIntoRT: 0
+  m_OcclusionCulling: 1
+  m_StereoConvergence: 10
+  m_StereoSeparation: 0.022
+--- !u!4 &1795530517
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 348711507}
+  m_GameObject: {fileID: 1795530513}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -173,4 +252,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 348711509}
+  - {fileID: 1795530517}

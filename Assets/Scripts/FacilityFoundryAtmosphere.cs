@@ -16,6 +16,15 @@ namespace PolarityFacility
             if (shader != null && shader.isSupported) atmosphere = new Material(shader);
         }
 
+        internal Vector3 StationOrigin {get;set;}
+
+        internal void UseStationShader()
+        {
+            if (atmosphere != null) return;
+            shader = Shader.Find("Polarity/Foundry Atmosphere");
+            if (shader != null && shader.isSupported) atmosphere = new Material(shader);
+        }
+
         private void OnDestroy()
         {
             if (atmosphere != null) Destroy(atmosphere);
@@ -29,7 +38,7 @@ namespace PolarityFacility
                 return;
             }
             Transform eye = view.transform;
-            atmosphere.SetVector("_RayOrigin", eye.position);
+            atmosphere.SetVector("_RayOrigin", eye.position - StationOrigin);
             atmosphere.SetVector("_RayDirection", eye.forward);
             atmosphere.SetVector("_RayX", eye.right * (view.orthographicSize * view.aspect));
             atmosphere.SetVector("_RayY", eye.up * view.orthographicSize);

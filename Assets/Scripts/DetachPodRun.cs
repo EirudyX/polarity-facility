@@ -143,7 +143,7 @@ namespace PolarityFacility
                 state = State.Ready;
                 return;
             }
-            if (Input.GetKeyDown(KeyCode.Return) && TryEnterMutualSwitch()) return;
+            if (Input.GetKeyDown(KeyCode.Return) && TryFinishChapter()) return;
             if (state != State.Running) return;
 
             if (soloMode)
@@ -248,11 +248,12 @@ namespace PolarityFacility
             moveA = moveB = Vector2.zero;
         }
 
-        private bool TryEnterMutualSwitch()
+        private bool TryFinishChapter()
         {
-            if (state != State.Result || practiceDoor || !Application.CanStreamedLevelBeLoaded(MutualSwitchRun.SceneName))
+            if (state != State.Result || practiceDoor || !LevelNavigation.MenuAvailable)
                 return false;
-            SceneManager.LoadScene(MutualSwitchRun.SceneName);
+            LevelNavigation.ChapterReturned = LevelNavigation.ChapterProof >= 0;
+            LevelNavigation.ReturnToLevels();
             return true;
         }
 
@@ -623,9 +624,7 @@ namespace PolarityFacility
             GUI.Label(new Rect(panel.xMax - 176, panel.y + 274, 136, 22),
                 course.Grade == "S" ? "无失误 · 高余电" : course.Grade == "A" ? "稳健通关" : "成功脱出", smallStyle);
             FacilityConsole.Fill(new Rect(panel.x + 34, panel.y + h - 58, w - 68, 1), FacilityConsole.Line);
-            string resultControls = Application.CanStreamedLevelBeLoaded(MutualSwitchRun.SceneName)
-                ? "Enter 下一关（本地双人）     R 重玩     Esc 返回选关"
-                : "R 重玩整关      Esc 返回选关";
+            string resultControls = "Enter 返回选关     R 重玩";
             GUI.Label(new Rect(panel.x + 34, panel.y + h - 42, w - 68, 28), resultControls, boldStyle);
         }
     }

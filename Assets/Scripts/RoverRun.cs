@@ -59,7 +59,7 @@ namespace PolarityFacility
             if(Input.GetKeyDown(KeyCode.F4)){BeginDrive(true);return;}
             if(Input.GetKeyDown(KeyCode.R)){BeginDrive(practiceDoor);return;}
             if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)){
-                if(state==State.Result && !practiceDoor && TryEnterMutualSwitch())return;
+                if(state==State.Result && !practiceDoor && TryFinishChapter())return;
                 if(state!=State.Running){BeginDrive(false);return;}
                 showControls=false;
             }
@@ -290,7 +290,7 @@ namespace PolarityFacility
                 GUI.Label(new Rect(88,100,460,46),state==State.Result?(practiceDoor?"练习完成":$"靠泊完成     {rover.Grade} 级"):"03    /    双仓电磁车",bigNumberStyle);
                 if(state==State.Result){
                     GUI.Label(new Rect(88,196,465,288),$"耗时   {rover.Clock:F1} s\n\n车体   {rover.Hp:F0}    电量   {rover.E:F0}\n\n擦边   {rover.Nears}    命中   {rover.Accurate}/{rover.Shots}\n\n协作转弯   {rover.Turns}    回档   {rover.Faults}    救援   {rover.Rescues}",resultStyle);
-                    GUI.Label(new Rect(88,543,468,48),practiceDoor?"Enter 正式关卡    R 重练    Esc 选关":"Enter 互为开关    R 重试    Esc 选关",headingStyle);return;
+                    GUI.Label(new Rect(88,543,468,48),practiceDoor?"Enter 正式关卡    R 重练    Esc 选关":"Enter 返回选关    R 重试    Esc 选关",headingStyle);return;
                 }
                 GUI.Label(new Rect(88,162,460,48),soloMode?"单人调试    Tab 切球    F2 双人":"本地双人    F2 切换单人调试",headingStyle);
                 GUI.Label(new Rect(88,228,480,286),

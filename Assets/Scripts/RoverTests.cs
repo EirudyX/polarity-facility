@@ -218,14 +218,14 @@ namespace PolarityFacility
             }
             if(rover.Done && rover.Faults==0)Debug.Log("PASS Rover player "+rover.S+" time "+rover.Clock+" hits "+rover.Hits+" turns "+rover.Turns);
             else Debug.LogError("FAIL Rover player at "+rover.S);
-            if (LevelNavigation.ChapterProof >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "-detachToMutual") >= 0)
+            if (LevelNavigation.ChapterProof >= 0)
             {
                 if (rover.Done && rover.Faults == 0)
                 {
                     state = State.Result;
-                    if (TryEnterMutualSwitch()) yield break;
+                    if (TryFinishChapter()) yield break;
                 }
-                Debug.LogError("FAIL rover to mutual switch");
+                Debug.LogError("FAIL rover to menu");
                 Application.Quit(1);
                 yield break;
             }
