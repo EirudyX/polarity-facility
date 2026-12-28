@@ -136,10 +136,12 @@ namespace PolarityFacility
                     {
                         V sample=descent[RoundToInt((i-240)/119f*(descent.Count-1))];
                         point=MagnetRules.Planar(sample);
-                        PutBody(0,point);bodies[0].position=sample;
+                        PutBody(0,point);
+                        ball[0].position=sample;bodies[0].position=sample;
                     }
                     else PutBody(0,point);
                     yield return null;
+                    if(replay)Check(Dist(ball[0].position,descent[RoundToInt((i-240)/119f*(descent.Count-1))])<.01f,"sprint replay pose");
                     var prev=RenderTexture.active;
                     Rect viewport=cam.rect;
                     try
