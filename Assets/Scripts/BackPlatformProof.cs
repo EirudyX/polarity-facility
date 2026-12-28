@@ -219,6 +219,51 @@ namespace PolarityFacility
             Debug.Log("PASS platform 48 completion orders, including 022 direct flip (logical search)");
         }
 
+        IEnumerator MapReview(string path)
+        {
+            string prefix=path+"north-"+Screen.width+"x"+Screen.height+"-";
+            IEnumerator Shot(string name)
+            {
+                yield return new WaitForEndOfFrame();
+                var frame=ScreenCapture.CaptureScreenshotAsTexture();
+                System.IO.File.WriteAllBytes(prefix+name+".png",frame.EncodeToPNG());
+                Destroy(frame);
+            }
+            PutBody(0,site[6]-V.right*2);PutBody(1,site[6]+V.right*2);
+            map=true;yield return null;
+            yield return Shot("map");
+            measuringLabels=true;
+            int missing=0;
+            for(int n=0;n<64;n++)
+            {
+                for(int k=0;k<3;k++)s.ring[k]=(n>>(2*k))&3;
+                ReservePlayers();MapCaptions();
+                Check(!mapBadges[0].Overlaps(mapBadges[1]),"north player badges");
+                if(captions.Count!=13)missing++;
+                for(int k=2;k<captions.Count;k++)for(int j=0;j<k;j++)
+                    Check(!captions[k].Overlaps(captions[j]),"north overlap "+n);
+            }
+            measuringLabels=false;
+            Array.Clear(s.ring,0,3);
+            Check(missing==0,"MAP-01 missing layouts "+missing+"/64");
+            Debug.Log("PASS MAP-01 north bridge, 64 orientations at "+Screen.width+"x"+Screen.height);
+            map=false;yield return null;
+            yield return Shot("near");
+            PutBody(0,Seat(0,0));PutBody(1,Seat(0,2)+V.right*8);
+            splitTime=.71f;
+            yield return Shot("split");
+            Check(cams[1].enabled,"MAP-01 enter split");
+            PutBody(1,Seat(0,2));
+            splitTime=0;
+            yield return Shot("return");
+            Check(cams[1].enabled,"MAP-01 split held during approach");
+            foreach(var panel in labelPanels)
+                Check(panel.box.xMax<=638||panel.box.xMin>=642,"MAP-01 split divider");
+            splitTime=1.01f;
+            yield return Shot("joined");
+            Check(!cams[1].enabled,"MAP-01 leave split");
+        }
+
         IEnumerator Proof()
         {
             Physics.simulationMode=SimulationMode.Script;CheckOrders();yield return null;intro=0;zone=0;yield return null;
@@ -232,6 +277,7 @@ namespace PolarityFacility
             Check(captions.Count==13,"map labels "+captions.Count);
             for(int k=2;k<captions.Count;k++)for(int j=0;j<k;j++)Check(!captions[k].Overlaps(captions[j]),"map overlap");
             Debug.Log("PASS all map labels including north bridge and three ring pointers");map=false;
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-mapReview")>=0)yield return MapReview(path);
             PutBody(0,Spot(0,-1));PutBody(1,Spot(0,1));pole[0]=1;pole[1]=-1;AtRest(35);
             Check(experiment==1&&pick==0,"first ticket");
             yield return new WaitForSeconds(.8f);

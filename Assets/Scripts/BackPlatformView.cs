@@ -124,10 +124,15 @@ namespace PolarityFacility
             if(splitTime>(split?1:.7f)){split=!split;splitTime=0;}
             bool wide=map||moving==9||ended&&endTime>3;
             bool dual=split&&!wide&&!travel;
+            bool changed=wasDual!=dual||wasMap!=map;
+            if(changed)System.Array.Clear(slots,0,slots.Length);
             cams[1].enabled=dual;
             for(int i=0;i<(dual?2:1);i++)
             {
-                Camera cam=cams[i];cam.rect=dual?new Rect(i*.5f,0,.5f,1):new Rect(0,0,1,1);
+                Camera cam=cams[i];
+                // The second camera may still be looking at the previous split location.
+                if(changed)zoom[i]=0;
+                cam.rect=dual?new Rect(i*.5f,0,.5f,1):new Rect(0,0,1,1);
                 V focus=dual?ball[i].position:(ball[0].position+ball[1].position)/2;
                 float size=dual?9.5f:Max(7.7f,5.1f+gap*.42f);
 
@@ -157,7 +162,9 @@ namespace PolarityFacility
                 }
                 Frame(cam,focus,size,wide,proof?1:dt);
             }
+            wasDual=dual;wasMap=map;
         }
+        bool wasDual,wasMap;
         GUIStyle style;
         void Text(float x,float y,float w,string text,Color c,int size=16,TextAnchor align=TextAnchor.MiddleCenter)
         {
@@ -165,25 +172,53 @@ namespace PolarityFacility
         }
         void Panel(float x,float y,float w,float h)=>FacilityConsole.Panel(new Rect(x,y,w,h));
         readonly System.Collections.Generic.List<Rect> captions=new System.Collections.Generic.List<Rect>();
+        readonly System.Collections.Generic.List<(Rect box,string text,Color color)> labelPanels=new System.Collections.Generic.List<(Rect,string,Color)>();
         bool measuringLabels;
-        void Label(V p,string text,Color c,int w=104)
+        // Keep the last valid offset for each map landmark and each console in each view.
+        readonly int[] slots=new int[12+2*12];
+        static Rect PlaceLabel(System.Collections.Generic.List<Rect> occupied,float x,float y,int w,
+            float left,float right,float top,float bottom,int preferred,out int slot)
+        {
+            // Search adjacent rows before giving up a crowded anchor. Bounds include padding.
+            for(int attempt=-1;attempt<45;attempt++)
+            {
+                int k=attempt<0?preferred:attempt;
+                if(attempt>=0&&k==preferred)continue;
+                int row=k/5,col=k%5;
+                float dx=col==0?0:col==1?116:col==2?-116:col==3?208:-208;
+                float dy=(row%2==1?-1:1)*((row+1)/2)*36;
+                float cx=Clamp(x+dx,left+w*.5f,right-w*.5f),cy=Clamp(y+dy,top,bottom);
+                Rect rect=new Rect(cx-w*.5f-4,cy-17,w+8,34);
+                bool clear=true;
+                foreach(var other in occupied)if(other.Overlaps(rect)){clear=false;break;}
+                if(!clear)continue;
+                slot=k;
+                return rect;
+            }
+            slot=0;
+            return default;
+        }
+        void Label(V p,string text,Color c,int w=104,int id=-1)
         {
             foreach(var cam in cams)if(cam.enabled)
             {
                 V q=cam.WorldToScreenPoint(p);
                 float x=q.x/Screen.width*1280,y=720-q.y/Screen.height*720;
                 float left=cam.rect.x*1280+6,right=cam.rect.xMax*1280-6;
-                if(q.z<0||y<40||y>641||x<left||x>right)continue;
-                float minY=hint>0?136:86;
-                for(int k=0;k<15;k++)
+                int key=id>=12&&cam==cams[1]?id+12:id;
+                if(q.z<0||y<40||y>641||x<left||x>right)
                 {
-                    float ox=k==0?0:k%5==1?124:k%5==2?-124:0;
-                    float oy=k==0?0:(k/5+(k%5>=3?1:0))*(k%5==4?-36:36);
-                    float cx=Clamp(x+ox,left+w*.5f,right-w*.5f),cy=Clamp(y+oy,minY,helpTop);
-                    Rect bounds=new Rect(cx-w*.5f-4,cy-17,w+8,34);
-                    if(captions.Exists(b=>b.Overlaps(bounds)))continue;
-                    captions.Add(bounds);
-                    if(measuringLabels)break;
+                    if(key>=0&&!measuringLabels)slots[key]=0;
+                    continue;
+                }
+                Rect bounds=PlaceLabel(captions,x,y,w,left,right,hint>0||intro>0?136:86,helpTop,
+                    key<0||measuringLabels?0:slots[key],out int slot);
+                if(bounds.width==0)continue;
+                if(key>=0&&!measuringLabels)slots[key]=slot;
+                captions.Add(bounds);
+                if(!measuringLabels)
+                {
+                    float cx=bounds.center.x,cy=bounds.center.y;
                     if(Abs(cx-x)>w*.5f||Abs(cy-y)>16)
                     {
                         var before=GUI.matrix;
@@ -191,7 +226,8 @@ namespace PolarityFacility
                         FacilityConsole.Fill(new Rect(x,y-1,new Vector2(cx-x,cy-y).magnitude,2),c);
                         GUI.matrix=before;
                     }
-                    Panel(cx-w*.5f,cy-14,w,28);Text(cx-w*.5f,cy-16,w,text,c,15);break;
+                    // Paint all panels after the leaders, so later lines cannot cross earlier text.
+                    labelPanels.Add((bounds,text,c));
                 }
             }
         }
@@ -278,7 +314,8 @@ namespace PolarityFacility
             if(map||moving==9)
             {
                 var c=pole[i]>0?FacilityConsole.Red:ice;
-                Panel(x-16+i*16,y-15,28,28);Text(x-16+i*16,y-17,28,i==0?"A":"B",c,15);return;
+                var badge=mapBadges[i];
+                Panel(badge.x,badge.y,28,28);Text(badge.x,badge.y-2,28,i==0?"A":"B",c,15);return;
             }
             string sign=pole[i]>0?"N":"S";
             Text(x-19,y-14,40,sign,Color.black,17);
@@ -303,28 +340,65 @@ namespace PolarityFacility
             GUI.color=old;
         }
         float helpTop=>hint>0||book||!Done(0)?564:608;
+        readonly Rect[] mapBadges=new Rect[2];
+        static void SeparateBadges(Rect[] badges)
+        {
+            if(Abs(badges[0].x-badges[1].x)>=32||Abs(badges[0].y-badges[1].y)>=32)return;
+            int left=badges[0].x<=badges[1].x?0:1;
+            float mid=Clamp((badges[0].center.x+badges[1].center.x)*.5f,36,1244);
+            badges[left].x=mid-30;badges[1-left].x=mid+2;
+        }
         void ReservePlayers()
         {
             captions.Clear();
+            labelPanels.Clear();
+            if(map||moving==9)
+            {
+                for(int i=0;i<2;i++)
+                {
+                    V p=cams[0].WorldToScreenPoint(ball[i].position);
+                    float x=1280*p.x/Screen.width,y=720-720*p.y/Screen.height;
+                    mapBadges[i]=new Rect(Clamp(x-14,6,1246),Clamp(y-14,hint>0||intro>0?119:71,helpTop-14),28,28);
+                }
+                SeparateBadges(mapBadges);
+                foreach(var b in mapBadges)captions.Add(new Rect(b.x-3,b.y-3,34,34));
+                return;
+            }
+            if(hint>0&&!book&&!map&&!resetAsk&&practice==0)captions.Add(new Rect(17,137,236,72));
+            foreach(var cam in cams)if(cam.enabled)
             for(int i=0;i<2;i++)
             {
-                var cam=cams[1].enabled?cams[i]:cams[0];
                 V p=cam.WorldToScreenPoint(ball[i].position);
                 float x=1280*p.x/Screen.width,y=720-720*p.y/Screen.height;
-                captions.Add(map||moving==9?new Rect(x-18,y-17,50,34):new Rect(x-44,y-56,88,76));
+                bool owner=!cams[1].enabled||cam==cams[i];
+                float dx=lane>=0?(i==lower?46:-46):0;
+                Rect box=!owner?new Rect(x-24,y-24,48,48):
+                    new Rect(x-44+Min(dx,0),y-56,88+Abs(dx),82);
+                box.xMin=Max(box.xMin,cam.rect.xMin*1280);
+                box.xMax=Min(box.xMax,cam.rect.xMax*1280);
+                if(p.z>0&&box.width>0)captions.Add(box);
             }
         }
         void MapCaptions()
         {
-                for(int j=0;j<=6;j++)Label(Ground(site[j]),j==0?(Done(7)?"02 南站":"01 南站"):names[j],Done(j)?ice:gold,122);
+                if(Open(8))Label(Ground(Center(8)),"接车",gold,76,10);
+                void Site(int j)=>Label(Ground(site[j]),j==0?(Done(7)?"02 南站":"01 南站"):
+                    j==6?"北桥 · 悬钟长桥":names[j],Done(j)?ice:gold,122,j);
+                int target=-1;
+                for(int j=4;j<=7;j++)if(Open(j)&&!Done(j)){target=j==7?0:j;break;}
+                if(target>=0)Site(target);
+                if(target!=6)Site(6);
                 for(int k=0;k<3;k++)
                 {
                     float head=s.ring[k];
                     if(moving==9)for(int i=0;i<2;i++)if(seat[i]==k)head+=Progress*pole[i];
-                    Label(Ground(Quaternion.Euler(0,head*90,0)*V.forward*radius[k]),ringName[k]+"环",palette[k],62);
+                    string direction="北东南西"[s.ring[k]].ToString();
+                    if(moving==9)for(int i=0;i<2;i++)if(seat[i]==k)
+                        direction+="→"+"北东南西"[(s.ring[k]+pole[i]+4)%4];
+                    Label(Ground(Quaternion.Euler(0,head*90,0)*V.forward*radius[k]),ringName[k]+"环 "+direction,palette[k],moving==9?94:76,7+k);
                 }
-                if(Open(8))Label(Ground(Center(8)),"接车",gold,76);
-                if(ItemOpen(0))Label(Deck(relic[0]),"反印票",purple,84);
+                for(int j=0;j<6;j++)if(j!=target)Site(j);
+                if(ItemOpen(0))Label(Deck(relic[0]),"反印票",purple,84,11);
         }
         void OnGUI()
         {
@@ -372,7 +446,13 @@ namespace PolarityFacility
                     if(t.sign!=0||!Near(0,Center(j)+t.a)&&!Near(1,Center(j)+t.a))Label(Ground(Center(j)+t.a)+V.up*(1.46f+LiftHeight(Center(j)+t.a)),Sign(1)+t.left,t.sign==1?FacilityConsole.Red:t.sign==-1?ice:gold,104);
                     if(t.sign!=0||!Near(0,Center(j)+t.b)&&!Near(1,Center(j)+t.b))Label(Ground(Center(j)+t.b)+V.up*(1.46f+LiftHeight(Center(j)+t.b)),Sign(-1)+t.right,t.sign==1?ice:t.sign==-1?FacilityConsole.Red:gold,104);
                 }
-                if(Done(0)&&workshop<0&&lane<0&&moving<0)for(int d=0;d<4;d++)for(int k=0;k<3;k++)Label(Ground(Seat(d,k))+V.up*1.5f,ringName[k]+"环",palette[k],60);
+                if(Done(0)&&workshop<0&&lane<0&&moving<0)for(int d=0;d<4;d++)for(int k=0;k<3;k++)Label(Ground(Seat(d,k))+V.up*1.5f,ringName[k]+"环",palette[k],60,12+d*3+k);
+            }
+            foreach(var label in labelPanels)
+            {
+                Rect b=label.box;
+                Panel(b.x+4,b.y+3,b.width-8,28);
+                Text(b.x+4,b.y+1,b.width-8,label.text,label.color,15);
             }
             if(cams[1].enabled)FacilityConsole.Fill(new Rect(638,0,4,720),FacilityConsole.Line);
             if(intro<.75f)for(int i=0;i<2;i++)Badge(i);
