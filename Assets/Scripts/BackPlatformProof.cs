@@ -226,8 +226,17 @@ namespace PolarityFacility
             {
                 yield return new WaitForEndOfFrame();
                 var frame=ScreenCapture.CaptureScreenshotAsTexture();
-                System.IO.File.WriteAllBytes(prefix+name+".png",frame.EncodeToPNG());
-                Destroy(frame);
+                Check(frame!=null,"missing map frame "+name);
+                try
+                {
+                    bool visible=false;
+                    for(int y=8;y<frame.height&&!visible;y+=32)
+                        for(int x=8;x<frame.width;x+=32)
+                            if(frame.GetPixel(x,y).maxColorComponent>.1f){visible=true;break;}
+                    Check(visible,"blank map frame "+name+"; keep the game window visible");
+                    System.IO.File.WriteAllBytes(prefix+name+".png",frame.EncodeToPNG());
+                }
+                finally { Destroy(frame); }
             }
             PutBody(0,site[6]-V.right*2);PutBody(1,site[6]+V.right*2);
             map=true;yield return null;
@@ -247,9 +256,15 @@ namespace PolarityFacility
             Array.Clear(s.ring,0,3);
             Check(missing==0,"MAP-01 missing layouts "+missing+"/64");
             Debug.Log("PASS MAP-01 north bridge, 64 orientations at "+Screen.width+"x"+Screen.height);
-            map=false;yield return null;
+            int savedHint=hint;
+            hint=1;
+            PutBody(0,site[6]+V.right*2);PutBody(1,site[6]-V.right*2);
+            yield return Shot("swap-help");
+            Check(mapBadges[0].x>mapBadges[1].x,"MAP-01 badge order after swap");
+            hint=savedHint;map=false;yield return null;
             yield return Shot("near");
-            PutBody(0,Seat(0,0));PutBody(1,Seat(0,2)+V.right*8);
+            PutBody(0,Seat(0,0));PutBody(1,site[2]+new V(8,0,-2));
+            Check(Floor(pos[0])&&Floor(pos[1]),"MAP-01 split positions on deck");
             splitTime=.71f;
             yield return Shot("split");
             Check(cams[1].enabled,"MAP-01 enter split");
