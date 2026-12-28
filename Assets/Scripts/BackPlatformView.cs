@@ -465,9 +465,9 @@ namespace PolarityFacility
             {
                 Panel(21,654,356,45);Panel(391,654,498,45);Panel(903,654,356,45);
                 FacilityConsole.Light(35,674,FacilityConsole.Red);FacilityConsole.Light(920,674,ice);
-                Text(47,660,320,"A   WASD   左Shift 疾跑   Q 换极   空格 跳",white,15);
+                Text(47,660,320,"A  WASD  左Shift疾跑  Q换极  空格跳",white,15);
                 Text(391,660,498,practice>0?"F2–F4 工坊    F9–F11 工程    F6 重玩    Esc 退出试玩":"H 提示   V 地图   Tab 收藏   R + P 重聚   F6 重试   F8 新游戏",ice,14);
-                Text(932,660,320,"B   方向键   / 疾跑   右Shift 换极   右Ctrl 跳",white,15);
+                Text(932,660,320,"B  方向键  / 疾跑  右Shift换极  右Ctrl跳",white,15);
             }
             else if(!status)
             {
