@@ -33,8 +33,7 @@ namespace PolarityFacility
                 else trackRise[j]=MoveTowards(trackRise[j],access?1:0,dt*.84f);
                 links[j].gameObject.SetActive(trackRise[j]>0);
                 links[j].position=V.down*(1-SmoothStep(0,1,trackRise[j]))*3;
-                float n=s.ring[j];
-                if(moving==9)for(int i=0;i<2;i++)if(seat[i]==j)n+=Progress*pole[i];
+                float n=RingHead(j);
                 if(j==0&&!Done(7))n+=flip*2;
                 rings[j].rotation=Quaternion.Euler(0,n*90,0);
             }
@@ -122,9 +121,10 @@ namespace PolarityFacility
             float gap=Dist(ball[0].position,ball[1].position);
             if(split?gap<9:gap>14&&moving!=7)splitTime+=dt;else splitTime=0;
             if(splitTime>(split?1:.7f)){split=!split;splitTime=0;}
-            bool wide=map||moving==9||ended&&endTime>3;
+            bool overview=map||moving==9;
+            bool wide=overview||ended&&endTime>3;
             bool dual=split&&!wide&&!travel;
-            bool changed=wasDual!=dual||wasMap!=map;
+            bool changed=wasDual!=dual||wasMap!=overview;
             if(changed)System.Array.Clear(slots,0,slots.Length);
             cams[1].enabled=dual;
             for(int i=0;i<(dual?2:1);i++)
@@ -162,7 +162,7 @@ namespace PolarityFacility
                 }
                 Frame(cam,focus,size,wide,proof?1:dt);
             }
-            wasDual=dual;wasMap=map;
+            wasDual=dual;wasMap=overview;
         }
         bool wasDual,wasMap;
         GUIStyle style;
@@ -256,7 +256,8 @@ namespace PolarityFacility
                 case 6:return s.step[6]==3?"横梁锁定，北桥正在升起。":"看两座支架之间的横梁和地面的进度灯。";
                 case 7:return s.step[7]==0?"锁扣向两侧滑开，下一步靠近转轴。":"两球先退到左右外廊，等站台翻到 02 面再回到转轴。";
                 case 8:return new[]{"列车正驶向南侧中环。","列车正在进南站。","打孔完成，车门正在打开。","两人正在登车。"}[s.step[8]];
-                default:return "看地图上的环名。红球选中的环顺时针转一格，蓝球选中的环逆时针转一格。";
+                case 9:return TurnCaption();
+                default:return "";
             }
         }
         readonly float[] trackRise=new float[3];
@@ -273,11 +274,7 @@ namespace PolarityFacility
             if(pick>=0)return Experiment();
             int near=NearbyItem();
             if(near>=0&&zone!=9&&(zone<0||Done(zone)||!Open(zone)||near==0||Dist(pos[0],relic[near])<2.42f||Dist(pos[1],relic[near])<2.42f))return "可选收藏 · "+First(near);
-            if(zone==9)
-            {
-                if(parkedA>=0)return "转动完成。要再转一次，先滚出圆盘再回来。按 H 看下一步。";
-                return "选两个已解锁的不同圆盘。红球让环顺时针转一格，蓝球让环逆时针转一格。";
-            }
+            if(zone==9)return RingPrompt();
             if(zone<0||Done(zone)||!Open(zone))return Guidance();
             if(zone==8&&s.step[8]==2)return paper<2?"左侧蓝球压送纸盘，还需 "+(2-paper)+" 次。原地跳起再落下可以再压一次。":needle==0?"左球保持蓝色。右球在打孔盘上换成蓝色，把针移到下排。":"左球保持蓝色。右球换红色，打孔开门。";
             Task t=Current(zone);
@@ -290,6 +287,7 @@ namespace PolarityFacility
             if(!Done(0))return s.introLock==0?"A 按 D，B 按左方向键。两球贴住后松开方向键，B 按右 Shift。":s.introLock==1?"左球守住左盘。右球变红，向上贴近玻璃柜右端，等蓝方块过来。":"右球回右盘。左球变蓝，向上贴近玻璃柜左端，等红方块过来。";
             if(pick>=0||NearbyItem()==0)return experiment>0&&pick==0?"一人从票上方绕，另一人从下方绕，分别去写着自己字母的盘。":"紫盘是支线收藏。两人都要在盘上，错过按压可以原地跳一次。";
             if(lane>=0)return "按提示的玩家持续按方向，另一人松开方向。保持一红一蓝。";
+            if(moving==9)return "白灯沿桥口移动。停稳后，金灯表示已对齐，青灯表示桥已修好。";
             if(moving>=0)return "等机关停下，再找亮起的圆盘。";
             if(zone==9||zone<0||Done(zone)||!Open(zone))
             {
@@ -322,9 +320,10 @@ namespace PolarityFacility
             Text(x-20,y-16,40,sign,Color.white,17);
             float shift=lane>=0?(i==lower?46:-46):0;
             bool running=sprint[i]&&!heldByMachine&&drive[i]!=V.zero&&vel[i].sqrMagnitude>17;
-            float w=ready[i]>=0||running?78:40,up=lane>=0?0:38;
+            string state=zone==9&&seat[i]>=0?RingBadge(i):ready[i]>=0?"就位":running?"疾跑":"";
+            float w=state.Length>0?78:40,up=lane>=0?0:38;
             Panel(x+shift-w/2,y-up-13,w,26);
-            Text(x+shift-w/2,y-up-16,w,(i==0?"A":"B")+(pole[i]>0?" +":" −")+(ready[i]>=0?"  就位":running?"  疾跑":""),pole[i]>0?new Color(1,.58f,.58f):ice,14);
+            Text(x+shift-w/2,y-up-16,w,(i==0?"A":"B")+(pole[i]>0?" +":" −")+"  "+state,pole[i]>0?new Color(1,.58f,.58f):ice,14);
         }
         void Ending()
         {
@@ -388,17 +387,19 @@ namespace PolarityFacility
                 for(int j=4;j<=7;j++)if(Open(j)&&!Done(j)){target=j==7?0:j;break;}
                 if(target>=0)Site(target);
                 if(target!=6)Site(6);
+                // Reserve fixed landmarks before the moving pointers approach them.
+                void OtherSites()
+                {
+                    for(int j=0;j<6;j++)if(j!=target)Site(j);
+                    if(ItemOpen(0))Label(Deck(relic[0]),"反印票",purple,84,11);
+                }
+                if(moving==9)OtherSites();
                 for(int k=0;k<3;k++)
                 {
-                    float head=s.ring[k];
-                    if(moving==9)for(int i=0;i<2;i++)if(seat[i]==k)head+=Progress*pole[i];
-                    string direction="北东南西"[s.ring[k]].ToString();
-                    if(moving==9)for(int i=0;i<2;i++)if(seat[i]==k)
-                        direction+="→"+"北东南西"[(s.ring[k]+pole[i]+4)%4];
-                    Label(Ground(Quaternion.Euler(0,head*90,0)*V.forward*radius[k]),ringName[k]+"环 "+direction,palette[k],moving==9?94:76,7+k);
+                    string direction=Done(k+1)?RingDirection(k):Compass[s.ring[k]].ToString();
+                    Label(Pointer(k,RingHead(k)),ringName[k]+"环 "+direction,palette[k],direction.Length>1?96:76,7+k);
                 }
-                for(int j=0;j<6;j++)if(j!=target)Site(j);
-                if(ItemOpen(0))Label(Deck(relic[0]),"反印票",purple,84,11);
+                if(moving!=9)OtherSites();
         }
         void OnGUI()
         {
@@ -412,15 +413,14 @@ namespace PolarityFacility
             if(status)
             for(int k=0;k<3;k++)
             {
-                string future="";
-                for(int i=0;i<2;i++)if(seat[i]==k&&Done(k+1)&&moving<0)future=" → "+"北东南西"[(s.ring[k]+pole[i]+4)%4];
-                Text(284+k*140,25,140,ringName[k]+"环  "+(Done(k+1)?"北东南西"[s.ring[k]].ToString()+future:"锁定"),palette[k]);
-                Text(728+k*105,25,102,new[]{"西桥","东桥","北桥"}[k]+(Done(k+4)?" 已落":Open(k+4)?" 对齐":" —"),Open(k+4)?gold:white,14);
+                Text(284+k*140,25,140,ringName[k]+"环  "+RingDirection(k),palette[k]);
+                BridgeStatusBar(k);
             }
             Panel(1066,17,193,49);Text(1076,25,175,practice>0?"Esc 返回正式进度":LevelNavigation.Muted?"M 开声   Esc 首页":"M 静音   Esc 首页",white,14);
             ReservePlayers();
             if(map||moving==9)
             {
+                if(moving==9)TurnTrails();
                 MapCaptions();
             }
             else
@@ -446,7 +446,12 @@ namespace PolarityFacility
                     if(t.sign!=0||!Near(0,Center(j)+t.a)&&!Near(1,Center(j)+t.a))Label(Ground(Center(j)+t.a)+V.up*(1.46f+LiftHeight(Center(j)+t.a)),Sign(1)+t.left,t.sign==1?FacilityConsole.Red:t.sign==-1?ice:gold,104);
                     if(t.sign!=0||!Near(0,Center(j)+t.b)&&!Near(1,Center(j)+t.b))Label(Ground(Center(j)+t.b)+V.up*(1.46f+LiftHeight(Center(j)+t.b)),Sign(-1)+t.right,t.sign==1?ice:t.sign==-1?FacilityConsole.Red:gold,104);
                 }
-                if(Done(0)&&workshop<0&&lane<0&&moving<0)for(int d=0;d<4;d++)for(int k=0;k<3;k++)Label(Ground(Seat(d,k))+V.up*1.5f,ringName[k]+"环",palette[k],60,12+d*3+k);
+                if(Done(0)&&workshop<0&&lane<0&&moving<0)
+                for(int d=0;d<4;d++)for(int k=0;k<3;k++)
+                {
+                    bool locked=zone==9&&!Done(k+1);
+                    Label(Ground(Seat(d,k))+V.up*1.5f,ringName[k]+(locked?"环 · 锁":"环"),palette[k],locked?82:60,12+d*3+k);
+                }
             }
             foreach(var label in labelPanels)
             {
@@ -459,8 +464,8 @@ namespace PolarityFacility
             bool help=hint>0||!Done(0)&&lane<0||book;
             float captionY=help?587:637;
             Panel(177,captionY,926,50);
-            FacilityConsole.Trace(202,captionY+2,78,ice);
-            Text(194,captionY+8,892,retry[0]||retry[1]?"双人回到安全台    /    "+(retry[0]?"等待 P":"等待 R")+" 确认，原键取消":notice>0?message:Objective(),gold,18);
+            FacilityConsole.Trace(202,captionY+2,moving==9?876*TurnFraction:78,ice);
+            Text(194,captionY+8,892,moving!=9&&(retry[0]||retry[1])?"双人回到安全台    /    "+(retry[0]?"等待 P":"等待 R")+" 确认，原键取消":notice>0?message:Objective(),gold,18);
             if(help)
             {
                 Panel(21,654,356,45);Panel(391,654,498,45);Panel(903,654,356,45);
@@ -475,7 +480,7 @@ namespace PolarityFacility
                 Text(451,25,378,"H  提示与按键      V  地图      Tab  收藏",ice,15);
             }
             if(hint>0||intro>0){Panel(230,76,820,38);Text(230,79,820,intro>0?"「 请到对面站台接车。 」":Tip(),ice);}
-            if(hint>0&&!book&&!map&&!resetAsk&&practice==0)
+            if(hint>0&&!book&&!map&&moving!=9&&!resetAsk&&practice==0)
             {
                 Panel(17,137,236,72);
                 Text(17,171,236,"试玩   F9 西渠   F10 东桥   F11 北桥",white,13);

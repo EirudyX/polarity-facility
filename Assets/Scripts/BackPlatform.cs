@@ -148,9 +148,9 @@ namespace PolarityFacility
             if(relay&&j==8)ExitRail();
             if(j==9)
             {
-                int plus=pole[0]>0?0:1;
-                s.ring=Turned(s.ring,seat[plus],seat[1-plus]);
-                Cancel();Tell("转环停稳   /   "+Route());
+                s.ring=turnHeads;turnHeads=null;
+                turnRoute=Route();
+                Cancel();Tell("转环停稳   /   "+turnRoute);
             }
             else
             {

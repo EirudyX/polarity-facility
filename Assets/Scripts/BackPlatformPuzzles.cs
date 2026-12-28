@@ -57,37 +57,36 @@ namespace PolarityFacility
             for(int j=1;j<=6;j++)if(Dist(site[j],p)<10)return j;
             return Dist(site[0],p)<11?7:-1;
         }
-        int parkedA=-1;V park0,park1;
         void Interact()
         {
             int old=zone;
             zone=Locate(pos[0]);if(zone<0||Done(zone))zone=Locate(pos[1]);
+            // Measure departure from the actual plate center, not from an edge
+            // where the ball first triggered. Sliding across a plate is not re-entry.
+            if(turnLatched&&(Dist(pos[0],parkedCenters[0])>1.12f||Dist(pos[1],parkedCenters[1])>1.12f))
+            {turnLatched=false;notice=0;}
             for(int i=0;i<2;i++)
             {
                 int found=-1;
-                if(Done(0))for(int d=0;d<4;d++)for(int k=0;k<3;k++)if(Near(i,Seat(d,k)))found=k;
-                if(found!=seat[i])Cancel();
+                if(Done(0))for(int d=0;d<4;d++)for(int k=0;k<3;k++)
+                {
+                    V center=Seat(d,k);
+                    if(!Near(i,center))continue;
+                    found=k;
+                    if(!turnLatched)parkedCenters[i]=center;
+                }
+                if(found!=seat[i])
+                {
+                    Cancel();
+                    if(found>=0&&!turnLatched)notice=0;
+                }
                 seat[i]=found;
             }
-            if(Dist(pos[0],park0)>1.12f||Dist(pos[1],park1)>1.12f)parkedA=-1;
             if(seat[0]>=0||seat[1]>=0)zone=9;
             if(old!=zone){hint=0;Cancel();}
             if(Collect())return;
             if(zone==0)return;
-            if(zone==9)
-            {
-                for(int i=0;i<2;i++)
-                {
-                    ready[i]=seat[i]>=0&&Done(seat[i]+1)?seat[i]:-1;
-                    if(press[i]&&seat[i]>=0&&ready[i]<0)Tell("这一环还锁着。先去"+names[seat[i]+1]);
-                }
-                if(ready[0]>=0&&ready[1]>=0&&(press[0]||press[1]))
-                {
-                    if(seat[0]==seat[1]||!Pair)Tell("选择不同的环，保持异极");
-                    else if(parkedA<0){parkedA=seat[0];park0=pos[0];park1=pos[1];Motion(9,3.2f);}
-                }
-                return;
-            }
+            if(zone==9){ReadConsole();return;}
             if(zone>=0&&!Done(zone)&&Open(zone))
             {
 
@@ -168,21 +167,23 @@ namespace PolarityFacility
         string Route()
         {
             if(!Done(0))return "候车厅双人试桥";
-            for(int j=4;j<=8;j++)if(!Done(j)&&Open(j))return "前往 "+names[j];
-            var q=new Queue<(int[] r,string first)>();var seen=new HashSet<int>();
-            q.Enqueue((s.ring,""));
+            for(int j=4;j<=8;j++)if(!Done(j)&&Open(j))
+                return j<=6?bridgeName[j-4]+"已对齐，前往"+names[j]:j==7?"回南站翻面":"到井心接车";
+            var q=new Queue<(int[] r,string first,int turns)>();var seen=new HashSet<int>();
+            q.Enqueue((s.ring,"",0));
             while(q.Count>0)
             {
-                var (r,first)=q.Dequeue();
+                var (r,first,turns)=q.Dequeue();
                 if(!seen.Add(16*r[0]+4*r[1]+r[2]))continue;
-                for(int j=4;j<=8;j++)if(!Done(j)&&Aligned(j,r))return first+"  →  "+names[j];
+                for(int j=4;j<=8;j++)if(!Done(j)&&Aligned(j,r))
+                    return names[j]+"还需转"+turns+"次，"+(turns>1?"先":"")+first;
                 for(int a=0;a<3;a++)for(int b=0;b<3;b++)if(a!=b&&Done(a+1)&&Done(b+1))
                 {
                     int[] n=Turned(r,a,b);
-                    q.Enqueue((n,first==""?"红球压"+ringName[a]+"环盘，蓝球压"+ringName[b]+"环盘":first));
+                    q.Enqueue((n,first==""?"正极压"+ringName[a]+"环盘，负极压"+ringName[b]+"环盘":first,turns+1));
                 }
             }
-            return "沿最外圈走，先完成任意两处工坊。左边吊秤，上方摆钟，右边回邮塔。";
+            return Guidance();
         }
     }
 }

@@ -181,6 +181,7 @@ namespace PolarityFacility
                 var side=i==0?V.left:V.Cross(V.up,dir);
                 Casing(side*6.5f+V.up*.6f,new V(1.7f,1.54f,1.72f),sockets[i]);
                 socketsLight[i]=Disc(side*6.5f+V.up*1.59f,.61f,gold,true,sockets[i]).GetComponent<Renderer>();
+                BuildApproach(i);
                 for(int d=-1;d<=1;d+=2)
                 {
                     if(i==0&&d==1)continue;
@@ -282,7 +283,7 @@ namespace PolarityFacility
             float compression=s.step[3]==1?1:0;
             if(moving==3)compression=s.step[3]==0?SmoothStep(0,1,(Progress-.86f)*7.15f):1-SmoothStep(0,1,Progress*12);
             springCoil.localScale=new V(1,1-.59f*compression,1);
-            for(int i=0;i<3;i++)socketsLight[i].sharedMaterial=Mat(Done(i+4)?ice:Open(i+4)?gold:navy,Open(i+4));
+            for(int i=0;i<3;i++)TickApproach(i);
             float show=Open(8)&&s.step[8]==2&&!ended?1:0;
             if(moving==8&&s.step[8]==2)show=1-SmoothStep(0,1,(Progress-.5f)*2);
             desk=!deskReady?show:MoveTowards(desk,show,Time.deltaTime*1.2f);

@@ -236,6 +236,14 @@ namespace PolarityFacility
             finally { Destroy(frame); }
         }
 
+        void CheckMapOverlap(string label)
+        {
+            // The 28px badges have separate 34px exclusion zones for labels.
+            Check(!mapBadges[0].Overlaps(mapBadges[1]),label+" player badges");
+            for(int k=2;k<captions.Count;k++)for(int j=0;j<k;j++)
+                Check(!captions[k].Overlaps(captions[j]),label+" overlap "+k+"/"+j);
+        }
+
         IEnumerator MapReview(string path)
         {
             string prefix=path+"north-"+Screen.width+"x"+Screen.height+"-";
@@ -249,10 +257,8 @@ namespace PolarityFacility
             {
                 for(int k=0;k<3;k++)s.ring[k]=(n>>(2*k))&3;
                 ReservePlayers();MapCaptions();
-                Check(!mapBadges[0].Overlaps(mapBadges[1]),"north player badges");
+                CheckMapOverlap("north "+n);
                 if(captions.Count!=13)missing++;
-                for(int k=2;k<captions.Count;k++)for(int j=0;j<k;j++)
-                    Check(!captions[k].Overlaps(captions[j]),"north overlap "+n);
             }
             measuringLabels=false;
             Array.Clear(s.ring,0,3);
