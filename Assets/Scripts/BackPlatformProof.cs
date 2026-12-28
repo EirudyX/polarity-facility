@@ -219,25 +219,27 @@ namespace PolarityFacility
             Debug.Log("PASS platform 48 completion orders, including 022 direct flip (logical search)");
         }
 
+        IEnumerator ReviewShot(string file)
+        {
+            yield return new WaitForEndOfFrame();
+            var frame=ScreenCapture.CaptureScreenshotAsTexture();
+            Check(frame!=null,"missing frame "+file);
+            try
+            {
+                bool visible=false;
+                for(int y=8;y<frame.height&&!visible;y+=32)
+                    for(int x=8;x<frame.width;x+=32)
+                        if(frame.GetPixel(x,y).maxColorComponent>.1f){visible=true;break;}
+                Check(visible,"blank frame "+file+"; keep the game window visible");
+                System.IO.File.WriteAllBytes(file,frame.EncodeToPNG());
+            }
+            finally { Destroy(frame); }
+        }
+
         IEnumerator MapReview(string path)
         {
             string prefix=path+"north-"+Screen.width+"x"+Screen.height+"-";
-            IEnumerator Shot(string name)
-            {
-                yield return new WaitForEndOfFrame();
-                var frame=ScreenCapture.CaptureScreenshotAsTexture();
-                Check(frame!=null,"missing map frame "+name);
-                try
-                {
-                    bool visible=false;
-                    for(int y=8;y<frame.height&&!visible;y+=32)
-                        for(int x=8;x<frame.width;x+=32)
-                            if(frame.GetPixel(x,y).maxColorComponent>.1f){visible=true;break;}
-                    Check(visible,"blank map frame "+name+"; keep the game window visible");
-                    System.IO.File.WriteAllBytes(prefix+name+".png",frame.EncodeToPNG());
-                }
-                finally { Destroy(frame); }
-            }
+            IEnumerator Shot(string name)=>ReviewShot(prefix+name+".png");
             PutBody(0,site[6]-V.right*2);PutBody(1,site[6]+V.right*2);
             map=true;yield return null;
             yield return Shot("map");
@@ -281,9 +283,16 @@ namespace PolarityFacility
 
         IEnumerator Proof()
         {
-            Physics.simulationMode=SimulationMode.Script;CheckOrders();yield return null;intro=0;zone=0;yield return null;
+            Physics.simulationMode=SimulationMode.Script;
+            if(ringReload==0)CheckOrders();
+            yield return null;intro=0;zone=0;yield return null;
             string path=System.IO.Path.GetDirectoryName(Application.dataPath)+"/../../Logs/";
             System.IO.Directory.CreateDirectory(path);
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ringReview")>=0)
+            {
+                yield return RingReview(path);
+                yield break;
+            }
             LevelNavigation.CaptureSceneCamera(cams[0],path+"platform-start.png");
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-captureHud")>=0)yield return LevelNavigation.CaptureFrame(path+"platform-hud.png");
             yield return new WaitForSeconds(.4f);
