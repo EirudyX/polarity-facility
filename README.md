@@ -1,5 +1,7 @@
 # 极性失控 Polarity Facility
 
+第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
+
 《极性失控》前期策划案的 Unity 3D 双球物理解谜切片。场景、美术与程序在工程内可编辑。原切片使用 Unity 2022.3.58f1c1，无第三方运行时插件。
 
 当前机制演示使用 Unity 6000.3.25f1。项目进度、验证记录和接续位置见 [HANDOFF.md](HANDOFF.md)。

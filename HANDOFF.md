@@ -1,5 +1,7 @@
 # 《极性失控》项目交接
 
+第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
+
 ## 当前开发基线 · 三桥版
 
 Unity 6000.3.25f1，分支 `feature/last-train-v0.3`。打开 `Assets/Scenes/LevelMenu.unity`。接手前运行 `git status -sb`，核对分支和未提交改动。以本分支的三桥版提交为起点。下方历史版本和旧版同学分享包不包含本轮更新。
