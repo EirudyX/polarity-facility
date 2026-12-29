@@ -10,7 +10,7 @@ Unity 6000.3.25f1，分支 `feature/last-train-v0.3`。打开 `Assets/Scenes/Lev
 
 ### 下次接手先做什么
 
-继续优化第二关。三工坊、三桥已能单独练习，下一轮从环站到接车，按下表顺序推进。先从首页按 B 进入，关掉 H 提示，看玩家能否从装置和短句判断下一步。正式进度会自动续玩。不要用 F8 加 Y 清空玩家存档来准备测试。
+2026-12-29 · `work/platform-three-bridges` 已完成下表四段的实现和自动回归。下一步是 QA-01 双人盲玩，详见[开发日志](Docs/Level02/开发日志.md)第 09–11 节。构建后双击 [Playtest.cmd](Docs/Level02/Playtest.cmd)，首页按 B，确认左上角显示「独立试玩档」。先关掉 H 提示，看两人能否从装置和短句判断下一步，再交换角色复查。不要清空玩家的正式存档。
 
 | 顺序 | 代码入口（Assets/Scripts） | 实机验收 |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ $game = Join-Path $PWD 'Build/Windows-Campaign/PolarityFacility.exe'
 & $game -platformProof -logFile "$PWD/Logs/platform-play.log"
 ```
 
-本轮 Windows x64 构建通过。第一关此前回放通过三段并返回选关，三桥版只重跑了第二关。第二关自动路线先走西北、修西桥，再开东塔、修北桥和东桥，翻站后读档，零收藏接车，随后补齐七件收藏再读档。包含路线搜索和检修轨断磁测试。另用游戏的 Open 与 Turned 逻辑搜索，验证了 48 种工坊与工程顺序均能到达接车条件，包括 022 直达。仅其中一条顺序验证了局部双球交互。后台窗口未验证菜单鼠标点击及 HUD 排版。
+Windows x64 构建通过。第一关三个区段联跑后返回选关。第二关自动路线先走西北、修西桥，再开东塔、修北桥和东桥，翻站后读档，零收藏接车，随后补齐七件收藏读档并再次接车。另用 Open 与 Turned 逻辑搜索，验证了 48 种工坊与工程顺序均能到达接车条件，包括 022 直达。仅其中一条顺序验证了全关局部双球交互。翻面请查 BackPlatformFlip，检修轨和接车请查 BackPlatformRelay 与 BackPlatformTrain。新增的 `-journeyReview` 连续输入从南站开始。菜单鼠标和真人双人试玩仍待验。
 
 [构建日志](Logs/platform-build.log) · [第一关三段联跑](Logs/chapter3.log) · [第二关回放](Logs/platform-play.log)。第一关原有的 `-lastTrainProof`、`-collapseProof`、`-detachProof` 和 `-facilityCampaign -facilityProof` 仍可用。
 
