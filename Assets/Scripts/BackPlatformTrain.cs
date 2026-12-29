@@ -64,6 +64,12 @@ namespace PolarityFacility
             if(ended)return door;
             return V.Lerp(rideStart[i],door,Progress)+V.up*(.36f*Sin(PI*Progress));
         }
+        void AdvanceEnding(float dt)
+        {
+            float before=endTime;endTime+=dt;
+            if(before<.54f&&endTime>=.54f)Tone(932,.18f);
+            if(before<1.17f&&endTime>=1.17f)Tone(1244,.23f);
+        }
         void ExploreAgain()
         {
             ended=false;notice=0;zone=8;hint=0;

@@ -61,6 +61,7 @@ namespace PolarityFacility
         }
         void OnDestroy()
         {
+            if(proof&&checkText)Debug.Log($"QA-01 measured {measuredText.Count} distinct HUD text layouts");
             foreach(var m in mats.Values)Destroy(m);
             foreach(var clip in notes.Values)Destroy(clip);
             foreach(var mesh in trackMeshes)Destroy(mesh);

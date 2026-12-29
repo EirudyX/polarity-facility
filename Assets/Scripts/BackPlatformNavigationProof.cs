@@ -82,14 +82,14 @@ namespace PolarityFacility
                 Debug.Log("PASS QA-01 restored all six visits; cancelled and confirmed local station retry");
                 SouthState(true,1);s.items=37;Save();yield return null;
                 Stand(MidStop+V.left*4,MidStop+V.right*4);
-                for(int n=0;n<31;n++)Tow(V.forward,V.zero,.04f);
+                for(int n=0;n<45;n++)Tow(V.forward,V.zero,.04f);
                 Check(lane==8&&rail>0,"QA-01 regroup setup");
                 Check(!Regroup(true,false)&&!Regroup(true,false)&&!retry[0]&&lane==8,"QA-01 regroup cancel");
                 Check(!Regroup(false,true)&&Regroup(true,false),"QA-01 regroup confirm");
                 Physics.SyncTransforms();AtRest(40);
                 Check(lane<0&&!heldByMachine&&!relay&&s.step[8]==1&&s.items==37,"QA-01 regroup relay");
                 Stand(MidStop+V.left*4,MidStop+V.right*4);
-                for(int n=0;n<85;n++)Tow(Leader==0?Tangent:V.zero,Leader==1?Tangent:V.zero,.04f);
+                for(int n=0;n<96;n++)Tow(Leader==0?Tangent:V.zero,Leader==1?Tangent:V.zero,.04f);
                 Check(leg==1&&lane==8,"QA-01 mid relay exit");
                 yield return null;KeyEdge(KeyCode.Escape,20);yield break;
             }

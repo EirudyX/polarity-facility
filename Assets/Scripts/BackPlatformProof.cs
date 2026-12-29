@@ -291,6 +291,14 @@ namespace PolarityFacility
         static int proofReload;
         bool journey;
         bool InstantProof=>proof&&!journey;
+        readonly bool checkText=Flag("-layoutReview");
+        readonly HashSet<(string,int,float)> measuredText=new HashSet<(string,int,float)>();
+        void MeasureHudText(string text,float width)
+        {
+            if(!measuredText.Add((text,style.fontSize,width)))return;
+            float actual=style.CalcSize(new GUIContent(text)).x;
+            Check(actual<=width+.5f,$"QA-01 text {actual:F1}/{width} [{text}]");
+        }
         void Reload(int stage)
         {
             proofReload=stage;

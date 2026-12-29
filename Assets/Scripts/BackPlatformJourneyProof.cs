@@ -15,7 +15,7 @@ namespace PolarityFacility
             const float dt=.04f;
             int left=Flag("-swapDrivers")?1:0,right=1-left;
             string prefix=path+"journey-"+(left==0?"a":"b")+"-";
-            int frames=0,steps=0,offscreen=0;
+            int frames=0,steps=0,offscreen=0,hints=0;
             float biggestMove=0;
             V Here(int i)=>MagnetRules.Planar(bodies[i].position);
             V Keys(int i,V goal)
@@ -27,7 +27,9 @@ namespace PolarityFacility
             IEnumerator Tick(V l,V r,bool fast=false)
             {
                 V a=bodies[0].position,b=bodies[1].position;
-                if(moving>=0)AdvanceMotion(dt);
+                if(left==1&&hint==0&&moving<0&&!ended){CycleHint();hints++;}
+                if(ended)AdvanceEnding(dt);
+                else if(moving>=0)AdvanceMotion(dt);
                 else
                 {
                     Drive(left==0?l:r,left==0?r:l,fast,fast,dt);
@@ -41,9 +43,10 @@ namespace PolarityFacility
                 if(southFilm&&southHud)yield return ReviewShot(prefix+frames.ToString("D4")+".png");
                 else yield return new WaitForEndOfFrame();
                 frames++;
+                if(ended)yield break;
                 float delta=Max(Dist(a,bodies[0].position),Dist(b,bodies[1].position));
                 biggestMove=Max(biggestMove,delta);
-                Check(delta<1.6f,$"QA-01 discontinuity at frame {frames}, step {s.step[8]}, motion {moving}, delta {delta:F3}");
+                Check(delta<1f,$"QA-01 discontinuity at frame {frames}, step {s.step[8]}, motion {moving}, delta {delta:F3}");
                 for(int i=0;i<2;i++)
                 {
                     V uv=cams[cams[1].enabled?i:0].WorldToViewportPoint(ball[i].position);
@@ -79,7 +82,7 @@ namespace PolarityFacility
             journey=true;Time.captureDeltaTime=dt;
             zoom[0]=0;
             yield return Pause(20);
-            Check(hint==0&&grounded[0]&&grounded[1],"QA-01 settled start");
+            Check(hint==left&&grounded[0]&&grounded[1],"QA-01 settled start");
             yield return Roll("locks",c+Current(7).a,c+Current(7).b);
             yield return Watch(7);
             yield return Roll("hinges",c+Current(7).a,c+Current(7).b);
@@ -123,8 +126,11 @@ namespace PolarityFacility
             Check(EnteringCar,"QA-01 both doors");
             for(int k=0;k<40&&!ended;k++)yield return Tick(V.zero,V.zero);
             Check(ended&&s.won&&s.items==37&&s.trainLeft==left,"QA-01 journey result");
-            Debug.Log($"SOUTH journey {frames} frames, {steps} physics ticks, largest step {biggestMove:F3} m, {offscreen} outside playable view");
+            yield return Pause(135);
+            Check(endTime>5&&s.won&&hint==left,"QA-01 ending");
+            Debug.Log($"SOUTH journey {frames} frames, {steps} physics ticks, {hints} hint requests, largest step {biggestMove:F3} m, {offscreen} outside playable view");
             Check(offscreen==0,"QA-01 journey framing");
+            if(southHud&&southFilm)System.IO.File.WriteAllText(prefix+"frames.txt",frames.ToString());
             Time.captureDeltaTime=0;
             FinishSouth("QA-01 continuous station to boarding, left driver "+Player(left));
         }

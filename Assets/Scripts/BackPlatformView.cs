@@ -158,7 +158,9 @@ namespace PolarityFacility
         GUIStyle style;
         void Text(float x,float y,float w,string text,Color c,int size=16,TextAnchor align=TextAnchor.MiddleCenter)
         {
-            style.fontSize=size;style.normal.textColor=c;style.alignment=align;GUI.Label(new Rect(x,y,w,32),text,style);
+            style.fontSize=size;style.normal.textColor=c;style.alignment=align;
+            if(proof&&checkText&&Event.current.type==EventType.Repaint)MeasureHudText(text,w);
+            GUI.Label(new Rect(x,y,w,32),text,style);
         }
         void Panel(float x,float y,float w,float h)=>FacilityConsole.Panel(new Rect(x,y,w,h));
         readonly System.Collections.Generic.List<Rect> captions=new System.Collections.Generic.List<Rect>();

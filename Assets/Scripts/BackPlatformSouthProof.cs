@@ -216,7 +216,8 @@ namespace PolarityFacility
                 for(int n=0;n<90&&lane>=0&&leg==j;n++)yield return RailTick(Tangent);
                 Check(j==2?Travelling:leg==j+1,"TRAIN-01 stuck at support "+j);
             }
-            Debug.Log("PASS TRAIN-01 all three leaders, wrong direction, polarity loss and support returns, frames "+railFrame);
+            if(southHud&&southFilm)System.IO.File.WriteAllText(southPath+"tow-frames.txt",railFrame.ToString());
+            Debug.Log("PASS TRAIN-01 three legs, wrong direction, polarity loss and support returns, frames "+railFrame);
         }
         void JumpAtDesk(int i)
         {

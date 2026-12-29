@@ -15,7 +15,7 @@ namespace PolarityFacility
         readonly V[] boarding=new V[2],returnFrom=new V[2];
         readonly Renderer[,] signalLamps=new Renderer[3,2];
         readonly Renderer[] directionLamps=new Renderer[2];
-        const float ReturnSeconds=.49f;
+        float returnSeconds;
         float slackTime,dropTime,entry,wrongDirection;
         bool overextended;
         int leg;
@@ -101,12 +101,13 @@ namespace PolarityFacility
         void ReturnToSupport(bool stretched)
         {
             for(int i=0;i<2;i++)returnFrom[i]=RailBall(i);
-            overextended=stretched;dropTime=ReturnSeconds;
+            overextended=stretched;
+            returnSeconds=dropTime=.38f+.075f*Max(travelAlong[0],travelAlong[1]);
             ResetLeg();Tone(110);
         }
         void Tow(V a,V b,float dt)
         {
-            if(entry>0){entry=Max(0,entry-dt*1.25f);return;}
+            if(entry>0){entry=Max(0,entry-dt*.8f);return;}
             if(dropTime>0){dropTime=Max(0,dropTime-dt);return;}
             if(!Pair)
             {
@@ -160,7 +161,7 @@ namespace PolarityFacility
             }
             if(dropTime>0)
             {
-                float t=dropTime/ReturnSeconds;
+                float t=dropTime/returnSeconds;
                 target=V.Lerp(target,returnFrom[i],SmoothStep(0,1,t))-V.up*Sin(t*PI)*.54f;
             }
             return target;

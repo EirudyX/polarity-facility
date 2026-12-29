@@ -261,16 +261,14 @@ namespace PolarityFacility
             if(Navigation(pressed))return;
             if(ended)
             {
-                float before=endTime;endTime+=dt;
-                if(before<.54f&&endTime>=.54f)Tone(932,.18f);
-                if(before<1.17f&&endTime>=1.17f)Tone(1244,.23f);
+                AdvanceEnding(dt);
                 if(endTime>3&&LevelNavigation.Confirm)ExploreAgain();
                 return;
             }
             if(moving>=0){AdvanceMotion(dt);return;}
             map=Input.GetKey(KeyCode.V);book=Input.GetKey(KeyCode.Tab);
             if(Down(KeyCode.Backspace)&&zone==5&&undo.Count>0)UndoDispatch();
-            if(Down(KeyCode.H))hint=(hint+1)%4;
+            if(Down(KeyCode.H))CycleHint();
             if(Regroup(Down(KeyCode.R),Down(KeyCode.P)))return;
             if(workshop>=0)
             {
@@ -285,6 +283,7 @@ namespace PolarityFacility
             V b=new V(Axis(KeyCode.RightArrow,KeyCode.LeftArrow),0,Axis(KeyCode.UpArrow,KeyCode.DownArrow));
             Drive(a,b,Input.GetKey(KeyCode.LeftShift),Input.GetKey(KeyCode.Slash)||Input.GetKey(KeyCode.Keypad1),dt);
         }
+        void CycleHint()=>hint=(hint+1)%4;
         void AdvanceMotion(float dt)
         {
             if((timer-=dt)<=0)Commit();
