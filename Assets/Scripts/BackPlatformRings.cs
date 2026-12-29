@@ -8,6 +8,7 @@ namespace PolarityFacility
     {
         enum Selection { Waiting, Locked, SameRing, SamePole, Valid, Parked }
         readonly V[] parkedCenters=new V[2];
+        readonly V[] ringContact=new V[2];
         bool turnLatched;
         int[] turnHeads;
         string turnRoute;
@@ -45,6 +46,7 @@ namespace PolarityFacility
             // previous stable headings; the preview never changes Open or Floor.
             int positive=pole[0]>0?0:1;
             turnHeads=Turned(s.ring,seat[positive],seat[1-positive]);
+            for(int i=0;i<2;i++)ringContact[i]=bodies[i].position;
             turnLatched=true;
             book=false;
             Motion(9,TurnSeconds);

@@ -72,6 +72,7 @@ namespace PolarityFacility
                 if(travel)target=RideBall(i);
 
                 if(Flipping)target=FlipBall(i);
+                if(moving==9)target=V.Lerp(ringContact[i],BallRest(parkedCenters[i]),Segment(0,PreviewSeconds/TurnSeconds));
                 if(EnteringCar||ended)target=DoorBall(i);
 
                 if(heldByMachine){ball[i].position=target;bodies[i].position=target;}
@@ -295,6 +296,12 @@ namespace PolarityFacility
             if(hint==2)return new[]{"","吊斗在右边。要乘斗，从下方开口滚进去。","对照红蓝盘的位置，别离开已压住的那个盘。","灰白盘暂时不用。第一趟从左轨发射，第二趟从右轨接回。","","","","先踩下方两盘，再沿左右边线向上滚到转轴。","车身两侧各有一个盘。检修轨依次向上、向右、向下。"}[zone];
             return t.clue;
         }
+        float BadgeShift(int i)
+        {
+            if(lane>=0)return i==lower?46:-46;
+            if(Travelling&&s.step[8]==1)return (i==rideLeft?-46:46)*(1-Segment(.045f,.14f));
+            return 0;
+        }
         void Badge(int i)
         {
             Camera cam=cams[1].enabled?cams[i]:cams[0];
@@ -309,10 +316,10 @@ namespace PolarityFacility
             string sign=pole[i]>0?"N":"S";
             Text(x-19,y-14,40,sign,Color.black,17);
             Text(x-20,y-16,40,sign,Color.white,17);
-            float shift=lane>=0?(i==lower?46:-46):0;
+            float shift=BadgeShift(i);
             bool running=sprint[i]&&!heldByMachine&&drive[i]!=V.zero&&vel[i].sqrMagnitude>17;
             string state=zone==9&&seat[i]>=0?RingBadge(i):ready[i]>=0?"就位":running?"疾跑":"";
-            float w=state.Length>0?78:40,up=lane>=0?0:38;
+            float w=state.Length>0?78:40,up=38*(1-Abs(shift)/46);
             Panel(x+shift-w/2,y-up-13,w,26);
             Text(x+shift-w/2,y-up-16,w,(i==0?"A":"B")+(pole[i]>0?" +":" −")+"  "+state,pole[i]>0?new Color(1,.58f,.58f):ice,14);
         }
@@ -363,7 +370,7 @@ namespace PolarityFacility
                 V p=cam.WorldToScreenPoint(ball[i].position);
                 float x=1280*p.x/Screen.width,y=720-720*p.y/Screen.height;
                 bool owner=!cams[1].enabled||cam==cams[i];
-                float dx=lane>=0?(i==lower?46:-46):0;
+                float dx=BadgeShift(i);
                 Rect box=!owner?new Rect(x-24,y-24,48,48):
                     new Rect(x-44+Min(dx,0),y-56,88+Abs(dx),82);
                 box.xMin=Max(box.xMin,cam.rect.xMin*1280);

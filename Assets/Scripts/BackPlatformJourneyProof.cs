@@ -92,6 +92,9 @@ namespace PolarityFacility
             yield return Roll("console",Seat(2,2),Seat(2,1));
             yield return Watch(9);
             Check(Open(8)&&!cams[1].enabled,"QA-01 train available");
+            yield return Pause(42);
+            Check(turnLatched&&seat[left]==2&&seat[right]==1&&moving<0&&Open(8),"QA-01 south console drift "+Here(left)+" / "+Here(right));
+            if(southHud)yield return ReviewShot(prefix+"held.png");
             yield return Roll("leave plates",new V(-2,0,-63),new V(2,0,-63));
             yield return Roll("south grade",new V(-2,0,-11),new V(2,0,-11),true);
             yield return Roll("flank coach",new V(-4,0,-7),new V(4,0,-7));

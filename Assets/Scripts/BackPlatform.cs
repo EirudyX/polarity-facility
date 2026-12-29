@@ -150,6 +150,9 @@ namespace PolarityFacility
             if(j==9)
             {
                 s.ring=turnHeads;turnHeads=null;
+                // Release at the center of the bevel. On the south grade an
+                // edge contact otherwise slides off even with both keys up.
+                for(int i=0;i<2;i++)pos[i]=parkedCenters[i];
                 turnRoute=Route();
                 Cancel();Tell("转环停稳   /   "+turnRoute);
             }
