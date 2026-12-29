@@ -184,6 +184,7 @@ namespace PolarityFacility
         }
         void FixedUpdate()
         {
+            if(sky!=null){sky.PhysicsTick();return;}
             if(proof||heldByMachine||resetAsk||ended||restartFade>0)return;
             PhysicsStep(Time.fixedDeltaTime);
         }
@@ -239,7 +240,7 @@ namespace PolarityFacility
                 float strength=surge>0?4:grounded[i]?21:5;
                 if(grounded[i]&&surge<=0)
                 {
-                    bool express=Done(0)&&pos[i].magnitude>82;
+                    bool express=sky==null&&Done(0)&&pos[i].magnitude>82;
                     strength=sprint[i]?(express?62:46):(express?49:21);
                 }
                 V force=drive[i]*strength+axis*(i==0?pair:-pair)-planar*damping;
@@ -252,7 +253,7 @@ namespace PolarityFacility
                 if(grounded[i])force-=V.ProjectOnPlane(Physics.gravity,floorNormal[i]);
                 b.AddForce(force,ForceMode.Acceleration);
                 if(planar.magnitude>MagnetRules.SpeedLimit)b.linearVelocity=planar.normalized*MagnetRules.SpeedLimit+V.up*b.linearVelocity.y;
-                if(Done(0)&&grounded[i]&&surge<=0)FollowDeck(b,dt);
+                if(sky==null&&Done(0)&&grounded[i]&&surge<=0)FollowDeck(b,dt);
             }
         }
         // The 8:7 south grade plus the plate bevel is steeper than the bare ramp.

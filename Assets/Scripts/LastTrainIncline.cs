@@ -48,14 +48,14 @@ namespace PolarityFacility
                 else Sound(2);
             }
             else if(active && before*rate<0 && Mathf.Abs(slide)>.9f) Sound(8);
-            ContinueIf(sent==3 && Here(16)>=0 && Here(17)>=0,dt);
+            if(!liftStation) ContinueIf(sent==3 && Here(16)>=0 && Here(17)>=0,dt);
         }
 
-        void DrawPump()
+        void DrawPump(Vector3 origin=default)
         {
             Frame(new Vector3(0,.49f,.21f),39,-7,5.02f);
-            gondola.position=Bowl(slide);
-            gondola.rotation=Quaternion.Euler(0,0,Mathf.Atan(.214f*slide)*Mathf.Rad2Deg);
+            gondola.position=origin+pumpAxis*Bowl(slide);
+            gondola.rotation=pumpAxis*Quaternion.Euler(0,0,Mathf.Atan(.214f*slide)*Mathf.Rad2Deg);
             TrackAudio(Mathf.Abs(rate)*.63f);
             poleLamp.sharedMaterial=sent==3?on:red;
             for(int i=0;i<meter.Length;i++)
@@ -75,10 +75,10 @@ namespace PolarityFacility
                 sacks[i].gameObject.SetActive(!done);
                 deliveredMail[i].gameObject.SetActive(done);
                 float u=Ease(0,.48f,age-strike[i]);
-                deliveredMail[i].position=Vector3.Lerp(Bowl(s*4.55f)+Vector3.up*.69f,
-                    new Vector3(s*5.38f,2.93f,1.34f),u)+Vector3.up*(.43f*Mathf.Sin(u*Mathf.PI));
-                plungers[i].position=Vector3.right*s*.173f*Mathf.Sin(u*Mathf.PI);
-                Arc(i==0?field:induction,Switches[14+i]+Vector3.up*.45f,
+                deliveredMail[i].position=origin+pumpAxis*Vector3.Lerp(Bowl(s*4.55f)+Vector3.up*.69f,
+                    new Vector3(s*(liftStation?5.84f:5.38f),2.93f,1.34f),u)+Vector3.up*(.43f*Mathf.Sin(u*Mathf.PI));
+                plungers[i].position=origin+pumpAxis*Vector3.right*s*.173f*Mathf.Sin(u*Mathf.PI);
+                Arc(i==0?field:induction,origin+pumpAxis*Switches[14+i]+Vector3.up*.45f,
                     gondola.position+Vector3.up*.36f,who>=0 && sent!=3?.87f:0,i==0?.115f:.066f);
             }
         }

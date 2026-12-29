@@ -13,6 +13,7 @@ namespace PolarityFacility
         bool ItemOpen(int i)=>Done(0)&&(s.items&(1<<i))==0&&(i<4||Done(i==6?7:i));
         void LateUpdate()
         {
+            if(sky!=null){sky.Render();return;}
             float dt=Time.deltaTime;
             float flip=FlipTurn;
             platform.rotation=Quaternion.Euler(flip*180,0,0);
@@ -405,6 +406,7 @@ namespace PolarityFacility
         }
         void OnGUI()
         {
+            if(sky!=null){sky.Hud();return;}
             if(style==null)style=FacilityConsole.TextStyle(font,16,white,FontStyle.Bold);
             Matrix4x4 before=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new V(Screen.width/1280f,Screen.height/720f,1));
             if(ended&&!resetAsk){Ending();GUI.matrix=before;return;}

@@ -107,6 +107,7 @@ namespace PolarityFacility
 
         void Frame(Vector3 target,float pitch,float yaw,float size)
         {
+            if(liftStation)return;
             Quaternion rot=Quaternion.Euler(pitch,yaw,0);
             view.transform.SetPositionAndRotation(target-rot*Vector3.forward*25,rot);
             view.orthographicSize=size*Mathf.Max(1,1.47f/view.aspect);

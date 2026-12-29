@@ -28,6 +28,12 @@ namespace PolarityFacility
             BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-Campaign");
         }
 
+        [MenuItem("Tools/Polarity Facility/Build Sky Lift for Windows")]
+        public static void BuildSkyLift()
+        {
+            BuildWindowsPlayer(RebuildFoundryDemos(), "Windows-SkyLift-v3");
+        }
+
         private static string[] RebuildFoundryDemos() => new[]
         {
             MenuScenePath, StationForBuild(), "Assets/Scenes/CollapseRun.unity", DetachPodBuilder.ScenePath,

@@ -188,7 +188,7 @@ namespace PolarityFacility
                         if(Mathf.Abs(letter.y-Slot(i))<.32f) mask|=1<<i;
                     if(mask!=before) idleSince=age;
                     Sound(mask==before?8:6);
-                    if(mask==15 && !Stamped)
+                    if(!liftStation && mask==15 && !Stamped)
                     {
                         PlayerPrefs.SetInt(SealKey,1);
                         PlayerPrefs.Save();
@@ -196,7 +196,7 @@ namespace PolarityFacility
                     }
                 }
             }
-            ContinueIf(Delivered && Here(6)>=0 && Here(7)>=0,dt);
+            if(!liftStation) ContinueIf(Delivered && Here(6)>=0 && Here(7)>=0,dt);
         }
 
         static Vector3 Point(Vector2 p)=>new(p.x,.43f,p.y);

@@ -2,7 +2,29 @@
 
 第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
 
-## 当前开发基线 · 三桥版
+## 当前开发基线 · 通天电梯 v3
+
+分支 `work/platform-three-bridges`，Unity 6000.3.25f1，Windows x64。首页按 **B** 进入第二关。[逐关操作与回归说明](Docs/Level02/通天电梯_试玩与回归.md) · [独立试玩启动脚本](Docs/Level02/Playtest.cmd) · [最初策划案](Docs/Level02/第二关重构策划案_通天电梯_v1.md)。原稿中手动转桥和出电梯后的流程已取消，验收以本节为准。
+
+### 接手后先看这三处
+
+1. 按住 **V** 查六个地台。每个地台的横边沿所在圆的切线，纵边朝向圆心，铺装延伸至两侧护栏。内环三站位于 75°、45°、15°。关卡中心在 `SkyJourney.P`，`SkyTerraces` 由四角生成环边界，环面保留连续碰撞。改站位时一起核对桥口、闸门和相邻台角。
+2. **F2 退信局**。两人分站 I、II，切成 NN 和 SS 各投递一封。两片等距磁力线由实际占位球驱动，N 红向上、S 蓝向下，离开后转为弱光。材质使用 `Assets/Resources/SkyFlux.shader`。**F10 弧轨井** 检查两端收件、车斗和井边。两关都直接保留 LastTrain 的装置、原有解算和动画，开放外围入口，OUT 显示完成，送完自动交接。
+3. **F4 回油塔**。异极入槽，后球看准青色提示切极。三轮依次横移、升降和椭圆运动。每次命中充满一个蓄压罐，磁托从外轨返回。故意错过一次，确认短支路回送、轮次不变且可再发射。通关后从发射槽前方绕行去东桥。**F3** 钟摆房、**F11** 悬钟长桥、**F9** 逆流渠。练习中 Esc 回主线。
+
+### 代码和存档
+
+- `BackPlatform.Awake` 进入 `SkyJourney`。南站叠加 LastTrain，靠岸后 `LastTrainLift` 只保留退信局、弧轨井和所需特效。第一关存档与第二关隔离。关卡进度使用 `SkyLift.Save.1`，独立试玩沿用 `SkyLift.Trial.2`，程序回放使用 `SkyLift.Check`。旧三桥版仅用 `-legacyPlatform` 对照。
+- 新机关用 `Assemble` 归组，在 `AlignMachines` 一次性旋转。动态位置以 `Site` 转世界坐标，判定用 `Offset` 转回局部。活动件不要并入 `b.fixtures` 的静态批次。近景裁切避开前方井架，调整镜头后重点检查 F10、F11 和 F9。
+- `SkyMechanisms.Shoot` 控制闭锁、发射、过环和回收，`SkyHydraulics.Recycle` 同时定义轨道、磁托和球的回程。调整初速时同步校准 0.76 秒预测点、感应线圈中心和弧线。南、东、北桥由所在环最后一道机关自动驱动，升到井顶直接结算。地图隐藏收集物仍暂缓。
+
+### 构建和复测
+
+在 Unity 选择 **Tools → Polarity Facility → Build Sky Lift for Windows**，或调用 `PolarityFacility.FacilityBuilder.BuildSkyLift`。输出目录为 `Build/Windows-SkyLift-v3`。复制 `Docs/Level02/Playtest.cmd` 到 exe 旁，双击脚本，再按 B。构建、回放日志及本机截图不入库，试玩包中的 `Review/index.html` 可逐关浏览。
+
+本机复测包括连续行走通关、局部失败恢复、铜票隔离、场景截图、第一关三段返回选关。命令及日志见上方回归说明。程序回放直接提供移动方向，尚需两人用同一键盘确认斜向进出地台时的镜头跟随、按键冲突及分屏切换。
+
+## 历史基线 · 三桥版
 
 Unity 6000.3.25f1，分支 `feature/last-train-v0.3`。打开 `Assets/Scenes/LevelMenu.unity`。接手前运行 `git status -sb`，核对分支和未提交改动。以本分支的三桥版提交为起点。下方历史版本和旧版同学分享包不包含本轮更新。
 

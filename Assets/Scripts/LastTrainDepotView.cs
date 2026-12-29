@@ -48,6 +48,33 @@ namespace PolarityFacility
             }
         }
 
+        void DrawSorter(Vector3 origin,Rigidbody[] sources)
+        {
+            Frame(Vector3.zero,52,-8,5.31f);
+            for(int i=0;i<2;i++)
+            {
+                int b=Here(4+i);
+                coils[i].sharedMaterial=b<0?standby:north[b]?red:blue;
+                Arc(i==0?field:induction,sources[liftStation&&b>=0?b:i].transform.position,origin+mailAxis*new Vector3(i==0?-1.83f:1.83f,.16f,0),b<0?0:.95f,.089f);
+            }
+            for(int i=0;i<4;i++) boxes[i].sharedMaterial=(mask&(1<<i))!=0?on:i==0||i==3?white:foil;
+            piston.position=origin+mailAxis*Vector3.left*(flyingMail?0:.31f*(1-Mathf.Clamp01(reload/.86f)));
+            mail.position=origin+mailAxis*(flyingMail?Point(letter):new Vector3(-3.991f,.404f,0));
+            mail.rotation=mailAxis*Quaternion.Euler(0,flyingMail?-Mathf.Atan2(tangent.y,tangent.x)*Mathf.Rad2Deg:0,0);
+            trace.enabled=hits>1;
+            if(trace.enabled)
+            {
+                trace.positionCount=hits;
+                trace.widthMultiplier=.115f;
+                trace.startColor=new Color(.95f,.46f,.15f,.48f);
+                trace.endColor=new Color(1,.8f,.34f,1);
+                for(int i=0;i<hits;i++) trace.SetPosition(i,origin+mailAxis*history[i]);
+            }
+            seal.gameObject.SetActive(liftStation?mask==15:Stamped);
+            seal.position=origin+mailAxis*new Vector3(-4.96f,.582f,.94f);
+            seal.rotation=mailAxis*Quaternion.Euler(-32,0,0);
+        }
+
         void DrawDepot(float dt)
         {
             for(int i=0;i<2;i++)
@@ -80,29 +107,7 @@ namespace PolarityFacility
             }
             if(room==2)
             {
-                Frame(Vector3.zero,52,-8,5.31f);
-                for(int i=0;i<2;i++)
-                {
-                    int b=Here(4+i);
-                    coils[i].sharedMaterial=b<0?standby:north[b]?red:blue;
-                    Arc(i==0?field:induction,balls[i].transform.position,new Vector3(i==0?-1.83f:1.83f,.16f,0),b<0?0:.95f,.089f);
-                }
-                for(int i=0;i<4;i++) boxes[i].sharedMaterial=(mask&(1<<i))!=0?on:i==0||i==3?white:foil;
-                piston.position=Vector3.left*(flyingMail?0:.31f*(1-Mathf.Clamp01(reload/.86f)));
-                mail.position=flyingMail?Point(letter):new Vector3(-3.991f,.404f,0);
-                mail.rotation=Quaternion.Euler(0,flyingMail?-Mathf.Atan2(tangent.y,tangent.x)*Mathf.Rad2Deg:0,0);
-                trace.enabled=hits>1;
-                if(trace.enabled)
-                {
-                    trace.positionCount=hits;
-                    trace.widthMultiplier=.115f;
-                    trace.startColor=new Color(.95f,.46f,.15f,.48f);
-                    trace.endColor=new Color(1,.8f,.34f,1);
-                    for(int i=0;i<hits;i++) trace.SetPosition(i,history[i]);
-                }
-                seal.gameObject.SetActive(Stamped);
-                seal.position=new Vector3(-4.96f,.582f,.94f);
-                seal.rotation=Quaternion.Euler(-32,0,0);
+                DrawSorter(Vector3.zero,balls);
             }
             if(room==3) { DrawPump(); return; }
             if(room!=4) return;

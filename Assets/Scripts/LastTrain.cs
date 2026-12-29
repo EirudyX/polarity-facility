@@ -45,10 +45,12 @@ namespace PolarityFacility
         void Awake()
         {
             if (ProofIndex >= 0 && proofPass == 0) ClearTestSaves();
-            collected = issued = Collected;
+            liftStation=LiftRequest!=null;
+            collected = issued = liftStation ? LiftRequest() : Collected;
             issueTime = collected ? 2 : 0;
             font = LevelNavigation.FindChineseFont();
             InitAudio();
+            if (liftStation) { BindStation(); return; }
             if (startRoom>0 && startRoom<=Access) EnterDepot(startRoom);
             else if (startInWorkshop && Completed) EnterWorkshop();
             startInWorkshop = false;
@@ -115,7 +117,7 @@ namespace PolarityFacility
                 if (leg == Leg.Station)
                 {
                     if (before < .84f && departure >= .84f) Sound(9);
-                    if (departure >= 3.42f) EnterWorkshop();
+                    if (!liftStation && departure >= 3.42f) EnterWorkshop();
                     return;
                 }
                 if(departure>=6) { EnterDepot(1); return; }
@@ -163,7 +165,7 @@ namespace PolarityFacility
                 {
                     collected = true;
                     pickup = age;
-                    PlayerPrefs.SetInt(TicketKey, 1);
+                    if (!liftStation) PlayerPrefs.SetInt(TicketKey, 1);
                     PlayerPrefs.Save();
                     Sound(7);
                 }

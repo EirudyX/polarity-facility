@@ -126,6 +126,7 @@ namespace PolarityFacility
         }
         void Awake()
         {
+            if(!Flag("-legacyPlatform")){sky=new Sky(this);sky.Boot();return;}
             proof=Flag("-platformProof");
             trial=Flag("-platformTrial");
             if(proof&&proofReload==0)PlayerPrefs.DeleteKey(Key);
@@ -259,6 +260,7 @@ namespace PolarityFacility
         }
         void Update()
         {
+            if(sky!=null){sky.InputStep();return;}
             float dt=Min(Time.deltaTime,.05f);
             if(!resetAsk)clockPhase+=dt*1.53f;
             phase+=dt;mailTime=Max(0,mailTime-dt);notice-=dt;intro-=dt;

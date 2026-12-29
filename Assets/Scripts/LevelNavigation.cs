@@ -463,7 +463,7 @@ namespace PolarityFacility
             if(!sections)
             {
                 if(FacilityConsole.Action(new Rect(50,250,320,60),Local("01    末班车","01    Last train"),"Enter",button,centered,true)) OpenTrain();
-                if(FacilityConsole.Action(new Rect(50,322,320,60),Local("02    背面的站台","02    Back platform"),"B",button,centered,false)) OpenImported("BackPlatform");
+                if(FacilityConsole.Action(new Rect(50,322,320,60),Local("02    通天电梯","02    Sky Lift"),"B",button,centered,false)) OpenImported("BackPlatform");
                 if(FacilityConsole.Action(new Rect(50,431,320,44),Local("第一关分段与藏品","Sections and items"),"Tab",detail,centered,false)) sections=true;
                 if(FacilityConsole.Action(new Rect(50,484,320,44),Local("功能演示","Feature demos"),"D",detail,centered,false)) ShowDemoList();
                 GUI.Label(new Rect(50,550,320,28),Local("第二关   /   本地双人 · 自动保存","Local co-op · Autosave"),accent);
