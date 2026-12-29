@@ -11,7 +11,7 @@ namespace PolarityFacility
         [Serializable] class State
         {
             public int[] ring=new int[3], step=new int[9], home=new int[2];
-            public int introLock,first=-1,flipLeft;
+            public int introLock,first=-1,flipLeft,trainLeft;
             public int items, k=1, p=4, driver=-1;
             public bool stamp, won;
         }
@@ -112,7 +112,7 @@ namespace PolarityFacility
             int h=Clamp(s.home[i],0,8);
             V spot=Center(Open(h)?h:0)+V.right*(i*4-2);
             if(!Done(0))spot=LineCenter+new V(i==0?-1.39f:1.39f,0,0);
-            else if(h==8)spot=Center(8)+V.right*(i==0?-4:4);
+            else if(h==8&&Open(8))spot=TrainLanding(s.step[8],i,s.trainLeft==1?1:0);
             else if(h==7&&Done(7))spot=FlipLanding(i,s.flipLeft==1?1:0);
             else if(h==0||h==7)spot+=V.back*4;
             else if(h>=4&&h<=6)spot+=V.back*3;
@@ -158,6 +158,11 @@ namespace PolarityFacility
                 if(j==1&&s.step[1]==0){int rider=pole[0]<0?0:1;pos[rider]=site[1]+new V(5,0,4);vel[rider]=V.zero;}
                 if(j==1&&s.step[1]==2){int rider=pole[0]>0?0:1;pos[rider]=site[1]+new V(4,0,-3);}
                 if(j==7&&s.step[7]==1)SeatFlip();
+                if(j==8)
+                {
+                    if(s.step[8]<2||s.step[8]==3)s.trainLeft=rideLeft;
+                    if(s.step[8]>=2)paper=needle=0;
+                }
                 if(j==8&&s.step[8]==3)
                 {
                     ended=s.won=true;endTime=0;s.step[8]=0;
@@ -171,7 +176,7 @@ namespace PolarityFacility
                 for(int i=0;i<2;i++)
                 {
                     s.home[i]=j;
-                    if(j==8&&!ended&&s.step[8]<3)pos[i]=Center(8)+V.right*(pos[i].x<0?-4:4);
+                    if(j==8&&!ended&&s.step[8]<3)pos[i]=TrainLanding(s.step[8],i,rideLeft);
                 }
                 lower=lane=-1;rail=0;Cancel();
             }
@@ -229,7 +234,7 @@ namespace PolarityFacility
                 float before=endTime;endTime+=dt;
                 if(before<.54f&&endTime>=.54f)Tone(932,.18f);
                 if(before<1.17f&&endTime>=1.17f)Tone(1244,.23f);
-                if(endTime>3&&LevelNavigation.Confirm){ended=false;notice=0;for(int i=0;i<2;i++)Respawn(i);MachineControl(false);}
+                if(endTime>3&&LevelNavigation.Confirm)ExploreAgain();
                 return;
             }
             if(moving>=0){if((timer-=dt)<=0)Commit();return;}

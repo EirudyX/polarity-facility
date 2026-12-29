@@ -12,14 +12,18 @@ namespace PolarityFacility
         readonly float[] travelAlong=new float[2],rate=new float[2];
         readonly Transform[] shoes=new Transform[2];
         Transform relay,stopLight;
-        readonly V[] boarding=new V[2],alighting=new V[2];
-        float slackTime,dropTime,entry;
+        readonly V[] boarding=new V[2],returnFrom=new V[2];
+        readonly Renderer[,] signalLamps=new Renderer[3,2];
+        readonly Renderer[] directionLamps=new Renderer[2];
+        const float ReturnSeconds=.49f;
+        float slackTime,dropTime,entry,wrongDirection;
+        bool overextended;
         int leg;
         static readonly V[] PathNodes={new V(-4,0,0),new V(-4,0,5),new V(4,0,5),new V(4,0,-3)};
         int Leader=>leg%2==0?1-lower:lower;
         V Tangent=>(PathNodes[leg+1]-PathNodes[leg]).normalized;
         float LegLength=>Dist(PathNodes[leg],PathNodes[leg+1]);
-        float RelayHeight(V point)=>Height(point)+3.95f;
+        float RelayHeight(V point)=>Height(point)+4.65f;
         V RailPoint(V local)
         {
             V p=Center(lane)+local;return p+V.up*RelayHeight(p);
@@ -27,7 +31,8 @@ namespace PolarityFacility
         void BeginRelay(int bottom)
         {
             for(int i=0;i<2;i++)boarding[i]=bodies[i].position;
-            MachineControl(true);lower=bottom;lane=zone;leg=0;entry=1;slackTime=dropTime=0;
+            MachineControl(true);lower=bottom;lane=zone;leg=0;entry=1;slackTime=dropTime=notice=0;
+            book=map=split=overextended=false;splitTime=0;
             if(relay)Destroy(relay.gameObject);
             relay=Group("Double sided track",V.zero);
             for(int i=0;i<2;i++)
@@ -60,45 +65,57 @@ namespace PolarityFacility
                     }
                 }
             }
-            foreach(V n in path)
+            for(int j=0;j<path.Length;j++)
             {
-                V p=RailPoint(n);
+                V p=RailPoint(path[j]);
                 for(int d=-1;d<=1;d+=2)
                 {
                     Beam(p+new V(d*1.08f,-1,0),p+new V(d*1.08f,1.52f,0),.14f,.2f,deck,false,relay);
-                    Part(p+new V(d*1.08f,1.6f,0),V.one*.23f,ice,true,relay);
+                    var lamp=Part(p+new V(d*1.08f,1.6f,0),V.one*.32f,ice,true,relay);
+                    if(j>0)signalLamps[j-1,(d+1)/2]=lamp.GetComponent<Renderer>();
                 }
             }
             stopLight=Group("Lead indicator",V.zero);stopLight.SetParent(relay);
-            for(int d=-1;d<=1;d+=2)Beam(new V(d*.58f,0,-.5f),V.zero,.16f,.11f,gold,true,stopLight);
+            for(int d=-1;d<=1;d+=2)
+                directionLamps[(d+1)/2]=Beam(new V(d*.68f,0,-.62f),V.zero,.18f,.13f,gold,true,stopLight).GetComponent<Renderer>();
             ResetLeg();
         }
         void ResetLeg()
         {
-            rail=slackTime=0;
+            rail=slackTime=wrongDirection=0;
             for(int i=0;i<2;i++){travelAlong[i]=rate[i]=0;pos[i]=Center(lane)+PathNodes[leg];}
             Tone(leadNote);
         }
         int leadNote=>Leader==0?587:740;
+        string LeadInput=>Player(Leader)+" 按住 "+KeyFor(Leader,leg)+" 向"+"上右下"[leg];
         string TowPrompt()
         {
-            if(!Pair)return "磁力脱开    /    切回异极，从最近支架再出发";
-            V d=Tangent;string toward=d.z>.5f?"上":d.z<-.5f?"下":d.x>0?"右":"左";
-            return "双面检修轨    "+(leg+1)+" / "+(PathNodes.Length-1)+"      "+(Leader==0?"A":"B")+" 向"+toward+"滚动     ·     "+
-                (slackTime>0?"同伴靠近，减小间距":"同伴可松键跟随");
+            if(!Pair)return "同极断磁    /    A 按 Q 或 B 按右 Shift，只换一球。从第 "+(leg+1)+" 个支架重试。";
+            if(dropTime>0)return (overextended?"间距过大":"已恢复异极")+"，正在退回第 "+(leg+1)+" 个支架。";
+            if(entry>0)return "检修轨升起    /    一红一蓝，先由 "+LeadInput+"。";
+            string other=Player(1-Leader);
+            if(wrongDirection>.25f)return "方向不对    /    "+LeadInput+"。"+other+" 松开方向键跟随。";
+            return "双面检修轨    "+(leg+1)+" / 3     "+(leg>0&&rail<.2f?"换手，":"")+LeadInput+
+                "     ·     "+other+(slackTime>0?" 同向靠近":" 松键跟随");
+        }
+        void ReturnToSupport(bool stretched)
+        {
+            for(int i=0;i<2;i++)returnFrom[i]=RailBall(i);
+            overextended=stretched;dropTime=ReturnSeconds;
+            ResetLeg();Tone(110);
         }
         void Tow(V a,V b,float dt)
         {
-            if(entry>0&&!proof){entry=Max(0,entry-dt*1.4f);return;}
-            entry=0;
+            if(entry>0){entry=Max(0,entry-dt*1.25f);return;}
             if(dropTime>0){dropTime=Max(0,dropTime-dt);return;}
             if(!Pair)
             {
-                if(rail>.05f){dropTime=.49f;Tone(110);ResetLeg();}
+                if(travelAlong[0]>0||travelAlong[1]>0)ReturnToSupport(false);
                 return;
             }
             int x=Leader,y=1-x;
             float drive=V.Dot(x==0?a:b,Tangent),assist=V.Dot(y==0?a:b,Tangent);
+            wrongDirection=drive<=0&&(a!=V.zero||b!=V.zero)?wrongDirection+dt:0;
             int steps=CeilToInt(dt*120);
             for(int i=0;i<steps;i++)
             {
@@ -109,39 +126,66 @@ namespace PolarityFacility
                 for(int k=0;k<2;k++)
                 {
                     travelAlong[k]=Clamp(travelAlong[k]+rate[k]*h,0,LegLength);
+                    // A hard stop absorbs speed. Holding a wrong key must not
+                    // build up reverse momentum at the support.
+                    if(travelAlong[k]<=0&&rate[k]<0||travelAlong[k]>=LegLength&&rate[k]>0)rate[k]=0;
                     pos[k]=Center(lane)+PathNodes[leg]+Tangent*travelAlong[k];
                 }
                 slackTime=Abs(gap)>1.53f?slackTime+h:0;
-                if(slackTime>.3f){dropTime=.49f;ResetLeg();return;}
+                if(slackTime>.3f){ReturnToSupport(true);return;}
             }
             rail=travelAlong[x];
             if(rail<LegLength-.04f||travelAlong[y]<LegLength-.47f)return;
             if(++leg<PathNodes.Length-1){ResetLeg();return;}
             leg--;
-            for(int i=0;i<2;i++)
-            {
-                alighting[i]=RailBall(i);
-                pos[i]=Center(8)+V.right*(i*8-4);
-            }
-            lane=lower=-1;rail=0;Motion(8,6);
+            BeginTrainRide(1-lower);
+            lane=lower=-1;rail=0;
         }
         void ExitRail()
         {
-            if(relay)Destroy(relay.gameObject);
-            lane=lower=-1;rail=0;
+            if(relay){Destroy(relay.gameObject);relay=null;}
+            lane=lower=-1;rail=entry=dropTime=slackTime=wrongDirection=0;
         }
         V RailBall(int i)
         {
             float gap=Abs(travelAlong[0]-travelAlong[1]);
             V target=pos[i]+V.up*(RelayHeight(pos[i])+(i==lower?0:2.22f));
-            if(i!=Leader)target-=V.up*(Min(gap*.14f,.27f)+Sin(dropTime/.49f*PI)*.9f);
-            V first=boarding[i];
-            target=V.Lerp(target,first,SmoothStep(0,1,entry));
-            shoes[i].position=target-V.up*.59f;
-            shoes[i].rotation=Quaternion.LookRotation(Tangent);
-            stopLight.position=RailPoint(PathNodes[leg+1])+V.up*1.68f;
-            stopLight.rotation=Quaternion.LookRotation(Tangent);
+            if(i!=Leader)target-=V.up*Min(gap*.14f,.27f);
+            if(entry>0)
+            {
+                float t=1-entry;
+                // Raise the right shoe above the roof before crossing to the left rail.
+                V high=boarding[i];high.y=target.y;
+                target=V.Lerp(V.Lerp(boarding[i],high,SmoothStep(0,1,t*2)),target,SmoothStep(0,1,t*2-1));
+            }
+            if(dropTime>0)
+            {
+                float t=dropTime/ReturnSeconds;
+                target=V.Lerp(target,returnFrom[i],SmoothStep(0,1,t))-V.up*Sin(t*PI)*.54f;
+            }
             return target;
+        }
+        void RailSignals()
+        {
+            bool broken=!Pair||dropTime>0;
+            Material active=Mat(broken?red:gold,true);
+            for(int n=0;n<3;n++)for(int i=0;i<2;i++)
+                signalLamps[n,i].sharedMaterial=n<leg?Mat(ice,true):n==leg?active:Mat(navy);
+            for(int i=0;i<2;i++)
+            {
+                directionLamps[i].sharedMaterial=active;
+                shoes[i].position=ball[i].position-V.up*.59f;
+                shoes[i].rotation=Quaternion.LookRotation(Tangent);
+            }
+            stopLight.position=RailPoint(PathNodes[leg+1])+V.up*1.74f;
+            stopLight.rotation=Quaternion.LookRotation(Tangent);
+        }
+        void RailLabel()
+        {
+            if(entry>0)return;
+            bool blocked=!Pair||dropTime>0;
+            Label(stopLight.position+V.up*1.28f,blocked?(!Pair?"断磁 · 换极":"返回支架"):Player(Leader)+"  "+KeyFor(Leader,leg)+" · "+"上右下"[leg],
+                blocked?FacilityConsole.Red:gold,96);
         }
     }
 }

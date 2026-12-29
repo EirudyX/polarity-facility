@@ -11,12 +11,6 @@ namespace PolarityFacility
         static readonly V[] relic={new V(-56,0,-57),new V(-87,0,-1),new V(-3,0,84),new V(88,0,-1),new V(-52,0,-5),new V(34,0,6),new V(0,0,-86)};
         V Spot(int i,int sign)=>relic[i]+(i==4||i==5?V.right:V.Cross(V.up,relic[i].normalized))*sign*2;
         bool ItemOpen(int i)=>Done(0)&&(s.items&(1<<i))==0&&(i<4||Done(i==6?7:i));
-        float TrainZ()
-        {
-            if(ended)return -74.2f;
-            float u=moving==8?Progress:0;
-            switch(s.step[8]){case 0:return -43*u;case 1:return -43-31.2f*u;default:return -74.2f;}
-        }
         void LateUpdate()
         {
             float dt=Time.deltaTime;
@@ -57,13 +51,13 @@ namespace PolarityFacility
             float zTrain=TrainZ();
             train.position=Ground(V.forward*zTrain)+V.up*.54f;
             var grade=Quaternion.LookRotation(Ground(V.forward*(zTrain+4))-Ground(V.forward*(zTrain-4)));
-            train.rotation=Quaternion.Slerp(Quaternion.identity,grade,InverseLerp(-74.2f,-69,zTrain));
-            bool travel=moving==8&&s.step[8]<2;
+            train.rotation=Quaternion.Slerp(Quaternion.identity,grade,InverseLerp(TrainSouth,-69,zTrain));
+            bool travel=Travelling;
             bool dismount=travel&&s.step[8]==1;
             if(relay&&(lane>=0||dismount))
             {
-                float hide=lane>=0?SmoothStep(0,1,entry):SmoothStep(0,1,Progress*(travel?5:1));
-                relay.position=V.down*hide*(travel||lane==8?7:4);
+                float hide=lane>=0?SmoothStep(0,1,entry):Segment(0,.18f);
+                relay.position=V.down*hide*8;
                 relay.gameObject.SetActive(hide<.997f);
             }
             for(int i=0;i<2;i++)
@@ -75,21 +69,10 @@ namespace PolarityFacility
                 if(workshop>=0)target=V.Lerp(dockStart[i],target,SmoothStep(0,1,docking));
 
 
-                if(travel)
-                {
-                    V from=dismount?alighting[i]:target;
-                    float side=dismount?i*2-1:from.x<0?-1:1;
-                    V seatPoint=train.TransformPoint(new V(side*2.6f,.73f,0));
-                    V landing=(dismount?site[0]:new V(0,0,-43))+V.right*(side*4);
-                    float board=SmoothStep(0,1,Progress*8);
-                    target=V.Lerp(from,seatPoint,board);
-                    if(dismount&&side<0)target+=V.up*Sin(board*PI)*3.7f;
-                    target=V.Lerp(target,Deck(landing)+V.up*.51f,SmoothStep(0,1,(Progress-.88f)/.12f));
-                }
+                if(travel)target=RideBall(i);
 
                 if(Flipping)target=FlipBall(i);
-                if(moving==8&&s.step[8]==3)target=V.Lerp(target,train.TransformPoint(new V(pos[i].x<0?-.85f:.85f,1,-7.17f)),Progress);
-                if(ended)target=train.TransformPoint(new V(pos[i].x<0?-.85f:.85f,1,-7.17f+SmoothStep(0,2.9f,(endTime-.43f-i*.36f)*.87f)));
+                if(EnteringCar||ended)target=DoorBall(i);
 
                 if(heldByMachine){ball[i].position=target;bodies[i].position=target;}
                 core[i].color=pole[i]>0?new Color(1,.12f,.17f):new Color(.13f,.45f,1);
@@ -108,6 +91,7 @@ namespace PolarityFacility
             rod.gameObject.SetActive(lane>=0&&Pair);
             if(lane>=0)
             {
+                RailSignals();
                 rod.position=(ball[0].position+ball[1].position)/2;
                 rod.rotation=Quaternion.LookRotation(ball[0].position-ball[1].position);
                 rod.localScale=new V(.14f,.14f,Dist(ball[0].position,ball[1].position));
@@ -138,6 +122,12 @@ namespace PolarityFacility
                     if(zone>=1&&zone<=6){focus+=V.up*1.4f;if(zone==2)focus+=V.forward*2.3f;size=Max(size,zone==2?12:10.7f);}
                 }
                 if(!dual&&moving>=4&&moving<=6&&s.step[moving]+1==limits[moving])size=Max(size,12.5f);
+                if(lane>=0||dismount)
+                {
+                    float weight=lane>=0?1:1-Segment(.02f,.22f);
+                    focus=V.Lerp(focus,Ground(MidStop)+new V(0,3.55f,1),weight);
+                    size=Lerp(size,9.7f,weight);
+                }
                 if(ended&&!wide){focus=train.position-V.forward*4.4f;size=5.7f;}
                 if(Flipping)
                 {
@@ -256,7 +246,7 @@ namespace PolarityFacility
                 case 5:return "蓝车到达终点，东桥正在升起。";
                 case 6:return s.step[6]==3?"横梁锁定，北桥正在升起。":"看两座支架之间的横梁和地面的进度灯。";
                 case 7:return FlipPrompt();
-                case 8:return new[]{"列车正驶向南侧中环。","列车正在进南站。","打孔完成，车门正在打开。","两人正在登车。"}[s.step[8]];
+                case 8:return TrainMotion();
                 case 9:return TurnCaption();
                 default:return "";
             }
@@ -277,7 +267,7 @@ namespace PolarityFacility
             if(near>=0&&zone!=9&&(zone<0||Done(zone)||!Open(zone)||near==0||Dist(pos[0],relic[near])<2.42f||Dist(pos[1],relic[near])<2.42f))return "可选收藏 · "+First(near);
             if(zone==9)return RingPrompt();
             if(zone<0||Done(zone)||!Open(zone))return Guidance();
-            if(zone==8&&s.step[8]==2)return paper<2?"左侧蓝球压送纸盘，还需 "+(2-paper)+" 次。原地跳起再落下可以再压一次。":needle==0?"左球保持蓝色。右球在打孔盘上换成蓝色，把针移到下排。":"左球保持蓝色。右球换红色，打孔开门。";
+            if(zone==8&&s.step[8]==2)return PunchPrompt();
             Task t=Current(zone);
             return names[zone]+" "+(s.step[zone]+1)+"/"+limits[zone]+"   "+t.clue+(t.beat==0||zone==2?"":Beat(t.beat)?"  【现在】":"  【等候】");
         }
@@ -296,7 +286,7 @@ namespace PolarityFacility
                 if(hint==3)return "三桥修好后让外环朝北，回南站翻面。翻面后让三个环都朝南。";
                 return Open(8)?Guidance():Route();
             }
-            if(zone==8&&s.step[8]==2)return "左边送纸时用蓝色跳两次，右边保持在盘上，先蓝后红。";
+            if(zone==8&&s.step[8]==2)return "左边蓝球送纸两次，压住不动。右盘用蓝球换到下排，原地切红打孔。";
             Task t=Current(zone);
             if(hint==1)return "找「"+t.left+"」和「"+t.right+"」。"+(t.sign==0?"一红一蓝，左右不限。":t.sign==2?"两人都红或都蓝。":t.sign==1?"前者红球，后者蓝球。":"前者蓝球，后者红球。")+"  A 按 Q、B 按右 Shift 换色。";
             if(zone==2&&t.beat!=0)return "先按颜色上盘。松开方向键，金色刻度变蓝时按屏幕下方指定的键。";
@@ -335,7 +325,9 @@ namespace PolarityFacility
             FacilityConsole.Trace(343,240,152,ice);
             Text(314,257,652,"02     /     背面的站台      ·      已抵达",ice,17);
             Text(314,316,652,"我从另一边上车。",white,34);
-            Text(314,371,652,s.items==127?"两张单程票，同一班车。    07 / 07":"旧时刻表还留在车站，可以回去找。",gold,16);
+            int found=0;
+            for(int i=0;i<items.Length;i++)if((s.items&(1<<i))!=0)found++;
+            Text(314,371,652,(found==items.Length?"两张单程票，同一班车。":"旧时刻表还留在车站，可以回去找。")+"    "+found.ToString("00")+" / 07",gold,16);
             Text(314,426,652,"Enter   继续探索             Esc   返回首页",FacilityConsole.Muted,15);
             GUI.color=old;
         }
@@ -410,7 +402,8 @@ namespace PolarityFacility
             Panel(21,17,232,49);FacilityConsole.Light(38,39,ice);
             Text(57,25,185,practice>0?names[practice]+" · 试玩不存档":"02    背面的站台",white,17,TextAnchor.MiddleLeft);
             if(Flipping)FlipProgress();
-            bool status=!Flipping&&(map||zone==9||moving==9||hint>0);
+            if(TrainStatus)DrawTrainStatus();
+            bool status=!Flipping&&!TrainStatus&&(map||zone==9||moving==9||hint>0);
             if(status)Panel(268,17,784,49);
             if(status)
             for(int k=0;k<3;k++)
@@ -428,6 +421,7 @@ namespace PolarityFacility
             else
             {
                 int near=NearbyItem();
+                if(lane>=0)RailLabel();
                 ControlLabels();
                 if(near>=0&&moving<0&&workshop<0)
                 {
@@ -442,6 +436,7 @@ namespace PolarityFacility
                 }
                 for(int j=1;j<9;j++)if(intro<.75f&&lane<0&&workshop<0&&moving<0&&!Done(j)&&Open(j))
                 {
+                    if(j==8&&s.step[8]==2){PunchLabels();continue;}
                     if(j==3){Task alt=tasks[3][1-s.step[3]];Label(Ground(site[3]+alt.a)+V.up*1.8f,alt.left,white,76);Label(Ground(site[3]+alt.b)+V.up*1.8f,alt.right,white,76);}
                     Task t=Current(j);
                     string Sign(int n)=>t.sign==2?"同色 ":t.sign==0?"":"红蓝"[t.sign*n>0?0:1]+" ";
@@ -476,13 +471,13 @@ namespace PolarityFacility
                 Text(391,660,498,practice>0?"F2–F4 工坊    F9–F11 工程    F6 重玩    Esc 退出试玩":"H 提示   V 地图   Tab 收藏   R + P 重聚   F6 重试   F8 新游戏",ice,14);
                 Text(932,660,320,"B  方向键  / 疾跑  右Shift换极  右Ctrl跳",white,15);
             }
-            else if(!status&&!Flipping)
+            else if(!status&&!Flipping&&!TrainStatus)
             {
                 Panel(451,17,378,49);
                 Text(451,25,378,"H  提示与按键      V  地图      Tab  收藏",ice,15);
             }
             if(hint>0||intro>0){Panel(230,76,820,38);Text(230,79,820,intro>0?"「 请到对面站台接车。 」":Tip(),ice);}
-            if(hint>0&&!book&&!map&&moving!=9&&!Flipping&&!resetAsk&&practice==0)
+            if(hint>0&&!book&&!map&&moving!=9&&!Flipping&&!TrainStatus&&!resetAsk&&practice==0)
             {
                 Panel(17,137,236,72);
                 Text(17,171,236,"试玩   F9 西渠   F10 东桥   F11 北桥",white,13);

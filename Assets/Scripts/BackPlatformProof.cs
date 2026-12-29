@@ -414,7 +414,8 @@ namespace PolarityFacility
             LevelNavigation.CaptureSceneCamera(cams[0],path+"platform-train.png");Play(8);
             Check(ended&&s.won&&s.items==0,"finish");yield return null;
             LevelNavigation.CaptureSceneCamera(cams[0],path+"platform-end.png");
-            ended=false;MachineControl(false);
+            ExploreAgain();AtRest(40);
+            Check(!ended&&moving<0&&s.won,"resume exploration after first ending");
             for(int i=0;i<7;i++)
             {
                 Travel(0,Spot(i,-1));Travel(1,Spot(i,1));pole[0]=1;pole[1]=i%2==0?-1:1;AtRest(42);
@@ -432,6 +433,14 @@ namespace PolarityFacility
                 Check((s.items&(1<<i))!=0,"keepsake "+i);
             }
             Load();Check(s.items==127&&s.won,"collectibles");
+            Refresh();yield return null;
+            Play(8);
+            Check(ended&&s.items==127&&s.won,"return to train with all seven items");
+            endTime=4.5f;yield return null;
+            if(Flag("-mapReview"))yield return ReviewShot(path+"platform-full-ending.png");
+            ExploreAgain();AtRest(25);Load();
+            Check(!ended&&s.items==127&&s.won&&s.step[8]==0,"full ending saved");
+            Debug.Log("PASS TRAIN-01 collect seven, reload, board again and resume");
             string saved=PlayerPrefs.GetString(Key);
             for(int demo=1;demo<=6;demo++)
             {

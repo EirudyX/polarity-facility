@@ -57,7 +57,9 @@ namespace PolarityFacility
             V normal=p.hub.localRotation*V.up;
             p.hub.localPosition=p.home-normal*(.37f*(1-appear)+.065f*p.stroke);
             p.face.enabled=p.needed&&p.show>.55f;
-            p.lamp.sharedMaterial=Mat(p.stroke>.38f?(p.small?ice:gold):p.color,true);
+            Color c=p.color;
+            if(p.station==8&&s.step[8]==2&&p.point==site[0]+tasks[8][2].b)c=needle==0?blue:red;
+            p.lamp.sharedMaterial=Mat(p.stroke>.38f?(p.small?ice:gold):c,true);
         }
         void AnimatePlates(float dt)
         {

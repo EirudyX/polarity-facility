@@ -126,30 +126,194 @@ namespace PolarityFacility
             Debug.Log("PASS FLIP-01 97 poses, safe sweep, lock and release");
             Reload(3);
         }
+        const int FilmFps=24;
+        bool ClearOfCoach(V p)
+        {
+            // Test the center and outer rim of the projected sphere against
+            // the wall and roof. A label alone does not mean the ball is visible.
+            Transform cam=cams[0].transform;
+            var body=new Bounds(new V(0,1.43f,0),new V(3.66f,2.76f,11.2f));
+            V sight=train.InverseTransformDirection(-cam.forward);
+            for(int n=0;n<9;n++)
+            {
+                V edge=n==0?V.zero:Quaternion.AngleAxis(45*n,cam.forward)*cam.right*MagnetRules.Radius;
+                V from=train.InverseTransformPoint(p+edge);
+                if(body.IntersectRay(new Ray(from,sight)))return false;
+            }
+            return true;
+        }
+        IEnumerator RideReview(string name,int left)
+        {
+            int start=s.step[8];
+            Check(Travelling&&rideLeft==left,"TRAIN-01 board "+name);
+            float minGap=float.MaxValue;int blocked=0;
+            const int frames=6*FilmFps;
+            for(int n=0;n<=frames;n++)
+            {
+                timer=duration*(1-n/(float)frames);
+                yield return SouthShot(southFilm||n%24==0?name+"-"+n.ToString("D3"):null);
+                Check(s.step[8]==start&&heldByMachine,"TRAIN-01 early stop");
+                minGap=Min(minGap,Dist(ball[0].position,ball[1].position));
+                for(int i=0;i<2;i++)
+                {
+                    V uv=cams[0].WorldToViewportPoint(ball[i].position);
+                    Check(uv.y>.14f&&uv.y<.85f&&uv.x>.06f&&uv.x<.94f,"TRAIN-01 ride camera "+n);
+                    V local=train.InverseTransformPoint(ball[i].position);
+                    Check(Abs(local.x)>2.2f||local.y>3.75f,"TRAIN-01 roof "+name+"/"+n+" "+local);
+                    if(!ClearOfCoach(ball[i].position))blocked++;
+                }
+            }
+            V p=ball[0].position,q=ball[1].position;
+            Finish(8);
+            float gap=Max(Dist(p,bodies[0].position),Dist(q,bodies[1].position));
+            Debug.Log($"SOUTH {name} minimum separation {minGap:F3} m, release {gap:F4} m, obstructed samples {blocked}/290");
+            Check(blocked==0,"TRAIN-01 obstructed passenger "+name);
+            Check(minGap>MagnetRules.Radius*2&&gap<.005f,"TRAIN-01 handoff "+name);
+            AtRest(45);
+            Check(grounded[0]&&grounded[1]&&lane<0&&moving<0&&paper==0&&needle==0,"TRAIN-01 unintended contact "+name);
+            Check(s.trainLeft==left&&s.step[8]==start+1,"TRAIN-01 saved stop "+name);
+            yield return SouthShot(name+"-stop");
+        }
+        int railFrame;
+        IEnumerator RailTick(V direction)
+        {
+            int i=Leader;
+            Tow(i==0?direction:V.zero,i==1?direction:V.zero,1f/FilmFps);
+            if(!southFilm)yield break;
+            yield return SouthShot("tow-"+(railFrame++).ToString("D3"));
+            if(lane<0)yield break;
+            Check(Dist(ball[0].position,ball[1].position)>.96f,"TRAIN-01 relay clearance "+railFrame);
+            if(southHud&&entry<=0&&leg>=0)
+            {
+                Check(labelPanels.Count>0,"TRAIN-01 missing rail signal "+railFrame);
+                foreach(var label in labelPanels)
+                {
+                    Check(label.box.yMin>=66&&label.box.yMax<=helpTop+17,"TRAIN-01 signal bounds "+railFrame);
+                    Check(!label.box.Overlaps(captions[0])&&!label.box.Overlaps(captions[1]),"TRAIN-01 signal overlap "+railFrame);
+                }
+            }
+        }
+        IEnumerator RailReview(int left)
+        {
+            Check(lane==8&&Leader==left&&leg==0,"TRAIN-01 enter rail");
+            while(entry>0)yield return RailTick(V.zero);
+            for(int j=0;j<3;j++)
+            {
+                int guide=j==1?1-left:left;
+                Check(leg==j&&Leader==guide&&rail==0,"TRAIN-01 handover "+j);
+                for(int n=0;n<9;n++)yield return RailTick(-Tangent);
+                Check(wrongDirection>.25f&&rail==0&&TowPrompt().Contains(KeyFor(guide,j)),"TRAIN-01 wrong key "+j);
+                for(int n=0;n<12;n++)yield return RailTick(Tangent);
+                yield return SouthShot("lead-"+j);
+                Check(rail>1&&leg==j&&stopLight.forward==Tangent,$"TRAIN-01 signal {j}, leg {leg}, distance {rail:F3}, arrow {stopLight.forward}, expected {Tangent}");
+                Check(signalLamps[j,0].sharedMaterial==Mat(gold,true),"TRAIN-01 support lamp "+j);
+                pole[1]=-pole[1];
+                for(int n=0;n<16;n++)yield return RailTick(Tangent);
+                yield return SouthShot("break-"+j);
+                Check(leg==j&&rail==0&&!Pair&&!rod.gameObject.activeSelf&&TowPrompt().Contains("断磁"),"TRAIN-01 restore support "+j);
+                Check(signalLamps[j,0].sharedMaterial==Mat(red,true)&&pos[0]==MidStop+PathNodes[j]&&pos[1]==pos[0],"TRAIN-01 lost signal "+j);
+                pole[1]=-pole[1];
+                for(int n=0;n<90&&lane>=0&&leg==j;n++)yield return RailTick(Tangent);
+                Check(j==2?Travelling:leg==j+1,"TRAIN-01 stuck at support "+j);
+            }
+            Debug.Log("PASS TRAIN-01 all three leaders, wrong direction, polarity loss and support returns, frames "+railFrame);
+        }
+        void JumpAtDesk(int i)
+        {
+            leap[i]=true;AtRest(7);
+            Check(!grounded[i],"TRAIN-01 jump starts "+i);
+            AtRest(55);
+        }
         IEnumerator TrainReview()
         {
-            SouthState(true,1);yield return null;
-            V c=Center(8);
-            Stand(c+Current(8).a,c+Current(8).b);
-            Check(lane==8,"TRAIN-01 engage");
-            for(int k=0;k<300&&lane==8;k++)
+            V left=site[0]+V.left*4,right=site[0]+V.right*4;
+            if(proofReload==0)
             {
-                Tow(Leader==0?Tangent:V.zero,Leader==1?Tangent:V.zero,.025f);
-                if(k%16==0)yield return SouthShot("rail-"+k);
+                SouthState(true);yield return null;
+                Stand(V.right*4,V.left*4,1,1);
+                Check(moving<0,"TRAIN-01 both positive at departure");
+                pole[1]=-1;AtRest();
+                yield return RideReview("hub",1);
+                Stand(MidStop+V.right*4,MidStop+V.left*4);
+                yield return RailReview(1);
+                yield return RideReview("south",1);
+                Stand(left,right,1,1);
+                Check(paper==0&&needle==0&&moving<0,"TRAIN-01 reject red feed");
+                pole[0]=-1;AtRest();
+                Check(paper==1&&needle==0,"TRAIN-01 first feed");
+                JumpAtDesk(0);
+                Check(paper==2&&needle==0&&moving<0,"TRAIN-01 double window");
+                JumpAtDesk(1);
+                Check(moving<0&&needle==0,"TRAIN-01 upper row rejected");
+                pole[1]=-1;AtRest();pole[1]=1;AtRest();
+                Check(Punching&&paper==2&&needle==1,"TRAIN-01 punch setup");
+                timer=duration*.6f;yield return SouthShot("interrupt");Reload(1);yield break;
             }
-            Check(moving==8,"TRAIN-01 last support");
-            yield return SouthShot("exit");
-            timer=0;yield return SouthShot("arrival");Finish(8);AtRest(35);
-            Debug.Log($"SOUTH automatic contact at station, left polarity {pole[0]}, paper {paper}, needle {needle}");
-            Stand(site[0]+V.left*4,site[0]+V.right*4,-1,-1);
-            paper=2;needle=1;AtRest();yield return SouthShot("aligned");
-            pole[1]=1;AtRest();Check(moving==8,"TRAIN-01 punch");
-            timer=duration*.65f;yield return SouthShot("stroke");
-            Debug.Log($"SOUTH punch at paper {paper} row {needle}, car z {train.position.z:F2}");
-            Finish(8);Stand(site[0]+Current(8).a,site[0]+Current(8).b);Finish(8);
-            endTime=3.5f;yield return SouthShot("end");
-            Debug.Log($"SOUTH final car z {train.position.z:F2}");
-            FinishSouth("TRAIN-01 observations");
+            Physics.SyncTransforms();AtRest(42);
+            if(proofReload==2)
+            {
+                Check(s.won&&s.items==0&&s.step[8]==0&&lane<0&&moving<0&&!ended,"TRAIN-01 stable win");
+                Check(Dist(pos[0],TrainLanding(0,0,1))<.12f&&Dist(pos[1],TrainLanding(0,1,1))<.12f,"TRAIN-01 swapped reload");
+                FinishSouth("TRAIN-01 stable reload, empty collection and resume");yield break;
+            }
+            Check(s.step[8]==2&&moving<0&&paper==0&&needle==0&&Open(8),"TRAIN-01 resume before punch");
+            Check(grounded[0]&&grounded[1]&&s.trainLeft==1&&pos[1].x<0,"TRAIN-01 swapped station reload");
+            Stand(right,left,1,1);
+            Check(paper==0&&needle==0,"TRAIN-01 wrong desk colors");
+            yield return SouthShot("wrong");
+            pole[1]=-1;AtRest();yield return SouthShot("first");
+            JumpAtDesk(1);
+            Check(paper==2&&needle==0,"TRAIN-01 two blue inputs");
+            JumpAtDesk(1);
+            Check(paper==2&&moving<0,"TRAIN-01 retained alignment");
+            yield return SouthShot("windows");
+            pole[0]=-1;AtRest();
+            yield return SouthShot("row");
+            Check(paper==2&&needle==1,"TRAIN-01 select row");
+            PutBody(1,left+V.left*2);AtRest(20);
+            pole[0]=1;AtRest();
+            Check(moving<0,"TRAIN-01 solo punch denied");
+            Stand(right,left,-1,-1);
+            yield return SouthShot("aligned");
+            pole[0]=1;AtRest();Check(Punching,"TRAIN-01 punch");
+            for(int n=0;n<=34;n++)
+            {
+                timer=duration*(1-n/34f);
+                yield return SouthShot(southFilm||n%8==0?"punch-"+n.ToString("D3"):null);
+                Check(paper==2&&needle==1,"TRAIN-01 lost row during punch");
+                if(n==13)
+                {
+                    V head=needleHead.localPosition;
+                    Check(Abs(head.x-.8f)<.01f&&head.z<-.27f&&head.y<-.2f,"TRAIN-01 needle alignment");
+                }
+                if(n<18)Check(Abs(shutters[1].localPosition.x-.82f)<.001f,"TRAIN-01 early door");
+            }
+            Check(shutters[1].localPosition.x>2.28f&&!pressDesk.gameObject.activeSelf,"TRAIN-01 shutter open");
+            Finish(8);AtRest();
+            Stand(site[0]+Current(8).b,left);
+            Check(!ended&&moving<0,"TRAIN-01 one passenger");yield return SouthShot("solo");
+            Stand(site[0]+Current(8).b,site[0]+Current(8).a,-1,-1);
+            Check(!ended&&moving<0,"TRAIN-01 same pole at door");
+            pole[1]=1;AtRest();Check(EnteringCar,"TRAIN-01 boarding");
+            for(int n=0;n<=30;n++)
+            {
+                timer=duration*(1-n/30f);
+                yield return SouthShot(southFilm||n%10==0?"door-"+n.ToString("D3"):null);
+                Check(!ended&&!s.won&&Dist(ball[0].position,ball[1].position)>.96f,"TRAIN-01 early ending");
+            }
+            Finish(8);
+            Check(ended&&s.won&&s.items==0,"TRAIN-01 zero items");
+            for(int n=0;n<=108;n++)
+            {
+                endTime=n/(float)FilmFps;
+                if(southFilm||n%24==0)yield return SouthShot("end-"+n.ToString("D3"));
+            }
+            Check(Abs(shutters[0].localPosition.x+.82f)<.01f,"TRAIN-01 close after entry");
+            ExploreAgain();AtRest(40);
+            Check(!ended&&moving<0&&!heldByMachine&&grounded[0]&&grounded[1]&&s.won,"TRAIN-01 continue exploration");
+            yield return SouthShot("explore");
+            Debug.Log("PASS TRAIN-01 blue feed, row, stroke, doors, two passengers and exploration");
+            Reload(2);
         }
     }
 }

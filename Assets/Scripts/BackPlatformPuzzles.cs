@@ -44,7 +44,7 @@ namespace PolarityFacility
                 new Task(-4,0,4,0,"送纸","打孔","左边蓝球压两次。右边先变蓝，再换红打孔。",-1),
                 new Task(-3,-3,3,-3,"左车门","右车门","一红一蓝，分别滚到车尾两侧的黄盘上车。",0)}
         };
-        V Center(int j)=>j==8?(s.step[8]==1?new V(0,0,-43):s.step[8]>=2?site[0]:V.zero):site[j];
+        V Center(int j)=>j==8?(s.step[8]==1?MidStop:s.step[8]>=2?site[0]:V.zero):site[j];
         Task Current(int j)=>tasks[j][s.step[j]];
         float Swing=>Sin(phase*2);
         bool Beat(int n)=>n==0||(n==2?Abs(Swing)<.45f:Swing*n>.56f);
@@ -106,12 +106,15 @@ namespace PolarityFacility
                     {if(!press[0]&&!press[1])return;Tell(t.sign==2?"两球留在盘上，一人换色，变成同色":t.sign==0?"两球留在黄盘上，换成一红一蓝。":"看盘旁的红蓝文字。A 按 Q，B 按右 Shift 换色。");return;}
                     if((zone==1&&(s.step[1]==0||s.step[1]==2))||(zone==2&&t.beat!=0)||(zone>=4&&zone<=6)){Engage(zone,a);return;}
                     if(!Beat(t.beat)){Tell("两球都压住了。保持原位，等下一次摆到目标位置。");return;}
-                    if(zone==8&&s.step[8]==1)
+                    if(zone==8)
                     {
-                        BeginRelay(1-a);return;
+                        if(s.step[8]==0)BeginTrainRide(a);
+                        else if(s.step[8]==1)BeginRelay(1-a);
+                        else BeginBoarding(a);
+                        return;
                     }
                     if(zone==7&&s.step[7]==1){BeginFlip();return;}
-                    Motion(zone,zone==8&&s.step[8]==0?6:1.25f);
+                    Motion(zone,1.25f);
                 }
                 return;
             }
@@ -144,25 +147,38 @@ namespace PolarityFacility
             else Engage(3,bottom);
         }
         int paper,needle;
+        int OnPunchPad(bool left)
+        {
+            Task t=tasks[8][2];
+            V p=site[0]+(left?t.a:t.b);
+            return Near(0,p)?0:Near(1,p)?1:-1;
+        }
         void Punch()
         {
-            Task t=Current(8);V c=Center(8);
-            int driver=Near(0,c+t.a)?0:Near(1,c+t.a)?1:-1;
-            if(driver<0){Cancel();return;}
-            int mate=1-driver;
-            if(paper==2&&pole[driver]<0)ready[driver]=1;
-            if(press[driver]&&paper!=2)
+            int feed=OnPunchPad(true),punch=OnPunchPad(false);
+            Cancel();
+            if(feed>=0&&press[feed])
             {
-                paper=(paper+1)%4;ready[driver]=paper==2?1:-1;
-                Tone(320+paper*100);
+                notice=0;
+                if(pole[feed]>0)Tell("送纸盘需要蓝球。"+Player(feed)+" 原地换成负极。");
+                else if(paper<2){paper++;Tone(320+paper*100);}
             }
-            if(!Near(mate,c+t.b)||!press[mate])return;
-            if(pole[mate]<0){needle=1;Tone(550);return;}
-            if(paper==2&&needle==1&&pole[driver]<0&&ready[driver]>=0)
+            bool aligned=feed>=0&&pole[feed]<0&&paper==2;
+            if(aligned)ready[feed]=0;
+            if(punch<0)return;
+            if(press[punch]&&pole[punch]<0)
             {
-                Cancel();paper=needle=0;Motion(8,1.4f);
+                notice=0;needle=1;Tone(550);
             }
-            else Tell("对齐双窗并压住纸带。针端负极换排，正极打孔。");
+            if(needle==1&&pole[punch]<0)ready[punch]=1;
+            if(!press[punch]||pole[punch]<0)return;
+            if(!aligned||needle==0||punch==feed)
+            {
+                Tell(needle==0?"右盘先换成蓝球，把针移到下排。":paper<2?"双窗未对齐。左盘用蓝球送纸两次。":"左侧蓝球要压住送纸盘，右侧再用红球打孔。");
+                return;
+            }
+            // Keep both detents in place until the punch stroke has finished.
+            Cancel();map=book=false;Motion(8,1.4f);
         }
         readonly Stack<State> undo=new Stack<State>();
         string Route()

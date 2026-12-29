@@ -10,7 +10,7 @@ namespace PolarityFacility
         readonly Transform[] locks=new Transform[2];
         readonly Transform[] sockets=new Transform[3];
         readonly Transform[] shutters=new Transform[2];
-        readonly Renderer[] socketsLight=new Renderer[3],tickets=new Renderer[4];
+        readonly Renderer[] socketsLight=new Renderer[3],tickets=new Renderer[4],punchRow=new Renderer[4];
         readonly Color ink=new Color32(68,86,108,255);
         void Casing(V at,V size,Transform parent)
         {
@@ -49,7 +49,7 @@ namespace PolarityFacility
             {
                 float x=-2.4f+j*1.6f;
                 tickets[j]=Disc(new V(x,1.143f,.29f),.235f,voidColor,false,pressDesk).GetComponent<Renderer>();
-                Disc(new V(x,1.143f,-.29f),.17f,deck,false,pressDesk);
+                punchRow[j]=Disc(new V(x,1.143f,-.29f),.2f,deck,false,pressDesk).GetComponent<Renderer>();
             }
             needleHead=Group("Punch head",V.zero);needleHead.SetParent(pressDesk,false);
             Part(V.up*1.83f,new V(.75f,.61f,.64f),navy,false,needleHead);
@@ -146,6 +146,7 @@ namespace PolarityFacility
                 shutters[(i+1)/2]=Part(new V(.82f*i,1.62f,-5.69f),new V(1.56f,1.42f,.15f),deck,false,train);
                 Part(new V(0,0,-.62f),new V(.78f,.5f,.25f),gold,true,shutters[(i+1)/2]);
             }
+            Part(new V(0,1.32f,-5.515f),new V(2.96f,1.95f,.025f),voidColor,false,train);
             Part(new V(0,.19f,-6.41f),new V(3.54f,.24f,2),deck,false,train);
             for(int i=-1;i<=1;i+=2)
             {
@@ -286,22 +287,31 @@ namespace PolarityFacility
             springCoil.localScale=new V(1,1-.59f*compression,1);
             for(int i=0;i<3;i++)TickApproach(i);
             float show=Open(8)&&s.step[8]==2&&!ended?1:0;
-            if(moving==8&&s.step[8]==2)show=1-SmoothStep(0,1,(Progress-.5f)*2);
-            desk=!deskReady?show:MoveTowards(desk,show,Time.deltaTime*1.2f);
+            if(Travelling&&s.step[8]==1)show=Segment(.83f,.99f);
+            if(Punching)show=1-Segment(.55f,.93f);
+            desk=!deskReady||Travelling||Punching?show:MoveTowards(desk,show,Time.deltaTime*1.2f);
             deskReady=true;
             pressDesk.position=site[0]+V.back*3.56f+V.down*(1-SmoothStep(0,1,desk))*2.9f;
             pressDesk.gameObject.SetActive(desk>0);
-            needleX=MoveTowards(needleX,paper,Time.deltaTime*3.4f);
-            needleY=MoveTowards(needleY,needle,Time.deltaTime*3.4f);
-            needleHead.localPosition=new V(-2.4f+needleX*1.6f,moving==8&&s.step[8]==2?-.28f*Sin(PI*Clamp01(Progress*2)):0,.28f-.56f*needleY);
-            for(int i=0;i<4;i++)tickets[i].sharedMaterial=i==paper||paper==2&&i==3?Mat(ice,true):Mat(voidColor);
+            float step=Time.deltaTime*4;
+            needleX=MoveTowards(needleX,paper,step);
+            needleY=MoveTowards(needleY,needle,step);
+            float stroke=Punching?Sin(PI*Segment(.25f,.53f)):0;
+            if(Punching&&MotionTime>=.25f){needleX=paper;needleY=needle;}
+            needleHead.localPosition=new V(-2.4f+needleX*1.6f,-.22f*stroke,.28f-.56f*needleY);
+            for(int i=0;i<4;i++)
+            {
+                tickets[i].sharedMaterial=i==paper||paper==2&&i==3?Mat(ice,true):Mat(voidColor);
+                punchRow[i].sharedMaterial=i==paper&&needle==1?Mat(gold,true):Mat(deck);
+            }
             TickHinges();
+            float door=ended?1-SmoothStep(0,1,(endTime-1.98f)*1.54f):s.step[8]==3?1:Punching?Segment(.55f,.98f):0;
             for(int i=0;i<2;i++)
             {
                 float opening=s.step[7]>0?1:moving==7?Progress:0;
                 locks[i].gameObject.SetActive(!Done(7)&&(!Flipping||MotionTime<.08f));
                 locks[i].position=site[0]+V.right*(i*2-1)*Lerp(5.55f,7.7f,opening)-V.up*2*(Flipping?Segment(0,.08f):0);
-                shutters[i].localPosition=new V((.82f+(ended?1.47f*(1-SmoothStep(0,1,(endTime-1.98f)*1.54f)):s.step[8]==3?1.47f:moving==8&&s.step[8]==2?1.47f*Progress:0))*(i*2-1),1.62f,-5.69f);
+                shutters[i].localPosition=new V((.82f+1.47f*door)*(i*2-1),1.62f,-5.69f);
             }
         }
     }

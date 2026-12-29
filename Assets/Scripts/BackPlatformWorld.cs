@@ -295,7 +295,6 @@ namespace PolarityFacility
             for(int side=-1;side<=1;side+=2)
             {
                 for(int z=-4;z<=4;z+=2)Part(new V(side*1.71f,1.55f,z),new V(.08f,1.12f,1.42f),gold,true,train);
-                Part(new V(side*.83f,1.55f,-5.52f),new V(1.35f,.92f,.12f),gold,true,train);
                 Disc(new V(side*1.35f,.44f,-5.58f),.26f,white,true,train).localRotation=Quaternion.Euler(90,0,0);
                 Part(new V(side*1.72f,.64f,0),new V(.1f,.12f,11),gold,true,train);
             }
@@ -336,7 +335,7 @@ namespace PolarityFacility
                 if(j==3){Task alt=tasks[3][1-s.step[3]];Pad(site[j]+alt.a,white,markers);Pad(site[j]+alt.b,white,markers);}
                 Task t=Current(j);
                 Pad(Center(j)+t.a,t.sign==1?red:t.sign==-1?blue:gold,markers);
-                Pad(Center(j)+t.b,t.sign==1?blue:t.sign==-1?red:gold,markers);
+                Pad(Center(j)+t.b,j==8&&s.step[8]==2?gold:t.sign==1?blue:t.sign==-1?red:gold,markers);
             }
             for(int i=0;i<3;i++)
             {
