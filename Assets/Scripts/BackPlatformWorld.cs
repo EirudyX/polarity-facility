@@ -117,7 +117,7 @@ namespace PolarityFacility
                 {
                     V a=Quaternion.Euler(0,k*360f/count,0)*V.forward,b=Quaternion.Euler(0,(k+1)*360f/count,0)*V.forward;
                     V h=V.up*(y-.39f);
-                    if(k%4==0)
+                    if(k%4==0&&!(n==3&&k==count/2))
                     {
                         Part(a*r+V.up*((y-14)/2),new V(1.8f,y+13,1.8f),navy,false,fixtures);
                         Beam(a*r+V.up*(y-5),b*r+h,.5f,.5f,steel,false,fixtures);
@@ -181,7 +181,7 @@ namespace PolarityFacility
                 for(int end=-1;end<=1;end+=2)Part(new V(side*9,0,end*5.9f),new V(.65f,1,3.6f),navy,false,platform);
                 for(int k=-1;k<=1;k+=2)
                 {
-                    V p=site[0]+new V(side*9,0,k*7);
+                    V p=site[0]+new V(side*10.9f,0,k*7);
                     Part(p+V.up*2,new V(.52f,5,.52f),steel,false,fixtures);
                     Part(p+V.up*4,new V(.8f,.36f,.8f),gold,true,fixtures);
                 }
@@ -206,8 +206,18 @@ namespace PolarityFacility
             for(int k=0;k<count;k++)
             {
                 V direction=Quaternion.Euler(0,k*360f/count,0)*V.forward;
+                // The two fixed ends of the outer concourse meet the rotating
+                // south deck at x = +/-10. Leave the full swept volume empty.
+                int offset=k-count/2;
+                bool south=radius==80;
                 for(int j=0;j<stride;j++)
-                    points.Add(direction*radii[j]+V.up*(y-(j==0||j==stride-1?.78f:0)));
+                {
+                    V p=direction*radii[j];
+                    if(south&&Abs(offset)==3)
+                        p=new V(-Sign(offset)*10,0,-Sqrt(radii[j]*radii[j]-100));
+                    points.Add(p+V.up*(y-(j==0||j==stride-1?.78f:0)));
+                }
+                if(south&&offset>=-3&&offset<3)continue;
                 for(int j=0;j<stride-1;j++)
                 {
                     int a=k*stride+j,b=((k+1)%count)*stride+j;

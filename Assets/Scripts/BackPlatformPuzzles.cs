@@ -110,7 +110,8 @@ namespace PolarityFacility
                     {
                         BeginRelay(1-a);return;
                     }
-                    Motion(zone,zone==7&&s.step[7]==1?4:zone==8&&s.step[8]==0?6:1.25f);
+                    if(zone==7&&s.step[7]==1){BeginFlip();return;}
+                    Motion(zone,zone==8&&s.step[8]==0?6:1.25f);
                 }
                 return;
             }

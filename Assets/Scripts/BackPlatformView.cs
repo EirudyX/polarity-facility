@@ -20,8 +20,8 @@ namespace PolarityFacility
         void LateUpdate()
         {
             float dt=Time.deltaTime;
-            float flip=moving==7&&s.step[7]==1?Progress:Done(7)?1:0;
-            platform.rotation=Quaternion.Euler(SmoothStep(0,1,(flip-.22f)/.56f)*180,0,0);
+            float flip=FlipTurn;
+            platform.rotation=Quaternion.Euler(flip*180,0,0);
             foreach(var r in plateNames)r.enabled=r.transform.parent.up.y>.22f;
             water.position=V.down*(12+7*FinalMotion(4));
             DrawEntrance();TickMachinery();WorkshopVisuals(dt);AnimatePlates(dt);FloatRelics();Soundscape();
@@ -87,13 +87,7 @@ namespace PolarityFacility
                     target=V.Lerp(target,Deck(landing)+V.up*.51f,SmoothStep(0,1,(Progress-.88f)/.12f));
                 }
 
-                if(moving==7&&s.step[7]==1)
-                {
-                    float sign=pos[i].x<0?-1:1;
-                    float outwards=SmoothStep(0,1,flip/.22f),inwards=SmoothStep(0,1,(flip-.78f)/.22f);
-                    float distance=Lerp(Lerp(6,10.86f,outwards),4,inwards);
-                    target=site[0]+new V(sign*distance,Lerp(.85f,.54f,outwards-inwards),0);
-                }
+                if(Flipping)target=FlipBall(i);
                 if(moving==8&&s.step[8]==3)target=V.Lerp(target,train.TransformPoint(new V(pos[i].x<0?-.85f:.85f,1,-7.17f)),Progress);
                 if(ended)target=train.TransformPoint(new V(pos[i].x<0?-.85f:.85f,1,-7.17f+SmoothStep(0,2.9f,(endTime-.43f-i*.36f)*.87f)));
 
@@ -145,7 +139,12 @@ namespace PolarityFacility
                 }
                 if(!dual&&moving>=4&&moving<=6&&s.step[moving]+1==limits[moving])size=Max(size,12.5f);
                 if(ended&&!wide){focus=train.position-V.forward*4.4f;size=5.7f;}
-                if(moving==7)size=Max(size,11.2f);
+                if(Flipping)
+                {
+                    float pull=Segment(0,.23f)-Segment(.77f,1);
+                    size=Lerp(size,11.85f,pull);
+                    focus=V.Lerp(focus,site[0]+V.up*.85f,pull);
+                }
                 if(!dual&&(workshop==3||moving==3)){focus=site[3]+new V(.7f,1.65f,1);size=8.55f;}
                 if(!dual&&workshop==2){focus=site[2]+new V(0,2.6f,2.1f);size=11.7f;}
                 if(!dual&&zone>=4&&zone<=6&&pick<0&&gap<14&&!Done(zone))
@@ -235,7 +234,9 @@ namespace PolarityFacility
         {
             if(Open(8))return s.step[8]==0?"沿南站正上方的直轨走到圆心，找列车两侧的黄盘。":s.step[8]==1?"沿直轨向下，到中环停着的列车旁。":"沿直轨向下，回到南站的列车旁。";
             for(int j=4;j<=7;j++)if(Open(j)&&!Done(j))return new[]{"从左边吊秤坞沿坡往圆心走，去逆流渠。","从右边回邮塔沿坡往圆心走，去编组场。","从上方摆钟房沿坡往圆心走，去悬钟长桥。","回到最下方的南站，找下方两个黄盘。"}[j-4];
-            int free=(Done(1)?1:0)+(Done(2)?1:0)+(Done(3)?1:0);
+            if(Done(7))return "让外、中、内三环都朝南。到任一控制台，按 H 查看下一转。";
+            if(Done(4)&&Done(5)&&Done(6))return "三桥已修好。先把外环转到北，再回南站翻面。";
+            int free=ReleasedRings;
             if(free<2)return !Done(1)?"沿最外圈走到左边的吊秤坞，找红蓝两盘。按住 V 看地图。":"沿最外圈去上方摆钟房或右边回邮塔，再解锁一个环。";
             if(!Done(1)||!Done(2)||!Done(3))
             {
@@ -254,7 +255,7 @@ namespace PolarityFacility
                 case 4:return s.step[4]==0?"双闸已打开。到水轮两侧压泵。":s.step[4]==1?"水轮已启动。回下方两盘刹车。":"水轮已锁住。水位下降，西桥升起。";
                 case 5:return "蓝车到达终点，东桥正在升起。";
                 case 6:return s.step[6]==3?"横梁锁定，北桥正在升起。":"看两座支架之间的横梁和地面的进度灯。";
-                case 7:return s.step[7]==0?"锁扣向两侧滑开，下一步靠近转轴。":"两球先退到左右外廊，等站台翻到 02 面再回到转轴。";
+                case 7:return FlipPrompt();
                 case 8:return new[]{"列车正驶向南侧中环。","列车正在进南站。","打孔完成，车门正在打开。","两人正在登车。"}[s.step[8]];
                 case 9:return TurnCaption();
                 default:return "";
@@ -408,7 +409,8 @@ namespace PolarityFacility
             if(ended&&!resetAsk){Ending();GUI.matrix=before;return;}
             Panel(21,17,232,49);FacilityConsole.Light(38,39,ice);
             Text(57,25,185,practice>0?names[practice]+" · 试玩不存档":"02    背面的站台",white,17,TextAnchor.MiddleLeft);
-            bool status=map||zone==9||moving==9||hint>0;
+            if(Flipping)FlipProgress();
+            bool status=!Flipping&&(map||zone==9||moving==9||hint>0);
             if(status)Panel(268,17,784,49);
             if(status)
             for(int k=0;k<3;k++)
@@ -474,13 +476,13 @@ namespace PolarityFacility
                 Text(391,660,498,practice>0?"F2–F4 工坊    F9–F11 工程    F6 重玩    Esc 退出试玩":"H 提示   V 地图   Tab 收藏   R + P 重聚   F6 重试   F8 新游戏",ice,14);
                 Text(932,660,320,"B  方向键  / 疾跑  右Shift换极  右Ctrl跳",white,15);
             }
-            else if(!status)
+            else if(!status&&!Flipping)
             {
                 Panel(451,17,378,49);
                 Text(451,25,378,"H  提示与按键      V  地图      Tab  收藏",ice,15);
             }
             if(hint>0||intro>0){Panel(230,76,820,38);Text(230,79,820,intro>0?"「 请到对面站台接车。 」":Tip(),ice);}
-            if(hint>0&&!book&&!map&&moving!=9&&!resetAsk&&practice==0)
+            if(hint>0&&!book&&!map&&moving!=9&&!Flipping&&!resetAsk&&practice==0)
             {
                 Panel(17,137,236,72);
                 Text(17,171,236,"试玩   F9 西渠   F10 东桥   F11 北桥",white,13);

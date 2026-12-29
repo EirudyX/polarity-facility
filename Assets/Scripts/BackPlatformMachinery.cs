@@ -40,6 +40,7 @@ namespace PolarityFacility
         }
         void DressMachinery()
         {
+            BuildHinges();
             // Signal bridge on the reverse side of the ticket reader.
             pressDesk=Group("Double punch",site[0]+V.forward*2.4f);
             Casing(new V(0,.61f,0),new V(8.6f,.67f,1.68f),pressDesk);
@@ -294,11 +295,12 @@ namespace PolarityFacility
             needleY=MoveTowards(needleY,needle,Time.deltaTime*3.4f);
             needleHead.localPosition=new V(-2.4f+needleX*1.6f,moving==8&&s.step[8]==2?-.28f*Sin(PI*Clamp01(Progress*2)):0,.28f-.56f*needleY);
             for(int i=0;i<4;i++)tickets[i].sharedMaterial=i==paper||paper==2&&i==3?Mat(ice,true):Mat(voidColor);
+            TickHinges();
             for(int i=0;i<2;i++)
             {
                 float opening=s.step[7]>0?1:moving==7?Progress:0;
-                locks[i].gameObject.SetActive(!Done(7));
-                locks[i].position=site[0]+V.right*(i*2-1)*Lerp(5.55f,7.7f,opening)-V.up*2*SmoothStep(0,1,FinalMotion(7)*6);
+                locks[i].gameObject.SetActive(!Done(7)&&(!Flipping||MotionTime<.08f));
+                locks[i].position=site[0]+V.right*(i*2-1)*Lerp(5.55f,7.7f,opening)-V.up*2*(Flipping?Segment(0,.08f):0);
                 shutters[i].localPosition=new V((.82f+(ended?1.47f*(1-SmoothStep(0,1,(endTime-1.98f)*1.54f)):s.step[8]==3?1.47f:moving==8&&s.step[8]==2?1.47f*Progress:0))*(i*2-1),1.62f,-5.69f);
             }
         }

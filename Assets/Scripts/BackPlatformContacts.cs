@@ -69,6 +69,11 @@ namespace PolarityFacility
                 if(p.station==1&&WorkingLift&&p.point.x>site[1].x)retract=true;
                 bool up=p.needed&&!retract;
                 p.show=MoveTowards(p.show,up?1:0,dt*(up?2.4f:4));
+                if(p.station==7&&Flipping)
+                {
+                    p.show=Min(p.show,1-Segment(.04f,.14f));
+                    if(p.show<=0)p.hub.gameObject.SetActive(false);
+                }
                 DrawPlate(p,dt);
                 if(!p.needed&&p.show<=0){Destroy(p.hub.gameObject);plungers.RemoveAt(i);}
             }

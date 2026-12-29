@@ -71,10 +71,11 @@ namespace PolarityFacility
             look[i]=V.Lerp(look[i],focus,follow);
             zoom[i]=Lerp(zoom[i],size,follow);
             float overview=InverseLerp(14,80,zoom[i]);
-            float turn=moving==7&&s.step[7]==1?Sin(Progress*PI):0;
+            float turn=Flipping?Sin(FlipTurn*PI):0;
             float ride=moving==8&&s.step[8]<2?Sin(Progress*PI):0;
             float north=Clamp01((focus.z-49)/14);
-            cam.transform.rotation=Quaternion.Euler(Lerp(44+north*13-turn*20-ride*10,64,overview),Lerp(-11-ride*18-turn*12,0,overview),0);
+            float yaw=Flipping?Lerp(-11,-2,Segment(0,.18f)-Segment(.82f,1)):-11-ride*18;
+            cam.transform.rotation=Quaternion.Euler(Lerp(44+north*13-turn*14-ride*10,64,overview),Lerp(yaw,0,overview),0);
             cam.orthographicSize=zoom[i]*Max(1,(cam.rect.width<1?.82f:1.52f)/cam.aspect);
             cam.farClipPlane=Lerp(94,360,overview);
             cam.transform.position=look[i]-cam.transform.forward*Lerp(32,160,overview);

@@ -12,11 +12,12 @@ namespace PolarityFacility
 
             for(int side=-1;side<=1;side+=2)
             {
-                V c=site[0]+V.right*side*9.28f;
-                Beam(c+new V(0,4.5f,-7.6f),c+new V(0,4.5f,7.6f),1.38f,.24f,navy,false,fixtures);
-                Beam(c+new V(0,4.6f,-7.5f),c+new V(0,4.6f,7.5f),.14f,.1f,ice,true,fixtures);
+                V c=site[0]+V.right*side*10.9f;
                 for(int j=-1;j<=1;j+=2)
                 {
+                    // Leave clear sight lines to the axle and the two refuge pads.
+                    Beam(c+new V(0,4.5f,j*4.4f),c+new V(0,4.5f,j*7.6f),1.38f,.24f,navy,false,fixtures);
+                    Beam(c+new V(0,4.6f,j*4.5f),c+new V(0,4.6f,j*7.5f),.14f,.1f,ice,true,fixtures);
                     V foot=c+V.forward*j*6.9f;
                     Disc(foot+V.up*.4f,.86f,steel,false,fixtures);
                     Part(foot+V.up*1.2f,new V(1.15f,1.5f,1.15f),navy,false,fixtures);

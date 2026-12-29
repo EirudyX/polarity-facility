@@ -52,7 +52,7 @@ namespace PolarityFacility
                 for(int end=-1;end<=1;end+=2)WorldBlock(site[0]+new V(d*9,.54f,end*5.9f),new V(.65f,1.12f,3.6f));
                 for(int k=-1;k<=1;k+=2)
                 {
-                    WorldBlock(site[0]+new V(d*9,2,k*7),new V(1.39f,4.6f,1.39f));
+                    WorldBlock(site[0]+new V(d*10.9f,2,k*7),new V(1.39f,4.6f,1.39f));
                     V a=site[6]+new V(d*5.5f,0,k*6);
                     WorldBlock(Ground(a)+V.up*2,new V(.56f,4.45f,.56f));
                 }
