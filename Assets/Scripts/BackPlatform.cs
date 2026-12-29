@@ -209,6 +209,48 @@ namespace PolarityFacility
             }
             hint=0;zone=j;Save();Tell(names[j]+" 已重新开始。其他地点和收藏保留。");
         }
+        // The navigation proof supplies key edges here and follows the very
+        // same scene transitions. Movement still uses Unity's live axes.
+        static readonly Func<KeyCode,bool> pressed=Down;
+        bool Navigation(Func<KeyCode,bool> down)
+        {
+            if(resetAsk)
+            {
+                if(down(KeyCode.Y)&&localReset>=0)
+                {
+                    resetAsk=false;restartFade=1;RestartPuzzle(localReset);localReset=-1;
+                }
+                else if(down(KeyCode.Y)){PlayerPrefs.DeleteKey(Key);UnityEngine.SceneManagement.SceneManager.LoadScene("BackPlatform");}
+                else if(down(KeyCode.Escape))resetAsk=false;
+                return true;
+            }
+            if(down(KeyCode.Escape))
+            {
+                if(practice>0)SwitchPractice(0);else LevelNavigation.ReturnToLevels();
+                return true;
+            }
+            if(down(KeyCode.F9)||down(KeyCode.F10)||down(KeyCode.F11))
+            {SwitchPractice(down(KeyCode.F9)?4:down(KeyCode.F10)?5:6);return true;}
+            if(down(KeyCode.F2)||down(KeyCode.F3)||down(KeyCode.F4))
+            {SwitchPractice(down(KeyCode.F2)?1:down(KeyCode.F3)?2:3);return true;}
+            if(ended||moving>=0)return false;
+            if(down(KeyCode.M))LevelNavigation.Muted=!LevelNavigation.Muted;
+            if(practice==0&&down(KeyCode.F8)){localReset=-1;resetAsk=true;return true;}
+            if(!down(KeyCode.F6))return false;
+            if(practice>0)SwitchPractice(practice);
+            else if(zone<0||zone>8||Done(zone)||!Open(zone))Tell("先滚到一个还没完成的机关附近，再按 F6。");
+            else {localReset=zone;resetAsk=true;}
+            return true;
+        }
+        bool Regroup(bool a,bool b)
+        {
+            if(a)retry[0]=!retry[0];
+            if(b)retry[1]=!retry[1];
+            if(!retry[0]||!retry[1])return false;
+            int h=zone>=0&&zone<9&&Open(zone)?zone:s.home[0];
+            for(int i=0;i<2;i++){retry[i]=false;s.home[i]=h;Respawn(i);}
+            EndControls();StopExperiment();ExitRail();MachineControl(false);Tell("已回到 "+names[h]);return true;
+        }
         void Update()
         {
             float dt=Min(Time.deltaTime,.05f);
@@ -216,22 +258,7 @@ namespace PolarityFacility
             phase+=dt;mailTime=Max(0,mailTime-dt);notice-=dt;intro-=dt;
             if(proof)return;
             if(restartFade>0){restartFade=Max(0,restartFade-dt*1.7f);return;}
-            if(resetAsk)
-            {
-                if(Down(KeyCode.Y)&&localReset>=0){resetAsk=false;restartFade=1;RestartPuzzle(localReset);localReset=-1;return;}
-                if(Down(KeyCode.Y)){PlayerPrefs.DeleteKey(Key);UnityEngine.SceneManagement.SceneManager.LoadScene("BackPlatform");}
-                if(Down(KeyCode.Escape))resetAsk=false;
-                return;
-            }
-            if(Down(KeyCode.Escape))
-            {
-                if(practice>0)SwitchPractice(0);else LevelNavigation.ReturnToLevels();
-                return;
-            }
-            if(Down(KeyCode.F9)||Down(KeyCode.F10)||Down(KeyCode.F11))
-            {SwitchPractice(Down(KeyCode.F9)?4:Down(KeyCode.F10)?5:6);return;}
-            if(Down(KeyCode.F2)||Down(KeyCode.F3)||Down(KeyCode.F4))
-            {SwitchPractice(Down(KeyCode.F2)?1:Down(KeyCode.F3)?2:3);return;}
+            if(Navigation(pressed))return;
             if(ended)
             {
                 float before=endTime;endTime+=dt;
@@ -241,25 +268,10 @@ namespace PolarityFacility
                 return;
             }
             if(moving>=0){AdvanceMotion(dt);return;}
-            if(Down(KeyCode.M))LevelNavigation.Muted=!LevelNavigation.Muted;
-            if(practice==0&&Down(KeyCode.F8)){localReset=-1;resetAsk=true;return;}
-            if(Down(KeyCode.F6))
-            {
-                if(practice>0){SwitchPractice(practice);return;}
-                if(zone<0||zone>8||Done(zone)||!Open(zone)){Tell("先滚到一个还没完成的机关附近，再按 F6。");return;}
-                localReset=zone;resetAsk=true;return;
-            }
             map=Input.GetKey(KeyCode.V);book=Input.GetKey(KeyCode.Tab);
             if(Down(KeyCode.Backspace)&&zone==5&&undo.Count>0)UndoDispatch();
             if(Down(KeyCode.H))hint=(hint+1)%4;
-            if(Down(KeyCode.R))retry[0]=!retry[0];
-            if(Down(KeyCode.P))retry[1]=!retry[1];
-            if(retry[0]&&retry[1])
-            {
-                int h=zone>=0&&zone<9&&Open(zone)?zone:s.home[0];
-                for(int i=0;i<2;i++){retry[i]=false;s.home[i]=h;Respawn(i);}
-                EndControls();StopExperiment();ExitRail();MachineControl(false);Tell("已回到 "+names[h]);return;
-            }
+            if(Regroup(Down(KeyCode.R),Down(KeyCode.P)))return;
             if(workshop>=0)
             {
                 Operate(new V(Axis(KeyCode.D,KeyCode.A),0,Axis(KeyCode.W,KeyCode.S)),

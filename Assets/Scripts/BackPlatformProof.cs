@@ -165,7 +165,7 @@ namespace PolarityFacility
             for(int k=0;k<count;k++)
             {
                 Task t=Current(j);
-                int left=(j==3||j==1&&s.step[1]==2||j==2&&s.step[2]==1)?1:0;
+                int left=(j==3&&s.step[3]==1||j==1&&s.step[1]==2||j==2&&s.step[2]==1)?1:0;
                 Travel(left,Center(j)+t.a);Travel(1-left,Center(j)+t.b);
                 pole[left]=t.sign==-1?-1:1;pole[1-left]=t.sign==2?1:-pole[left];phase=t.beat==2?0:t.beat*.78f;
                 if(j==8&&s.step[8]==2)
@@ -303,6 +303,10 @@ namespace PolarityFacility
             yield return null;intro=0;zone=0;yield return null;
             string path=System.IO.Path.GetDirectoryName(Application.dataPath)+"/../../Logs/";
             System.IO.Directory.CreateDirectory(path);
+            if(Flag("-navigationReview"))
+            {
+                yield return NavigationReview(path);yield break;
+            }
             if(Flag("-journeyReview"))
             {
                 yield return JourneyReview(path);yield break;
