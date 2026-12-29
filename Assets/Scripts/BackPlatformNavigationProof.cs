@@ -39,8 +39,20 @@ namespace PolarityFacility
                 Check(!resetAsk&&s.step[station]==0&&s.items==37&&Done(4)&&Done(5)&&Done(6),"QA-01 retry progress "+station);
             }
             Physics.SyncTransforms();AtRest(36);
+            Check(Key=="BackPlatform.Proof"&&SaveSlot(false,false)=="BackPlatform.Save.1"&&
+                SaveSlot(false,true)!=Key&&SaveSlot(false,true)!=SaveSlot(false,false),"QA-01 independent save slots");
             if(proofReload==0)
             {
+                if(trial)
+                {
+                    Check(!Done(0),"QA-01 trial entry");
+                    if(southHud)yield return ReviewShot(path+"qa-trial.png");
+                    KeyEdge(KeyCode.F8,0);
+                    Check(resetAsk&&localReset<0,"QA-01 trial reset prompt");
+                    if(southHud)yield return ReviewShot(path+"qa-trial-reset.png");
+                    KeyEdge(KeyCode.Escape,0);
+                    Check(!resetAsk,"QA-01 trial cancel");
+                }
                 menuVisits=0;
                 SceneManager.sceneLoaded+=CountMenu;
                 SouthState(false);yield return null;
@@ -64,6 +76,7 @@ namespace PolarityFacility
                         yield break;
                     case 1:
                         Check(practice==test&&s.step[test]==0&&Open(test),"QA-01 practice start "+test);
+                        if(trial&&southHud)yield return ReviewShot(path+"qa-practice-"+test+".png");
                         Play(test);Save();
                         Check(Done(test)&&PlayerPrefs.GetString(Key)==savedStation,"QA-01 practice completion "+test);
                         KeyEdge(KeyCode.F6,proofReload+1);yield break;

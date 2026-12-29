@@ -261,7 +261,7 @@ namespace PolarityFacility
         string Objective()
         {
             if(workshop>=0)return WorkText();
-            if(practice>0&&Done(practice))return names[practice]+" 试玩完成。F6 再玩一次，F2–F4 工坊，F9–F11 桥，Esc 读回正式进度。";
+            if(practice>0&&Done(practice))return names[practice]+" 试玩完成。F6 再玩一次，F2–F4 工坊，F9–F11 桥，Esc 读回"+(trial?"独立试玩档。":"正式进度。");
             if(moving>=0)return MotionText();
             if(!Done(0))return EntranceHint();
             if(lane>=0)return TowPrompt();
@@ -409,7 +409,7 @@ namespace PolarityFacility
             Matrix4x4 before=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new V(Screen.width/1280f,Screen.height/720f,1));
             if(ended&&!resetAsk){Ending();GUI.matrix=before;return;}
             Panel(21,17,232,49);FacilityConsole.Light(38,39,ice);
-            Text(57,25,185,practice>0?names[practice]+" · 试玩不存档":"02    背面的站台",white,17,TextAnchor.MiddleLeft);
+            Text(57,25,185,practice>0?names[practice]+" · 不存档":trial?"02    独立试玩档":"02    背面的站台",trial?gold:white,17,TextAnchor.MiddleLeft);
             if(Flipping)FlipProgress();
             if(TrainStatus)DrawTrainStatus();
             bool status=!Flipping&&!TrainStatus&&(map||zone==9||moving==9||hint>0);
@@ -420,7 +420,7 @@ namespace PolarityFacility
                 Text(284+k*140,25,140,ringName[k]+"环  "+RingDirection(k),palette[k]);
                 BridgeStatusBar(k);
             }
-            Panel(1066,17,193,49);Text(1076,25,175,practice>0?"Esc 返回正式进度":LevelNavigation.Muted?"M 开声   Esc 首页":"M 静音   Esc 首页",white,14);
+            Panel(1066,17,193,49);Text(1076,25,175,practice>0?(trial?"Esc 返回独立试玩档":"Esc 返回正式进度"):LevelNavigation.Muted?"M 开声   Esc 首页":"M 静音   Esc 首页",white,14);
             ReservePlayers();
             if(map||moving==9)
             {
@@ -501,7 +501,7 @@ namespace PolarityFacility
             if(resetAsk)
             {
                 Panel(270,275,740,180);
-                Text(0,311,1280,localReset>=0?"只重试「"+names[localReset]+"」？其他进度保留":"清除第二关进度和七件收藏？",gold,28);
+                Text(0,311,1280,localReset>=0?"只重试「"+names[localReset]+"」？其他进度保留":trial?"清除独立试玩档？正式进度保留":"清除第二关进度和七件收藏？",gold,28);
                 Text(0,386,1280,"Y 确认    /    Esc 取消",ice,18);
             }
             if(restartFade>0)FacilityConsole.Fill(new Rect(0,0,1280,720),new Color(.02f,.06f,.1f,restartFade));

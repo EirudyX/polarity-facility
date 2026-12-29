@@ -37,7 +37,12 @@ namespace PolarityFacility
             nextPractice=id;
             UnityEngine.SceneManagement.SceneManager.LoadScene("BackPlatform");
         }
-        string Key=>proof?"BackPlatform.Proof":"BackPlatform.Save.1";
+        // Manual playtests may be resumed without touching either the campaign
+        // or the disposable automated replay. Practice scenes still skip Save.
+        bool trial;
+        static string SaveSlot(bool automated,bool playtest)=>
+            automated?"BackPlatform.Proof":playtest?"BackPlatform.Trial.1":"BackPlatform.Save.1";
+        string Key=>SaveSlot(proof,trial);
         bool Done(int i)=>s.step[i]>=limits[i];
         bool Pair=>pole[0]!=pole[1];
         static float Dist(V a,V b)=>V.Distance(a,b);
@@ -121,7 +126,8 @@ namespace PolarityFacility
         }
         void Awake()
         {
-            proof=Array.IndexOf(Environment.GetCommandLineArgs(),"-platformProof")>=0;
+            proof=Flag("-platformProof");
+            trial=Flag("-platformTrial");
             if(proof&&proofReload==0)PlayerPrefs.DeleteKey(Key);
             practice=nextPractice;nextPractice=0;
             Load(); Build(); Refresh();
