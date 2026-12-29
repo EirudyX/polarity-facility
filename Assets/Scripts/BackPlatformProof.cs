@@ -287,13 +287,26 @@ namespace PolarityFacility
             Check(!cams[1].enabled,"MAP-01 leave split");
         }
 
+        // Only used by -platformProof. The live campaign key is never selected here.
+        static int proofReload;
+        void Reload(int stage)
+        {
+            proofReload=stage;
+            UnityEngine.SceneManagement.SceneManager.LoadScene("BackPlatform");
+        }
         IEnumerator Proof()
         {
             Physics.simulationMode=SimulationMode.Script;
-            if(ringReload==0)CheckOrders();
+            if(proofReload==0)CheckOrders();
             yield return null;intro=0;zone=0;yield return null;
             string path=System.IO.Path.GetDirectoryName(Application.dataPath)+"/../../Logs/";
             System.IO.Directory.CreateDirectory(path);
+            if(Flag("-flipReview")||Flag("-trainReview"))
+            {
+                southPath=path+(Flag("-flipReview")?"flip":"train")+"-"+Screen.width+"x"+Screen.height+"-";
+                yield return Flag("-flipReview")?FlipReview():TrainReview();
+                yield break;
+            }
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-ringReview")>=0)
             {
                 yield return RingReview(path);

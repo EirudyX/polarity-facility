@@ -7,8 +7,6 @@ namespace PolarityFacility
 {
     public sealed partial class BackPlatform
     {
-        // Test-only continuation across real scene loads. Only BackPlatform.Proof is used.
-        static int ringReload;
         IEnumerator RingReview(string path)
         {
             bool hud=Array.IndexOf(Environment.GetCommandLineArgs(),"-ringHud")>=0;
@@ -39,17 +37,12 @@ namespace PolarityFacility
                 PutBody(0,a);PutBody(1,b);Physics.SyncTransforms();AtRest(25);
                 Debug.Log($"RING-01 A={seat[0]}/{pole[0]} B={seat[1]}/{pole[1]} motion={moving} HUD={(notice>0?message:Objective())}");
             }
-            void Reload(int stage)
-            {
-                ringReload=stage;
-                UnityEngine.SceneManagement.SceneManager.LoadScene("BackPlatform");
-            }
             Physics.SyncTransforms();
-            if(ringReload!=0)
+            if(proofReload!=0)
             {
                 AtRest(60);
                 Check(moving<0&&Done(1)&&Done(2),"RING-01 stable spawn");
-                if(ringReload==1)
+                if(proofReload==1)
                 {
                     Check(Heads(0,0,0)&&!Open(4),"RING-01 pre-lock reload");
                     Select(Seat(0,1),Seat(0,0));
@@ -57,7 +50,7 @@ namespace PolarityFacility
                 }
                 Check(Heads(3,1,0)&&Open(4),"RING-01 post-lock reload");
                 Debug.Log("PASS RING-01 reload before and after lock; no half turn or duplicate");
-                ringReload=0;PlayerPrefs.DeleteKey(Key);Application.Quit(0);yield break;
+                proofReload=0;PlayerPrefs.DeleteKey(Key);Application.Quit(0);yield break;
             }
 
             OpenDoors();

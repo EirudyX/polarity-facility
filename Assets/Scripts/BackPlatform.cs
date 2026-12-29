@@ -121,7 +121,7 @@ namespace PolarityFacility
         void Awake()
         {
             proof=Array.IndexOf(Environment.GetCommandLineArgs(),"-platformProof")>=0;
-            if(proof&&ringReload==0)PlayerPrefs.DeleteKey(Key);
+            if(proof&&proofReload==0)PlayerPrefs.DeleteKey(Key);
             practice=nextPractice;nextPractice=0;
             Load(); Build(); Refresh();
             for(int i=0;i<2;i++)PutBody(i,pos[i]);
