@@ -206,7 +206,7 @@ namespace PolarityFacility
                 if(leap[i]&&grounded[i])
                 {b.linearVelocity=vel[i]+V.up*4.07f;grounded[i]=false;Tone(510,.13f);}
                 leap[i]=false;
-                if(grounded[i]&&!proof)Checkpoint(i);
+                if(grounded[i]&&!InstantProof)Checkpoint(i);
             }
             PairDrive(dt);
             if(!Done(0)){zone=0;EntranceStep(dt);return;}
@@ -289,7 +289,7 @@ namespace PolarityFacility
             for(int i=0;i<2;i++)
             {
                 int id=PadAt(i,.84f);
-                if(id>=0&&!proof&&plungers.Exists(p=>p.needed&&p.point==pads[id]&&p.show<.85f))id=-1;
+                if(id>=0&&!InstantProof&&plungers.Exists(p=>p.needed&&p.point==pads[id]&&p.show<.85f))id=-1;
                 if(id>=0&&!Rest(i,pads[id]))
                 {
                     // A small solver bounce must not count as a second landing.

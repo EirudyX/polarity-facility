@@ -43,7 +43,7 @@ namespace PolarityFacility
         {
             var face=hub.gameObject.AddComponent<MeshCollider>();face.sharedMesh=ContactMesh();
             var pad=new Plunger{hub=hub,point=v,color=c,lamp=lamp,small=small,face=face,
-                station=small||permanent?-1:buildingStation,permanent=permanent,home=hub.localPosition,show=initialized&&!proof?0:1};
+                station=small||permanent?-1:buildingStation,permanent=permanent,home=hub.localPosition,show=initialized&&!InstantProof?0:1};
             plungers.Add(pad);
             DrawPlate(pad,0);return pad;
         }
@@ -85,7 +85,7 @@ namespace PolarityFacility
             foreach(var p in plungers)if(!p.needed)
             {
                 p.face.enabled=false;
-                if(proof){p.show=0;p.hub.gameObject.SetActive(false);}
+                if(InstantProof){p.show=0;p.hub.gameObject.SetActive(false);}
             }
             initialized=true;
         }

@@ -67,7 +67,7 @@ namespace PolarityFacility
         void Frame(Camera cam,V focus,float size,bool wide,float dt)
         {
             int i=cam==cams[0]?0:1;
-            float follow=proof||zoom[i]==0||intro>0?1:1-Exp(-dt*(wide?4:10));
+            float follow=InstantProof||zoom[i]==0||intro>0?1:1-Exp(-dt*(wide?4:10));
             look[i]=V.Lerp(look[i],focus,follow);
             zoom[i]=Lerp(zoom[i],size,follow);
             float overview=InverseLerp(14,80,zoom[i]);

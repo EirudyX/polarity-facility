@@ -343,7 +343,7 @@ namespace PolarityFacility
                 bridges[i].gameObject.SetActive(Done(i+4));
                 int w=i==0?1:i==1?3:2;
                 bool unlocked=Done(w)||Open(i+4);
-                if(!initialized||proof)trackRise[i]=unlocked?1:0;
+                if(!initialized||InstantProof)trackRise[i]=unlocked?1:0;
                 links[i].position=V.down*(1-trackRise[i])*3;
                 links[i].gameObject.SetActive(unlocked||trackRise[i]>0);
             }

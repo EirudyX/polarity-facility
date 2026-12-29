@@ -149,7 +149,7 @@ namespace PolarityFacility
                     focus=V.Lerp(focus,V.up*22,t);
                     size=Lerp(size,8.6f,t)+35*Sin(PI*t);
                 }
-                Frame(cam,focus,size,wide,proof?1:dt);
+                Frame(cam,focus,size,wide,dt);
             }
             wasDual=dual;wasMap=overview;
         }
@@ -224,7 +224,7 @@ namespace PolarityFacility
         {
             if(Open(8))return s.step[8]==0?"沿南站正上方的直轨走到圆心，找列车两侧的黄盘。":s.step[8]==1?"沿直轨向下，到中环停着的列车旁。":"沿直轨向下，回到南站的列车旁。";
             for(int j=4;j<=7;j++)if(Open(j)&&!Done(j))return new[]{"从左边吊秤坞沿坡往圆心走，去逆流渠。","从右边回邮塔沿坡往圆心走，去编组场。","从上方摆钟房沿坡往圆心走，去悬钟长桥。","回到最下方的南站，找下方两个黄盘。"}[j-4];
-            if(Done(7))return "让外、中、内三环都朝南。到任一控制台，按 H 查看下一转。";
+            if(Done(7))return zone==7?"从上方两道护栏中间出去，再分开压盘。让三环都朝南。":"让外、中、内三环都朝南。到任一控制台，按 H 查看下一转。";
             if(Done(4)&&Done(5)&&Done(6))return "三桥已修好。先把外环转到北，再回南站翻面。";
             int free=ReleasedRings;
             if(free<2)return !Done(1)?"沿最外圈走到左边的吊秤坞，找红蓝两盘。按住 V 看地图。":"沿最外圈去上方摆钟房或右边回邮塔，再解锁一个环。";

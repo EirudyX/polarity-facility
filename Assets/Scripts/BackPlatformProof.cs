@@ -289,6 +289,8 @@ namespace PolarityFacility
 
         // Only used by -platformProof. The live campaign key is never selected here.
         static int proofReload;
+        bool journey;
+        bool InstantProof=>proof&&!journey;
         void Reload(int stage)
         {
             proofReload=stage;
@@ -301,6 +303,10 @@ namespace PolarityFacility
             yield return null;intro=0;zone=0;yield return null;
             string path=System.IO.Path.GetDirectoryName(Application.dataPath)+"/../../Logs/";
             System.IO.Directory.CreateDirectory(path);
+            if(Flag("-journeyReview"))
+            {
+                yield return JourneyReview(path);yield break;
+            }
             if(Flag("-flipReview")||Flag("-trainReview"))
             {
                 southPath=path+(Flag("-flipReview")?"flip":"train")+"-"+Screen.width+"x"+Screen.height+"-";

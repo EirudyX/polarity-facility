@@ -181,7 +181,7 @@ namespace PolarityFacility
                 lower=lane=-1;rail=0;Cancel();
             }
             Save();Refresh();TickMachinery();DrawEntrance();
-            if(j==7&&Done(7))Tell(Open(8)?"02 面已锁定，三环朝南。沿直轨去井心接车。":"02 面已锁定。到上方三盘转环，让三环都朝南。");
+            if(j==7&&Done(7))Tell(Open(8)?"02 面已锁定。穿过上方护栏中间的缺口，沿直轨到井心接车。":"02 面已锁定。从上方护栏中间穿过，再分开压盘，让三环都朝南。");
             if(!ended)MachineControl(false);
             Tone(784);
         }
@@ -237,7 +237,7 @@ namespace PolarityFacility
                 if(endTime>3&&LevelNavigation.Confirm)ExploreAgain();
                 return;
             }
-            if(moving>=0){if((timer-=dt)<=0)Commit();return;}
+            if(moving>=0){AdvanceMotion(dt);return;}
             if(Down(KeyCode.M))LevelNavigation.Muted=!LevelNavigation.Muted;
             if(practice==0&&Down(KeyCode.F8)){localReset=-1;resetAsk=true;return;}
             if(Down(KeyCode.F6))
@@ -265,11 +265,22 @@ namespace PolarityFacility
             }
             leap[0]|=Down(KeyCode.Space);leap[1]|=Down(KeyCode.RightControl)||Down(KeyCode.Keypad0);
             for(int i=0;i<2;i++)
-                if(Down(i==0?KeyCode.Q:KeyCode.RightShift)){pole[i]*=-1;resting[i]=-1;Cancel();Tone(pole[i]>0?660:440);}
+                if(Down(i==0?KeyCode.Q:KeyCode.RightShift))ChangePole(i);
             V a=new V(Axis(KeyCode.D,KeyCode.A),0,Axis(KeyCode.W,KeyCode.S));
             V b=new V(Axis(KeyCode.RightArrow,KeyCode.LeftArrow),0,Axis(KeyCode.UpArrow,KeyCode.DownArrow));
-            sprint[0]=Input.GetKey(KeyCode.LeftShift);
-            sprint[1]=Input.GetKey(KeyCode.Slash)||Input.GetKey(KeyCode.Keypad1);
+            Drive(a,b,Input.GetKey(KeyCode.LeftShift),Input.GetKey(KeyCode.Slash)||Input.GetKey(KeyCode.Keypad1),dt);
+        }
+        void AdvanceMotion(float dt)
+        {
+            if((timer-=dt)<=0)Commit();
+        }
+        void ChangePole(int i)
+        {
+            pole[i]*=-1;resting[i]=-1;Cancel();Tone(pole[i]>0?660:440);
+        }
+        void Drive(V a,V b,bool fastA,bool fastB,float dt)
+        {
+            sprint[0]=fastA;sprint[1]=fastB;
             drive[0]=a.normalized;drive[1]=b.normalized;
             if(lane>=0)Tow(a,b,dt);
         }
