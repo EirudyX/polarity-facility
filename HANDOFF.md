@@ -2,7 +2,21 @@
 
 第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
 
-## 当前开发基线 · 通天电梯 v3 中期汇报版
+## 当前开发基线 · 三关整合
+
+[三关整合提交 24901c7](https://github.com/EirudyX/polarity-facility/commit/24901c7b6b66b45ee2a13d987fb34427d26c203c) · [阶段汇报与测试范围](Docs/阶段汇报.md) · [下载 PPT](Docs/Polarity-Facility.pptx?raw=true)
+
+[试玩说明](Docs/三关试玩.md) · 工作树 polarity-platform，Unity 6000.3.25f1。以 e18ed13 为基础，移植 origin/main 的 54bf8d9 和 31b9d1a 所含 MagneticCoop 两个运行场景及依赖，保留原 GUID。第三关暂名《反向蓄力》。原工程采用 6000.6.7f1、URP 和 Input System，当前工程使用内置管线和旧输入。Assets/MagneticCoop/Flux/Builtin.cginc 适配光照，未复刻 URP 屏幕空间遮蔽和实时阴影。Ground 使用第 8 层。B 可用键盘或手柄。
+
+执行 PolarityFacility.FacilityBuilder.BuildLocalCampaign 构建，运行时加 -campaignCapture 可截图并检查终点入槽、转场、单球重生、双球重试和返回。测试会将两球放在终点槽位置，未覆盖前段完整解谜。-chapterProof 和 -platformProof 已复验通过。待测第三关全程、实体手柄与新玩家双人盲玩。
+
+## 界面与复验
+
+主界面、磁带选关、分段和实验室共用 LevelNavigation.cs。Moon.png 和 Archive.png 对应月面主图与磁带桌面，导入选项 nPOTScale 保留原始比例。磁带和卷轴按 1120 × 630 的设计坐标从同一图集取样。更换背景时需要同时更新 Tapes 和 Pins。
+
+TransitInk.cs 绘制引线、刻度和圆环。LastTrainPresentation.cs 将球心投影到屏幕再映射回设计坐标，CollapsePresentation.cs 分别处理两个视口，RoverRun.cs 绘制驾驶仪表。使用 -campaignCapture 截取主菜单、分段、实验室、驾驶与第三关各检查点。截图位于 Logs。验收时检查换极、交叉、镜头边界与动态遮挡。
+
+## 第二关 · 通天电梯 v3 中期汇报版
 
 仅第二关。Windows 包和视频在本机 `Build/` 下，源码分支不存放构建和录制文件。视频在 `Build/中期汇报_通天电梯`，逐关无界面截图见 `Build/Windows-SkyLift-v3/Review/index.html`。沿用原有独立试玩档，开场可按 Enter 跳过，H 可查看键位和当前提示。
 
@@ -10,7 +24,7 @@
 - `SkyLens` 处理雾、光晕、接触阴影与日出。切极、排汽、桥锁火花和运动余光由 `SkyVapour` 绘制。镜头、界面、声音分别在 `SkyView`、`SkyInterface`、`SkyAudio`。仅第二关加载南站时调用 `LastTrainLift.PrepareLift`，移除挡住外环的旧布景，靠站后保留短驳线。
 - 玩法、双人按键、六个练习入口和存档键沿用 v3。回放可加 `-liftShots -liftPlates` 导出 1920 × 1080 无界面实机帧，需要图形设备。录像采用完整输入回放和另录的近景机位剪辑，发布版没有演示模式。
 
-分支 `work/platform-three-bridges`，Unity 6000.3.25f1，Windows x64。首页按 **B** 进入第二关。[逐关操作与回归说明](Docs/Level02/通天电梯_试玩与回归.md) · [独立试玩启动脚本](Docs/Level02/Playtest.cmd) · [最初策划案](Docs/Level02/第二关重构策划案_通天电梯_v1.md)。原稿中手动转桥和出电梯后的流程已取消，验收以本节为准。
+分支 `work/platform-three-bridges`，Unity 6000.3.25f1，Windows x64。首页按 **2** 或 **B** 进入第二关。[逐关操作与回归说明](Docs/Level02/通天电梯_试玩与回归.md) · [独立试玩启动脚本](Docs/Level02/Playtest.cmd) · [最初策划案](Docs/Level02/第二关重构策划案_通天电梯_v1.md)。原稿中手动转桥和出电梯后的流程已取消，验收以本节为准。
 
 ### 接手后先看这三处
 
@@ -30,7 +44,7 @@
 
 本机复测包括连续行走通关、局部失败恢复、铜票隔离、场景截图、第一关三段返回选关。命令及日志见上方回归说明。程序回放直接提供移动方向，尚需两人用同一键盘确认斜向进出地台时的镜头跟随、按键冲突及分屏切换。
 
-## 历史基线 · 三桥版
+## 第二关历史基线 · 三桥版
 
 Unity 6000.3.25f1，分支 `feature/last-train-v0.3`。打开 `Assets/Scenes/LevelMenu.unity`。接手前运行 `git status -sb`，核对分支和未提交改动。以本分支的三桥版提交为起点。下方历史版本和旧版同学分享包不包含本轮更新。
 

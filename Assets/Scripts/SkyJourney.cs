@@ -230,6 +230,7 @@ namespace PolarityFacility
                         if(Key(KeyCode.Tab)&&!won&&ride==0)diagram=!diagram;
                         if(won)
                         {
+                            if(practice==0&&Key(KeyCode.Alpha3)){Time.timeScale=1;SceneManager.LoadScene("SampleScene");return;}
                             if(LevelNavigation.Confirm){if(practice>0)Reload();else {Time.timeScale=1;LevelNavigation.ReturnToLevels();}return;}
                             if(Key(KeyCode.L)&&practice==0){won=false;ResetLocal();return;}
                             if(Key(KeyCode.T)&&practice==0){Reload(15);return;}

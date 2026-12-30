@@ -154,7 +154,7 @@ namespace PolarityFacility
                 Fill(66,563,32,3,Warm);
                 Text(107,550,259,27,"通 天 电 梯    /    终 站",15,Paper);
                 Text(63,577,460,61,"两人同行，抵达地面",33,Paper);
-                Text(65,641,735,35,"Enter   选关          L   重乘电梯          T   重玩南站补票",16,Chalk);
+                Text(65,641,735,35,"3   进入第三关          Enter   选关          L   重乘电梯          T   重玩南站补票",16,Chalk);
             }
         }
     }

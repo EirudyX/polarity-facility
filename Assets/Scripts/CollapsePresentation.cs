@@ -329,12 +329,14 @@ namespace PolarityFacility
 
         private string Local(string chinese, string english) => font != null ? chinese : english;
 
+        TransitInk cockpit;
         private void OnGUI()
         {
             if (views[0] == null) return;
+            cockpit??=new TransitInk(font);
             if (titleStyle == null)
             {
-                titleStyle = FacilityConsole.TextStyle(font, 24, Color.white, FontStyle.Bold);
+                titleStyle = FacilityConsole.TextStyle(font, 19, Color.white, FontStyle.Bold);
                 textStyle = FacilityConsole.TextStyle(font, 17, Color.white, FontStyle.Bold, TextAnchor.MiddleCenter);
                 controlStyle = FacilityConsole.TextStyle(font, 13, new Color32(180, 209, 221, 255));
                 bubbleStyle = FacilityConsole.TextStyle(font, 15, Ink, FontStyle.Bold, TextAnchor.MiddleCenter);
@@ -372,10 +374,17 @@ namespace PolarityFacility
                 var wing = CollapseCourse.Wings[wingByCam[index]];
                 zone = Local(wing.Chinese, wing.English);
             }
-            FacilityConsole.Fill(new Rect(x, 0, half, 71), new Color(.035f, .065f, .10f, .88f));
-            FacilityConsole.Fill(new Rect(x + 14, 15, 4, 43), charge);
-            GUI.Label(new Rect(x + 25, 12, half - 46, 28),
-                (index == 0 ? "A  " : "B  ") + zone + (ball.VisibleCharge > 0 ? "   +" : "   −"), titleStyle);
+            var glass=new Color32(2,11,23,252);
+            TransitInk.Shade(new Rect(x,0,half,86),glass);
+            TransitInk.Disc(x+46,42,23,glass);
+            TransitInk.Dial(x+46,42,40,charge,Time.unscaledTime*14);
+            cockpit.Type((index==0?"A":"B")+(ball.VisibleCharge>0?" +":" −"),x+22,20,48,44,17,Color.white,1);
+            TransitInk.Line(x+79,43,x+half-58,43,Color.white);
+            TransitInk.Line(x+half-58,43,x+half-34,67,Color.white);
+            TransitInk.Ring(x+half-32,69,6,charge);
+            TransitInk.Disc(x+half-32,69,2,Color.white);
+            TransitInk.Hatches(x+half-92,34,6,charge);
+            cockpit.Type(zone,x+85,10,half-169,32,18,Color.white,0,true,true);
             if (phase == Phase.Run && !ball.InPlay)
             {
                 if (course.WipeLeft <= 0) DrawLifeHud(index, ball, x, half);
@@ -388,9 +397,9 @@ namespace PolarityFacility
                 : Local(phase == Phase.Lab ? "方向键移动    右 Shift 切极    右 Ctrl 蓄力" : "← / → 移动    右 Shift 切极    右 Ctrl 蓄力",
                     phase == Phase.Lab ? "Arrows Move    R Shift Flip    R Ctrl Charge" : "← / → Move    R Shift Flip    R Ctrl Charge");
             if(phase==Phase.Run){controls=RaceHud(ball); DrawMeter(index,x,half);}
-            GUI.Label(new Rect(x + 25, 44, half - 36, 20), controls, controlStyle);
-            if (half >= 490)
-                GUI.Label(new Rect(x + half - 147, 15, 136, 21),
+            cockpit.Type(controls,x+85,45,half-107,24,half<525?11:14,Color.white,0,true,true);
+            if (half >= 550)
+                GUI.Label(new Rect(x + half - 235, 15, 136, 21),
                     Local(quiet ? "M 已静音" : reducedShake ? "F3 减少晃动" : "F3 减晃 · M 静音",
                         quiet ? "M Muted" : reducedShake ? "F3 Steady camera" : "F3 Steady · M Mute"), controlStyle);
             DrawIdentity(index, x, half);
@@ -402,13 +411,14 @@ namespace PolarityFacility
             }
             if (ball.Charging)
             {
-                FacilityConsole.Fill(new Rect(x + 15, 71, half - 30, 3), Frame);
-                FacilityConsole.Fill(new Rect(x + 15, 71, (half - 30) * ball.Power, 3), PoleColor(-ball.Charge));
+                int ticks=Mathf.FloorToInt((half-130)/7);
+                TransitInk.Hatches(x+83,70,ticks,Frame,7,9);
+                TransitInk.Hatches(x+83,70,Mathf.RoundToInt(ticks*ball.Power),PoleColor(-ball.Charge),7,9);
             }
             if (Time.unscaledTime >= dialogueUntil || half < 155) return;
             Vector3 viewport = views[index].WorldToViewportPoint(bodies[speaker].position);
             Vector2 position = new Vector2(x + half * viewport.x, Screen.height * viewport.y);
-            float width = Mathf.Min(310, half - 22);
+            float width = Mathf.Min(260, half - 22);
             string line = Local(dialogue, dialogueEnglish);
             if (viewport.z <= 0 || position.x < x || position.x > x + half || position.y < 40 || position.y > Screen.height - 92)
             {
@@ -417,12 +427,18 @@ namespace PolarityFacility
                 GUI.Label(edge, (speaker == 0 ? "A   " : "B   ") + line, bubbleStyle);
                 return;
             }
-            var box = new Rect(Mathf.Clamp(position.x - width * .5f, x + 10, x + half - width - 10),
-                Mathf.Max(75, Screen.height - position.y - 89), width, 52);
-            FacilityConsole.Fill(box, new Color32(224, 240, 244, 255));
-            FacilityConsole.Fill(new Rect(Mathf.Clamp(position.x, box.x + 4, box.xMax - 13), box.yMax - 1, 8, 9),
-                new Color32(224, 240, 244, 255));
-            GUI.Label(box, line, bubbleStyle);
+            var box = new Rect(Mathf.Clamp(position.x - width*.5f, x + 10, x + half - width - 10),
+                Mathf.Max(81, Screen.height - position.y - 113),width,40);
+            FacilityConsole.Fill(box,new Color32(3,16,23,228));
+            bubbleStyle.normal.textColor=Color.white;
+            GUI.Label(box,line,bubbleStyle);
+            bubbleStyle.normal.textColor=Ink;
+            TransitInk.Hatches(box.x,box.y-8,7,charge);
+            TransitInk.Line(box.x,box.yMax,box.xMax,box.yMax,Color.white);
+            float tx=position.x,ty=Screen.height-position.y-22;
+            TransitInk.Line(tx-25,box.yMax,tx,ty,Color.white);
+            TransitInk.Ring(tx,ty,5,Color.white);
+            TransitInk.Disc(tx,ty,2,charge);
         }
 
         private void DrawIdentity(int index, float x, float half)
@@ -433,13 +449,19 @@ namespace PolarityFacility
                 Vector3 at = views[index].WorldToViewportPoint(bodies[player].position);
                 if (at.z <= 0 || at.x < .06f || at.x > .94f || at.y < .14f || at.y > .86f) continue;
                 if((course.Crown & (1<<player))!=0 && phase==Phase.Run) DrawCrown(x+at.x*half,(1-at.y)*Screen.height-64);
-                float y = (1 - at.y) * Screen.height + (player == index ? 25 : -40);
-                var badge = new Rect(x + at.x * half - 20, y, 40, 21);
-                FacilityConsole.Fill(badge, new Color32(10, 25, 35, 235));
-                string id = player == 0 ? "A" : "B";
-                GUI.Label(badge, id + (course.Balls[player].VisibleCharge > 0 ? "+" : "−"), textStyle);
-                for (int mark = 0; mark <= player; mark++)
-                    FacilityConsole.Fill(new Rect(badge.x + 4 + 4 * mark, badge.y + 4, 2, 5), Ceramic);
+                float u=x+at.x*half, v=(1-at.y)*Screen.height+15;
+                var other=views[index].WorldToViewportPoint(bodies[1-player].position);
+                int side=at.x<other.x || (Mathf.Approximately(at.x,other.x) && player==0)?-1:1;
+                if(u+side*96<x || u+side*96>x+half)side*=-1;
+                float y=v+28+(player==index?0:23);
+                float left=u+side*25-(side<0?58:0);
+                var hue=PoleColor(course.Balls[player].VisibleCharge);
+                TransitInk.Line(u,v,u+side*25,y,Color.black,2.3f);
+                TransitInk.Line(u,v,u+side*25,y,Color.white);
+                TransitInk.Disc(u,v,4,hue);
+                TransitInk.Box(left,y-12,58,24,new Color32(3,16,25,238));
+                TransitInk.Box(left,y+11,58,2,hue);
+                cockpit.Type((player==0?"A":"B")+(course.Balls[player].VisibleCharge>0?"   +":"   −"),left,y-12,58,24,15,Color.white,1);
             }
         }
 

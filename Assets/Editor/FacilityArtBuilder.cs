@@ -38,6 +38,7 @@ namespace PolarityFacility
         {
             MenuScenePath, StationForBuild(), "Assets/Scenes/CollapseRun.unity", DetachPodBuilder.ScenePath,
             "Assets/Scenes/BackPlatform.unity",
+            "Assets/MagneticCoop/Scenes/SampleScene.unity", "Assets/MagneticCoop/Scenes/ReverseCharge.unity",
             GenerateFoundryScene(ScenePath), GenerateFoundryScene(MassScenePath),
             GenerateFoundryScene(RailScenePath), GenerateFoundryScene(PumpScenePath), GenerateFoundryScene(ClimbScenePath),
             GenerateFoundryScene(ElasticScenePath), GenerateFoundryScene(RampScenePath), GenerateFoundryScene(FieldScenePath)

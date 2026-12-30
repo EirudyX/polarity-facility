@@ -335,7 +335,7 @@ namespace PolarityFacility
                 if(won)
                 {
                     Panel(250,262,780,96,practice>0?"练习完成":"抵达地面     /     两人同行",32,Warm);
-                    Panel(250,363,780,54,practice>0?"Enter  返回进度":"Enter  选关        L  重乘电梯        T  重玩南站补票",19,Chalk);
+                    Panel(250,363,780,54,practice>0?"Enter  返回进度":"3  进入第三关       Enter  选关       L  重乘电梯       T  重玩南站补票",19,Chalk);
                 }
                 if(ask!=0)Panel(257,320,766,82,(ask==1?"重试当前机关？":"重开新版第二关并清除此档的铜票？")+"      Y 确认    Esc 取消",22,Warm);
                 GUI.matrix=old;

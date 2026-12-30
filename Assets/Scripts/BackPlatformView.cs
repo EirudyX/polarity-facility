@@ -338,7 +338,7 @@ namespace PolarityFacility
             int found=0;
             for(int i=0;i<items.Length;i++)if((s.items&(1<<i))!=0)found++;
             Text(314,371,652,(found==items.Length?"两张单程票，同一班车。":"旧时刻表还留在车站，可以回去找。")+"    "+found.ToString("00")+" / 07",gold,16);
-            Text(314,426,652,"Enter   继续探索             Esc   返回首页",FacilityConsole.Muted,15);
+            Text(314,426,652,"3   进入第三关         Enter   继续探索         Esc   返回选关",FacilityConsole.Muted,15);
             GUI.color=old;
         }
         float helpTop=>hint>0||book||!Done(0)?564:608;
@@ -422,7 +422,7 @@ namespace PolarityFacility
                 Text(284+k*140,25,140,ringName[k]+"环  "+RingDirection(k),palette[k]);
                 BridgeStatusBar(k);
             }
-            Panel(1066,17,193,49);Text(1076,25,175,practice>0?(trial?"Esc 返回独立试玩档":"Esc 返回正式进度"):LevelNavigation.Muted?"M 开声   Esc 首页":"M 静音   Esc 首页",white,14);
+            Panel(1066,17,193,49);Text(1076,25,175,practice>0?(trial?"Esc 返回独立试玩档":"Esc 返回正式进度"):LevelNavigation.Muted?"M 开声   Esc 选关":"M 静音   Esc 选关",white,14);
             ReservePlayers();
             if(map||moving==9)
             {
