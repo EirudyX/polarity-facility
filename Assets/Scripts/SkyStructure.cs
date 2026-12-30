@@ -76,13 +76,14 @@ namespace PolarityFacility
             void BuildMap()
             {
                 b.fixtures=G("Fixed terraces",V.zero);
-                Box(C-U(16),X(480,480,.3f),new Color32(5,14,26,255));
+                Undercroft();
                 for(int j=0;j<3;j++)
                 {
                     float r=radii[j];Color c=j==0?Cool:j==1?Warm:b.purple;
                     Terrace(j,c);
                     BuildBridge(j,c);
                 }
+                Galleries();
                 // Cut off unused service arcs with visible barriers.
                 foreach(var pair in new[]{(108,203),(108,171),(77,192),(77,80),(46,104),(46,-15)})
                 {
@@ -170,7 +171,7 @@ namespace PolarityFacility
             {
                 sync=0;
                 for(int i=0;i<2;i++)Freeze(i);
-                b.Tone(247);
+                b.Tone(247);Strike(vent);
             }
             void LockVisual(int k,float t)
             {
@@ -198,8 +199,12 @@ namespace PolarityFacility
                 float yaw=run.heading[k]*90+DeltaAngle(run.heading[k]*90,directions[k]*90)*TravelFraction;
                 rotor[k].rotation=Quaternion.Euler(0,yaw,0);
                 LockVisual(k,Clamp01((sync-3.2f)/1.6f));
-                if(prev<3.2f&&sync>=3.2f)b.Tone(185);
-                if(prev<4.4f&&sync>=4.4f)b.Tone(698);
+                if(prev<3.2f&&sync>=3.2f){b.Tone(185);Strike(vent,.9f);}
+                if(prev<4.4f&&sync>=4.4f)
+                {
+                    b.Tone(698);Strike(lockBar);
+                    for(int d=-1;d<=1;d+=2)Pulse(P[stage]-Dir(directions[k])*8+rotor[k].right*2.3f*d+U(.5f),Warm,3.6f,29);
+                }
                 if(sync<SyncTime)return;
                 run.heading[k]=directions[k];
                 for(int i=0;i<2;i++){rb[i].isKinematic=false;b.drive[i]=V.zero;}

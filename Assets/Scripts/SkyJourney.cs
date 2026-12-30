@@ -85,9 +85,9 @@ namespace PolarityFacility
                 if(proof&&!resumeCheck)PlayerPrefs.DeleteKey(key);
                 Read();
                 b.s.step[0]=1;
-                b.StationLight(); b.font=LevelNavigation.FindChineseFont();
+                b.StationLight(); Enamel(); b.font=LevelNavigation.FindChineseFont();
                 b.speaker=b.gameObject.AddComponent<AudioSource>();
-                BuildMap();
+                BuildMap();StartSteam();InitMix();
                 InitCameras();
                 for(int i=0;i<2;i++)b.CreateBody(i);
                 loading=true;
@@ -101,19 +101,22 @@ namespace PolarityFacility
                 yield return SceneManager.LoadSceneAsync("LastTrain",LoadSceneMode.Additive);
                 station=LastTrain.Station;
                 if(!station){Debug.LogError("Missing station");yield break;}
+                station.PrepareLift(P[1],P[8],Basis(1),Basis(8));
                 loading=false;
                 if(stage>0)
                 {
                     for(int i=0;i<2;i++){b.ball[i].gameObject.SetActive(true);b.halo[i].gameObject.SetActive(true);}
                     Transfer();ResetLocal(true);yield break;
                 }
-                opening=proof?0:4.6f;
+                opening=proof?0:IntroLength;
                 Time.timeScale=opening>0?0:1;
                 b.Tone(880);
             }
             public void Dispose()
             {
                 LastTrain.LiftRequest=null;LastTrain.Station=null;
+                if(iron)UnityEngine.Object.Destroy(iron);
+                if(vapour)UnityEngine.Object.Destroy(vapour);
                 foreach(var m in fields)if(m)UnityEngine.Object.Destroy(m);
                 Time.timeScale=1;
             }
@@ -133,6 +136,7 @@ namespace PolarityFacility
                 }
                 coachRail=station.ReleaseCoach(dock);
                 Transfer();
+                Strike(lockBar,.82f);Strike(vent,.52f);
                 arrival=0;dock.gameObject.SetActive(true);ArrivalStep(0);
                 Say("已靠岸   /   渡板伸出后，沿金色电缆向左走",740,3);
             }
@@ -174,6 +178,11 @@ namespace PolarityFacility
             }
             void Next()
             {
+                if(stage!=13)
+                {
+                    Strike(lockBar,.77f);
+                    for(int i=0;i<2;i++)Pulse(pos[i],Warm,1.9f,19);
+                }
                 if(practice!=0){won=true;b.Tone(988);return;}
                 run.stage++;run.progress=0;Save();
                 Say(titles[stage-1]+"完成    /    前往"+titles[stage],880,2.1f);
@@ -182,7 +191,11 @@ namespace PolarityFacility
                 if(stage==14)won=true;
                 ResetGuide();
             }
-            void ProgressMark(int value){run.progress=value;Save();b.Tone(784);}
+            void ProgressMark(int value)
+            {
+                run.progress=value;Save();b.Tone(784);Strike(latch);
+                for(int i=0;i<2;i++)Pulse(pos[i],Warm,1.34f,9);
+            }
             public void InputStep()
             {
                 if(loading)return;
@@ -271,7 +284,8 @@ namespace PolarityFacility
                     if(pos[i].y< -3|| (ride>0&&pos[i].y<cab.position.y-3)){ResetLocal();return;}
                     b.floorNormal[i]=V.up;
                     b.grounded[i]=!body.isKinematic&&body.linearVelocity.y<.5f&&Physics.SphereCast(pos[i],.39f,V.down,out _, .18f,1,QueryTriggerInteraction.Ignore);
-                    if(flips[i]&&(!body.isKinematic||shot==1)){poles[i]*=-1;b.Tone(poles[i]>0?660:440,.12f);}
+                    if(flips[i]&&(!body.isKinematic||shot==1)){poles[i]*=-1;b.Tone(poles[i]>0?660:440,.12f);
+                        Strike(latch,.66f);Pulse(pos[i],poles[i]>0?b.red:b.blue,1.61f,10);}
                     jumped[i]=b.leap[i]&&b.grounded[i];
                     if(jumped[i]){body.linearVelocity=MagnetRules.Planar(body.linearVelocity)+U(4.07f);b.grounded[i]=false;b.Tone(510,.12f);}
                     b.leap[i]=false;

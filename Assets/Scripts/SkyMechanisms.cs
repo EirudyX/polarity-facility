@@ -66,7 +66,7 @@ namespace PolarityFacility
                     boreLock.enabled=false;
                     rb[fly].isKinematic=false;
                     rb[fly].linearVelocity=Basis(5)*new V(5.2f+boost*.63f,6.39f,0);
-                    previousX=Offset(5,rb[fly].position).x;shotTime=0;shot=2;clean=false;b.Tone(182);
+                    previousX=Offset(5,rb[fly].position).x;shotTime=0;shot=2;clean=false;b.Tone(182);Strike(vent,.81f);Pulse(Muzzle,Warm,2.13f,26);
                     return;
                 }
                 if(shot==2)
@@ -79,7 +79,7 @@ namespace PolarityFacility
                         if(proof)Debug.Log($"Sky flight crossing {p} ring {h} miss={error}");
                         clean=error+MagnetRules.Radius<=Hole-.035f;
                         ghost.position=p;ghost.gameObject.SetActive(!clean);
-                        b.Tone(clean?990:160);
+                        b.Tone(clean?990:160);Strike(lockBar,.75f);Pulse(h,clean?Cool:b.red,2.31f,29);
                         if(!clean)rb[fly].linearVelocity=Basis(5)*new V(-1.35f,1,0);
                     }
                     previousX=local.x;

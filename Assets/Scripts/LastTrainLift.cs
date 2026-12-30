@@ -23,6 +23,27 @@ namespace PolarityFacility
             }
             UpdateStation(0);
         }
+        // Only the additive lift station sees this skyline. The original enclosed
+        // terminus has a 57 m back wall and a tunnel end across the new outgoing line.
+        internal void PrepareLift(Vector3 office,Vector3 shaft,Quaternion officeAxis,Quaternion shaftAxis)
+        {
+            var scenery=transform.Find("Abandoned induction foundry");
+            if(scenery)
+                foreach(var r in scenery.GetComponentsInChildren<Renderer>())
+                    if(r.bounds.max.z>17.9f||r.bounds.min.y>3.4f)r.enabled=false;
+            var lintel=originDeck.Find("03   Shuttle line/Portal header");
+            if(lintel)lintel.gameObject.SetActive(false);
+            var cap=originDeck.Find("03   Shuttle line/Tunnel");
+            if(cap)cap.gameObject.SetActive(false);
+            // Show both distant machines during the opening sweep as well as after docking.
+            foreach(var t in new[]{depots[1],incline})
+            {
+                bool post=t==depots[1];
+                t.SetPositionAndRotation(post?office:shaft,post?officeAxis:shaftAxis);
+                t.gameObject.SetActive(true);
+                foreach(var col in t.GetComponentsInChildren<BoxCollider>(true))col.enabled=false;
+            }
+        }
         internal void StationKeys()
         {
             if(departure>0)return;
@@ -107,8 +128,13 @@ namespace PolarityFacility
             mailOrigin=office;pumpOrigin=shaft;departure=0;age=0;
             foreach(var root in gameObject.scene.GetRootGameObjects())
                 if(root!=gameObject)root.SetActive(false);
-            var keep=new[]{depots[1],incline,field.transform,induction.transform};
-            foreach(var t in keep)t.SetParent(transform,true);
+            // After arriving the old station stays in the distance. Retire its physics,
+            // keeping the viaduct and tracks continuous below the dock.
+            if(car.IsChildOf(originDeck))car.gameObject.SetActive(false);
+            foreach(var col in originDeck.GetComponentsInChildren<Collider>(true))col.enabled=false;
+            var skyway=transform.Find("Abandoned induction foundry");
+            var keep=new[]{depots[1],incline,field.transform,induction.transform,originDeck,skyway};
+            foreach(var t in keep)if(t&&t.parent!=transform)t.SetParent(transform,true);
             foreach(Transform child in transform)
                 child.gameObject.SetActive(System.Array.IndexOf(keep,child)>=0);
             foreach(var body in balls)body.gameObject.SetActive(false);

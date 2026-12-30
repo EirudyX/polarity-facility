@@ -87,7 +87,7 @@ namespace PolarityFacility
                     boarding=both?boarding+dt:0;
                     if(boarding<.6f)return;
                     for(int i=0;i<2;i++){passenger[i]=pos[i]-C;Freeze(i);}
-                    b.coupled=false;ride=.001f;b.Tone(752);return;
+                    b.coupled=false;ride=.001f;b.Tone(752);Strike(lockBar);Strike(vent);return;
                 }
                 ride+=dt;
                 float y=Summit*Ease((ride-.92f)/6.02f);

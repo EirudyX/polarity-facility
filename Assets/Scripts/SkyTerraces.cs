@@ -111,7 +111,7 @@ namespace PolarityFacility
                 {
                     int j=(i+1)%n;
                     faces.AddRange(new[]{2*i,2*i+1,2*j,2*j,2*i+1,2*j+1});
-                    Top(new List<V>{inside[i],outside[i],outside[j],inside[j]},i%6==0?1:0,0);
+                    Top(new List<V>{inside[i],outside[i],outside[j],inside[j]},0,0);
                     for(int side=-1;side<=1;side+=2)
                     {
                         V a=side<0?inside[i]:outside[j],z=side<0?inside[j]:outside[i];

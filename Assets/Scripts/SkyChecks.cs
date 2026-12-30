@@ -15,9 +15,44 @@ namespace PolarityFacility
             IEnumerator Snap(string name)
             {
                 if(!Flag("-liftShots"))yield break;
-                yield return new WaitForEndOfFrame();
-                var image=ScreenCapture.CaptureScreenshotAsTexture();
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.dataPath,"../../../Logs/sky-"+name+".png"),image.EncodeToPNG());
+                Texture2D image;
+                if(Flag("-liftPlates"))
+                {
+                    yield return null;
+                    var cam=b.cams[0];
+                    int w=1920,h=1080;
+                    var dest=RenderTexture.GetTemporary(w,h,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.Default,4);
+                    var previous=RenderTexture.active;
+                    var target=cam.targetTexture;
+                    try
+                    {
+                        cam.targetTexture=dest;
+                        cam.Render();
+                        RenderTexture.active=dest;
+                        image=new Texture2D(w,h,TextureFormat.RGB24,false);
+                        image.ReadPixels(new Rect(0,0,w,h),0,0,false);
+                        if(opening==0&&overview==0&&Gate<0&&ride==0)
+                        {
+                            var a=Badge(0,0);var z=Badge(0,1);
+                            Check(!a.Overlaps(z)&&a.xMin>=0&&z.xMax<=1280,"badge separation "+name);
+                        }
+                    }
+                    finally
+                    {
+                        cam.targetTexture=target;
+                        RenderTexture.active=previous;
+                        RenderTexture.ReleaseTemporary(dest);
+                    }
+                }
+                else
+                {
+                    yield return new WaitForEndOfFrame();
+                    image=ScreenCapture.CaptureScreenshotAsTexture();
+                }
+                if(!image){Check(false,"capture "+name+" unavailable, use -liftPlates for offscreen rendering");yield break;}
+                var logPath=System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath,"../../../Logs"));
+                System.IO.Directory.CreateDirectory(logPath);
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(logPath,"sky-"+name+".png"),image.EncodeToPNG());
                 UnityEngine.Object.Destroy(image);
             }
             readonly WaitForFixedUpdate tick=new WaitForFixedUpdate();
@@ -128,7 +163,19 @@ namespace PolarityFacility
                     Check(flush,"tangent and four corners "+h);
                 }
                 Time.timeScale=3;
-                if(Application.isBatchMode)Time.captureDeltaTime=.02f;
+                if(Application.isBatchMode||Flag("-liftShots"))Time.captureDeltaTime=.02f;
+                if(Flag("-liftPlates"))
+                {
+                    Check(score&&score.clip&&score.clip.length>82&&draught&&draught.clip&&latch&&lockBar&&vent,
+                        "music, air, pressure and lock samples");
+                    Check(vapour.shader.isSupported&&iron.shader.isSupported&&b.Mat(b.deck).shader.isSupported,
+                        "lift materials supported");
+                    opening=IntroLength-.68f;
+                    yield return Snap("well");
+                    opening=IntroLength-3.43f;
+                    yield return Snap("prologue");
+                    opening=0;
+                }
                 yield return new WaitForSeconds(.55f);
                 yield return Snap("station");
                 if(Flag("-liftTicket"))
@@ -196,6 +243,10 @@ namespace PolarityFacility
                     int hit=n;
                     yield return Until(()=>shot==1&&shotTime>.32f&&InWindow&&V.Distance(Target(rigTime+.76f),Site(5,X(3.18f,-1,2.44f)))<Hole-.596f,9,"launch "+n);
                     flips[0]=true;
+                    if(hit==0&&Flag("-liftPlates"))
+                    {
+                        yield return new WaitForSeconds(.54f);yield return Snap("flight");
+                    }
                     if(hit==1&&Flag("-liftShots"))
                     {
                         yield return new WaitForSeconds(1.65f);yield return Snap("return");

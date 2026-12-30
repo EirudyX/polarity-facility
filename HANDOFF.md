@@ -2,7 +2,13 @@
 
 第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
 
-## 当前开发基线 · 通天电梯 v3
+## 当前开发基线 · 通天电梯 v3 中期汇报版
+
+仅第二关。Windows 包和视频在本机 `Build/` 下，源码分支不存放构建和录制文件。视频在 `Build/中期汇报_通天电梯`，逐关无界面截图见 `Build/Windows-SkyLift-v3/Review/index.html`。沿用原有独立试玩档，开场可按 Enter 跳过，H 可查看键位和当前提示。
+
+- 井壁、吊架和下层管线由 `SkyFoundry`、`SkyFixtures`、`SkyGalleries` 生成。井壁支柱顶面需低于地面，避免与搪瓷砖重叠闪烁。新增场景装饰不参与碰撞。
+- `SkyLens` 处理雾、光晕、接触阴影与日出。切极、排汽、桥锁火花和运动余光由 `SkyVapour` 绘制。镜头、界面、声音分别在 `SkyView`、`SkyInterface`、`SkyAudio`。仅第二关加载南站时调用 `LastTrainLift.PrepareLift`，移除挡住外环的旧布景，靠站后保留短驳线。
+- 玩法、双人按键、六个练习入口和存档键沿用 v3。回放可加 `-liftShots -liftPlates` 导出 1920 × 1080 无界面实机帧，需要图形设备。录像采用完整输入回放和另录的近景机位剪辑，发布版没有演示模式。
 
 分支 `work/platform-three-bridges`，Unity 6000.3.25f1，Windows x64。首页按 **B** 进入第二关。[逐关操作与回归说明](Docs/Level02/通天电梯_试玩与回归.md) · [独立试玩启动脚本](Docs/Level02/Playtest.cmd) · [最初策划案](Docs/Level02/第二关重构策划案_通天电梯_v1.md)。原稿中手动转桥和出电梯后的流程已取消，验收以本节为准。
 

@@ -13,10 +13,12 @@ namespace PolarityFacility
         sealed partial class Sky
         {
             readonly Transform[] trace=new Transform[88];
-            readonly FacilityFoundryAtmosphere[] fog=new FacilityFoundryAtmosphere[2];
+            readonly SkyLens[] lens=new SkyLens[2];
             readonly V[] focus=new V[2];
             readonly float[] sizes=new float[2];
             bool dual;
+            const float IntroLength=7.6f;
+            readonly float[] tilt=new float[2],azimuth=new float[2];
             float merge,controlYaw;
             int views;
             static string Who(int i)=>i==0?"A":"B";
@@ -64,8 +66,9 @@ namespace PolarityFacility
                     var cam=b.cams[i];cam.enabled=i==0;cam.orthographic=true;cam.cullingMask=-1;
                     cam.backgroundColor=new Color32(7,17,32,255);cam.clearFlags=CameraClearFlags.SolidColor;
                     cam.nearClipPlane=.1f;cam.farClipPlane=500;cam.allowHDR=true;
-                    fog[i]=cam.GetComponent<FacilityFoundryAtmosphere>()??cam.gameObject.AddComponent<FacilityFoundryAtmosphere>();
-                    fog[i].UseStationShader();
+                    var old=cam.GetComponent<FacilityFoundryAtmosphere>();
+                    if(old)old.enabled=false;
+                    lens[i]=cam.gameObject.AddComponent<SkyLens>();
                 }
             }
             public void Render()
@@ -90,7 +93,7 @@ namespace PolarityFacility
                             foreach(var mark in b.halo[i].GetComponentsInChildren<Renderer>())mark.sharedMaterial=b.Mat(tint,true);
                         }
                     }
-                    b.Soundscape();
+
                 }
                 if(stage<14)
                 {
@@ -98,6 +101,7 @@ namespace PolarityFacility
                     for(int i=0;i<trace.Length;i++)if(trace[i].gameObject.activeSelf)
                         ColorOf(trace[i],i%9==lit?Chalk:Warm);
                 }
+                FoundryTick(dt);Mix(dt);
                 float gap=D(pos[0],pos[1]);
                 if(Gate>=0)dual=false;else if(gap>16)dual=true;else if(gap<12)dual=false;
                 float mapT=Ease(overview);
@@ -110,7 +114,7 @@ namespace PolarityFacility
                     cam.rect=split?new Rect(.5f*i,0,.5f,1):new Rect(0,0,1,1);
                     V center=(pos[0]+pos[1])*.5f;
                     float desired=!split&&stage>0?Heading(stage)*Ease((17-D(center,P[stage]))/10):0;
-                    if(i==0)controlYaw=proof?desired:LerpAngle(controlYaw,desired,1-Exp(-dt*6));
+                    if(i==0)controlYaw=proof?desired:LerpAngle(controlYaw,desired,1-Exp(-dt*5.3f));
                     float pitch=52,yaw=controlYaw,size=Max(7.45f,gap*.55f+3.6f);
                     if(station)
                     {
@@ -128,62 +132,75 @@ namespace PolarityFacility
                     }
                     if(Gate>=0&&!split)
                     {
-                        float away=Ease(sync/.82f);
-                        float close=Ease((sync-2.6f)/.94f);
+                        float away=Ease(sync/1.21f);
+                        float close=Ease((sync-2.31f)/1.41f);
                         float angle=rotor[Gate].eulerAngles.y;
                         float outer=radii[Gate]-8,inner=Gate==2?10:radii[Gate+1]+8;
                         V spanCenter=At((outer+inner)/2,angle);
-                        V destination=V.Lerp(C,spanCenter,close);
+                        V destination=V.Lerp(C,spanCenter,Lerp(.18f,1,close));
                         center=V.Lerp(center,destination,away);
-                        size=Lerp(size,Lerp(radii[Gate]+18,(outer-inner)*.65f+7,close),away);
-                        pitch=Lerp(pitch,78-22*close,away);
-                        yaw=0;
+                        size=Lerp(size,Lerp(radii[Gate]+11,(outer-inner)*.49f+5.2f,close),away);
+                        pitch=Lerp(pitch,67-26*close,away);
+                        yaw=LerpAngle(yaw,13+13*close,away);
+                    }
+                    if(stage==13&&descent>0&&!split)
+                    {
+                        float view=Ease((3-descent)/.82f)*Ease(descent/.95f);
+                        center=V.Lerp(center,C+X(0,5,2.6f),view);
+                        pitch=Lerp(pitch,39,view);
+                        yaw=LerpAngle(yaw,29,view);
+                        size=Lerp(size,12.2f,view);
                     }
                     if(ride>0)
                     {
-                        float far=Sin(PI*Clamp01((ride-.55f)/6.48f));
-                        size=7.25f+far*54;pitch=51+far*24;
-                        center=cab.position+U(.75f);
+                        float far=Ease((ride-.54f)/2.86f)*(1-Ease((ride-3.54f)/2.45f));
+                        float dawn=Ease((ride-5.27f)/1.93f);
+                        size=7.25f+far*71-1.48f*dawn;
+                        pitch=50+far*16-18*dawn;
+                        yaw=15+far*31-32*dawn;
+                        center=cab.position+U(.75f+1.49f*dawn)+X(-1.95f*dawn,0);
                     }
                     if(opening>0)
                     {
-                        float t=1-opening/4.6f;
-                        float a=Ease(t/.49f),z=Ease((t-.46f)/.54f);
-                        center=V.Lerp(C+U(53*(1-a)),center,z);
-                        size=Lerp(Lerp(9,130,a),size,z);pitch=Lerp(Lerp(48,79,a),pitch,z);
+                        float t=1-opening/IntroLength;
+                        float a=Ease((t-.03f)/.49f),z=Ease((t-.49f)/.51f);
+                        // Reveal the size of the works before following the outgoing mail line.
+                        center=V.Lerp(C+U(17*(1-a)),center,z);
+                        size=Lerp(Lerp(37,126,a),size,z);
+                        pitch=Lerp(Lerp(28,64,a),pitch,z);
+                        yaw=LerpAngle(-37+49*Ease(t/.68f),yaw,z);
                     }
-                    float follow=proof||sizes[i]==0||opening>0?1:1-Exp(-dt*10);
+                    float follow=proof||sizes[i]==0||opening>0?1:1-Exp(-dt*9);
+                    tilt[i]=Lerp(tilt[i],pitch,follow);
+                    azimuth[i]=LerpAngle(azimuth[i],yaw,follow);
                     focus[i]=V.Lerp(focus[i],center,follow);sizes[i]=Lerp(sizes[i],size,follow);
                     float scale=Max(1,1.5f*Screen.height/Screen.width);
                     float s=Lerp(sizes[i],160,mapT)*scale;
                     V aim=V.Lerp(focus[i],C,mapT);
+                    var q=Quaternion.Euler(Lerp(tilt[i],77,mapT),LerpAngle(azimuth[i],0,mapT),0);
                     if(split)
                     {
                         float u=Ease(merge)*(1-mapT);
-                        V half=aim+V.right*((i==0?-1:1)*s*cam.aspect);
+                        V half=aim+q*V.right*((i==0?-1:1)*s*cam.aspect);
                         aim=V.Lerp(half,pos[i],u);s=Lerp(s,8.6f*scale,u);
                     }
-                    var q=Quaternion.Euler(Lerp(pitch,80,mapT),Lerp(yaw,0,mapT),0);
-                    cam.orthographicSize=s;cam.transform.SetPositionAndRotation(aim-q*V.forward*195,q);
+                    float distance=Lerp(28,204,Ease((s-10)/48));
+                    cam.orthographicSize=s;cam.transform.SetPositionAndRotation(aim-q*V.forward*distance,q);
                     // Cut to the upper shaft at the peak of the daylight transition.
                     // The shaft is 46 m in front of the inner workshops at a tangent
                     // view. Exclude it from close-ups, preserving the full map and ride.
-                    cam.nearClipPlane=stage>=8&&stage<=10?Lerp(166,.1f,Max(mapT,Ease((s-12)/12))):.1f;
-                    cam.farClipPlane=ride>=5.9f?222:500;
-                    fog[i].StationOrigin=aim;fog[i].enabled=ride<5.9f;
+                    cam.nearClipPlane=stage>=8&&stage<=10&&s<19?Max(.1f,distance-29):.1f;
+                    cam.farClipPlane=ride>=5.9f?distance+17:distance+272;
+                    lens[i].Clock=factoryClock;lens[i].Daylight=Ease((ride-5.26f)/.65f);
                     cam.backgroundColor=Color.Lerp(new Color(.025f,.06f,.13f),new Color(.83f,.94f,1),Ease((ride-5.4f)/1.5f));
                 }
+                PaintSteam();
             }
             GUIStyle ink;
             void Panel(float x,float y,float w,float h,string text,int size,Color color,bool plate=true)
             {
                 var r=new Rect(x,y,w,h);
-                if(plate)
-                {
-                    GUI.color=new Color(.024f,.064f,.11f,.94f);
-                    GUI.DrawTexture(r,Texture2D.whiteTexture);
-                    GUI.color=color;GUI.DrawTexture(new Rect(x,y,2,h),Texture2D.whiteTexture);GUI.color=Color.white;
-                }
+                if(plate)Nameplate(x,y,w,h,color);
                 ink.fontSize=size;ink.normal.textColor=color;
                 float width=ink.CalcSize(new GUIContent(text)).x;
                 if(width>w-10)ink.fontSize=Max(11,FloorToInt(size*(w-10)/width));
@@ -199,6 +216,13 @@ namespace PolarityFacility
                 Vector2 a=ScreenPoint(view,p);float x=a.x-width/2,y=a.y-15+shift;
                 float l=1280f*view/views,r=l+1280f/views;
                 if(x<l||x+width>r||y<59||y>587)return;
+                var box=new Rect(x-4,y-4,width+8,38);
+                for(int i=0;i<2;i++)
+                {
+                    if(views==2&&view!=i)continue;
+                    var ball=ScreenPoint(view,pos[i]);
+                    if(box.Overlaps(Badge(view,i))||box.Overlaps(new Rect(ball.x-19,ball.y-19,38,38)))return;
+                }
                 Panel(x,y,width,30,text,size,color);
             }
             string Goal()
@@ -208,13 +232,13 @@ namespace PolarityFacility
                 switch(stage)
                 {
                     case 0:return "下车后向上走，两球一起登上外环";
-                    case 1:return "两球分站 I 和 II，切极给 01 和 02 各送一封信，随后南桥自动对接";
+                    case 1:return "分站 I 和 II，切换磁极给 01、02 各送一封信";
                     case 3:case 7:case 12:return "两球一起沿金线过桥，抵达对岸";
                     case 4:return "提前跳，摆锤过白线时落回原板   /   另一人留在板上     "+run.progress+" / 4";
                     case 5:return (shot>=2?(shot==2?"弹射中":clean?"蓄压完成，磁托回收中":"偏离环心，磁托回收中"):shot==1?"后球 "+Who(rear)+" 按 "+KeyOf(rear)+" 切极   /   预测点变青时发射":"两球异极进入左侧发射槽，后球切极将前球弹进移动环")+"     "+run.progress+" / 3";
                     case 8:return "站上两侧线圈   /   小车掉头时切换主线圈，给两端各送一封信";
                     case 9:return "沿刻度轨推拉矿车   /   S 吸 N 推，重车靠里，轻车靠外    "+run.progress+" / 3";
-                    case 10:return "A 左 B 右    Q → 右 Shift → Q → 右 Shift    严格交替，顶住回力至少 4 秒";
+                    case 10:return "A 左 B 右，轮流按 Q 和右 Shift，保持至少 4 秒";
                     case 13:return descent>0?"电梯正在下行":ride==0?"两球走进轿厢，离开门槛，停稳后上行":"上行中    /    下一站，地面";
                 }
                 return "抵达地面";
@@ -236,19 +260,8 @@ namespace PolarityFacility
             }
             void Labels(int v)
             {
-                if(overview>.78f)
-                {
-                    Tag(v,C,"井心  ↑  地面",Chalk,136);
-                    for(int k=0;k<3;k++)
-                    {
-                        var p=At(radii[k],240+k*30);
-                        Tag(v,p,ringName[k]+"环 · "+Compass(run.heading[k]),stage>locks[k]?Cool:Warm,91);
-                    }
-                    Tag(v,P[stage],titles[stage],Warm,138,-41);
-                    return;
-                }
+
                 if(overview>.02f||opening>0)return;
-                V p0=P[stage];
                 if(Gate>=0)return;
                 switch(stage)
                 {
@@ -261,16 +274,17 @@ namespace PolarityFacility
                         Tag(v,Slot(0)+Basis(1)*V.right*1.65f,(run.progress&1)!=0?"已送达":"S S",Warm,81);
                         break;
                     case 4:
-                        Tag(v,Foot(0),"A   空格起跳",b.red,145,63);
-                        Tag(v,Foot(1),"B   右 Ctrl 起跳",b.blue,156,63);
+                        Tag(v,Foot(0),"A   空格起跳",new Color32(255,130,107,255),125,63);
+                        Tag(v,Foot(1),"B   右 Ctrl 起跳",new Color32(115,198,255,255),142,63);
                         Tag(v,Site(4,X(0,2.5f,6)),beat==0?"示范":Who(beatOwner)+"  落地",Chalk,103,-30);
                         if(clockLive&&beat>0&&!attempt&&phase>.22f&&phase<.55f)
                             Tag(v,Foot(beatOwner),"起跳",Warm,93,-84);
-                        Tag(v,Site(4,X(0,-3.49f)),"提前跳  ·  白线处落地",Chalk,235,57);
+
                         break;
                     case 5:
-                        if(shot<2)Tag(v,Muzzle,"后球  ·  切极",Warm,138,55);
-                        if(shot<3)Tag(v,hoop.position,shot==1&&InWindow?"现在切极":"穿过环心",shot==1&&!InWindow?Warm:Cool,117,-77);
+                        if(shot==0)Tag(v,Muzzle,"后球  ·  切极",Warm,138,55);
+                        if(shot==1&&shotTime<.26f)Tag(v,hoop.position,"吸合中",Warm,101,-77);
+                        else if(shot<3)Tag(v,hoop.position,shot==1&&InWindow?"现在切极":"穿过环心",shot==1&&!InWindow?Warm:Cool,117,-77);
                         break;
                     case 8:
                         for(int i=0;i<2;i++)Tag(v,Port(8,i),i==0?"主线圈  ×3":"辅助线圈",Warm,145,49);
@@ -281,7 +295,7 @@ namespace PolarityFacility
                         break;
                     case 10:
                         for(int i=0;i<2;i++)Tag(v,Port(10,i),Who(i)+"   "+KeyOf(i),Paint(i),131,50);
-                        Tag(v,wheel.position,(countdown>0?"预拍 "+CeilToInt(countdown*2):"下一位 "+Who(next))+"    "+RoundToInt(waterValue)+"%",Chalk,187);
+                        Tag(v,wheel.position+U(3.6f),(countdown>0?"预拍 "+CeilToInt(countdown*2):"下一位 "+Who(next))+"    "+RoundToInt(waterValue)+"%",Chalk,187);
                         if(failures>=3)Tag(v,Site(10,X(0,-3.9f)),slow?"G 恢复标准速度":"G 慢速练习",Warm,180);
                         break;
                     case 13:if(ride==0)Tag(v,C,"↑   地面",Warm,104,-53);break;
@@ -297,47 +311,20 @@ namespace PolarityFacility
                 {
                     float light=Ease(Clamp01(1-Abs(ride-5.9f)/.74f));
                     if(light>0)FacilityConsole.Fill(new Rect(0,0,1280,720),new Color(.83f,.94f,1,light));
-                    if(won)
-                    {
-                        Panel(250,506,780,78,"抵达地面     /     两人同行",32,Warm);
-                        Panel(250,590,780,54,"Enter  选关        L  重乘电梯        T  重玩南站补票",19,Chalk);
-                    }
+                    if(won)SurfaceTitle();
                     GUI.matrix=old;return;
                 }
-                string mode=practice>0?"独立练习":trial?"独立试玩档":"第二关";
-                Panel(20,17,332,42,mode+"     /     "+titles[stage],20,Chalk);
-                Panel(906,17,354,42,"V  俯瞰     H  提示     Tab  图纸     F6  重试",15,Cool);
-                for(int v=0;v<views;v++)
+                if(opening>0){ChapterTitle();GUI.matrix=old;return;}
+                if(overview<.02f&&Gate<0&&!won)
                 {
-                    Labels(v);
-                    for(int i=0;i<2;i++)
+                    for(int v=0;v<views;v++)
                     {
-                        if(Gate>=0||views==2&&i!=v)continue;
-                        var xy=ScreenPoint(v,pos[i]+U(.45f));
-                        var peer=ScreenPoint(v,pos[1-i]+U(.45f));
-                        if(views==1&&Abs(xy.x-peer.x)<68&&Abs(xy.y-peer.y)<45)
-                        {
-                            float sign=xy.x==peer.x?(i==0?-1:1):Sign(xy.x-peer.x);
-                            xy.x=(xy.x+peer.x)*.5f+sign*34;
-                        }
-                        float xLeft=v*1280f/views;
-                        Panel(Clamp(xy.x-30,xLeft+4,xLeft+1280f/views-64),Clamp(xy.y-39,62,584),60,29,Who(i)+" "+Pole(poles[i]),16,Paint(i));
+                        Labels(v);
+                        for(int i=0;i<2;i++)
+                            if(views==1||i==v)BallMark(v,i);
                     }
                 }
-                if(opening>0)
-                {
-                    Panel(322,556,636,77,"转动三圈桥轨，抵达井心，乘电梯回到地面",25,Chalk);
-                    Panel(534,646,212,32,"Enter   跳过",16,Warm);
-                }
-                else
-                {
-                    string text=overview>.4f?"俯瞰    /    金线通向当前目标，三座桥接到中央电梯":Goal();
-                    Panel(184,620,912,46,text,21,Chalk);
-                    Panel(245,671,790,34,"A    WASD  ·  Q 切极  ·  空格跳       |       B    方向键  ·  右 Shift 切极  ·  右 Ctrl 跳",16,Cool);
-                    if(help)Panel(185,568,910,39,Hint(),17,Warm);
-                    if(flash>0)Panel(354,17,550,42,note,17,Warm);
-                    else if(run.ticket)Panel(363,17,155,42,"半张车票   已取",16,Warm);
-                }
+                Dispatch();
                 if(diagram)
                 {
                     Panel(290,167,700,366,"",16,Cool);
