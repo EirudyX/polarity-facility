@@ -42,13 +42,13 @@ namespace PolarityFacility
                 StartCoroutine(RoverPlayback(i+1<args.Length?args[i+1]:null,s>=0));
             }
         }
-        void BeginDrive(bool practice){
+        internal void BeginDrive(bool practice){
             shotsHeard=0;practiceDoor=practice;rover.Solo=soloMode;rover.Begin(practice);
             Array.Clear(controls,0,2);state=State.Running;showControls=false;controlled=0;
         }
         void Update(){
             if(proving)return;
-            if(Input.GetKeyDown(KeyCode.Escape) && LevelNavigation.MenuAvailable){SceneManager.LoadScene("LevelMenu");return;}
+            if(Input.GetKeyDown(KeyCode.Escape) && LevelNavigation.MenuAvailable){LevelNavigation.ReturnToLevels();return;}
             if(Input.GetKeyDown(KeyCode.M))LevelNavigation.Muted=muteAudio=!muteAudio;
             engineSource.mute=muteAudio;
             foreach(var sound in sfxPool)sound.mute=muteAudio;
@@ -282,12 +282,21 @@ namespace PolarityFacility
                 DebugLine(At(o.s-o.Half,o.hi,.14f),At(o.s+o.Half,o.hi,.14f),ZoneLightPos);
             }
         }
+        TransitInk instruments;
         void RoverHud(){
+            instruments??=new TransitInk(font);
             bool intro=state==State.Ready;
             if(intro || showControls || state==State.Result){
-                FacilityConsole.Panel(new Rect(55,68,526,558),true);
-                FacilityConsole.Fill(new Rect(55,68,526,5),MintColor);
-                GUI.Label(new Rect(88,100,460,46),state==State.Result?(practiceDoor?"练习完成":$"靠泊完成     {rover.Grade} 级"):"03    /    双仓电磁车",bigNumberStyle);
+                TransitInk.Shade(new Rect(0,0,1070,720),new Color(.01f,.04f,.08f,1));
+                TransitInk.Shade(new Rect(0,0,860,720),new Color(.01f,.04f,.08f,.95f));
+                TransitInk.Dial(87,74,37,MintColor,Time.unscaledTime*10);
+                TransitInk.Line(116,74,476,74,MintColor);
+                TransitInk.Line(476,74,507,105,MintColor);
+                TransitInk.Ring(510,108,6,Color.white);
+                TransitInk.Hatches(128,61,17,MintColor);
+                TransitInk.Line(71,209,71,557,MintColor);
+                TransitInk.Hatches(88,507,9,MintColor);
+                GUI.Label(new Rect(88,100,460,46),state==State.Result?(practiceDoor?"练习完成":$"靠泊完成     {rover.Grade} 级"):"01 – 03    /    双仓电磁车",bigNumberStyle);
                 if(state==State.Result){
                     GUI.Label(new Rect(88,196,465,288),$"耗时   {rover.Clock:F1} s\n\n车体   {rover.Hp:F0}    电量   {rover.E:F0}\n\n擦边   {rover.Nears}    命中   {rover.Accurate}/{rover.Shots}\n\n协作转弯   {rover.Turns}    回档   {rover.Faults}    救援   {rover.Rescues}",resultStyle);
                     GUI.Label(new Rect(88,543,468,48),practiceDoor?"Enter 正式关卡    R 重练    Esc 选关":"Enter 返回选关    R 重试    Esc 选关",headingStyle);return;
@@ -363,22 +372,34 @@ namespace PolarityFacility
             Color slate=new Color(.018f,.065f,.10f,.91f);
             Color empty=new Color(.14f,.24f,.29f);
             Color energy=rover.E<16?GoldColor:ChargeColor;
-            FacilityConsole.Fill(new Rect(42,574,246,110),slate);
-            FacilityConsole.Fill(new Rect(42,574,3,110),energy);
-            GUI.Label(new Rect(58,578,220,24),$"车体   {rover.Hp:0}",dashRead);
-            FacilityConsole.Fill(new Rect(58,603,214,4),empty);
-            FacilityConsole.Fill(new Rect(58,603,2.14f*rover.Hp,4),MintColor);
-            GUI.Label(new Rect(58,608,220,26),$"电量   {Mathf.FloorToInt(rover.E)}      /      {Mathf.FloorToInt(rover.E/8)} 炮",dashRead);
-            FacilityConsole.Fill(new Rect(58,636,214,9),empty);
-            FacilityConsole.Fill(new Rect(58,636,2.14f*rover.E,9),energy);
-            for(int i=1;i<=12;i++)FacilityConsole.Fill(new Rect(58+17.12f*i,636,2,9),slate);
-            GUI.Label(new Rect(58,650,220,26),rover.Charging && rover.E<100?"后槽接通   /   +24 电量每秒":soloMode?"单人   /   "+(controlled==0?"A":"B")+"    Tab 切换":"双人   /   F1 帮助",smallStyle);
-            FacilityConsole.Fill(new Rect(1032,578,206,106),slate);
-            GUI.Label(new Rect(1040,580,119,61),$"{rover.Speed*3.6f:0}",dashSpeed);
-            GUI.Label(new Rect(1168,604,62,30),"km/h",dashRead);
+            TransitInk.Shade(new Rect(0,527,429,193),slate);
+            TransitInk.Line(46,584,263,584,Color.white);
+            TransitInk.Line(263,584,307,540,Color.white);
+            TransitInk.Ring(310,537,6,Color.white);
+            TransitInk.Disc(310,537,2,MintColor);
+            instruments.Type($"车体    {rover.Hp:0}%",46,540,206,42,22,Color.white,0,true,true);
+            TransitInk.Hatches(46,590,30,empty,7,9);
+            TransitInk.Hatches(46,590,Mathf.RoundToInt(rover.Hp*.3f),MintColor,7,9);
+            instruments.Type($"电量    {rover.E:0}%      /      {Mathf.FloorToInt(rover.E/8)} 炮",46,604,230,33,18,Color.white,0,true,true);
+            for(int i=0;i<25;i++)TransitInk.Box(46+i*8.5f,641,6,11,i*4<rover.E?energy:empty);
+            instruments.Type(rover.Charging && rover.E<100?"后槽接通   /   +24 电量每秒":soloMode?"单人   /   "+(controlled==0?"A":"B")+"    Tab 切换":"双人   /   F1 帮助",46,658,270,28,14,Color.white,0,true,true);
+            TransitInk.Disc(1153,594,91,slate);
+            TransitInk.Dial(1153,594,101,MintColor);
+            for(int j=0;j<Mathf.Clamp(rover.Speed*3.6f/4,0,55);j++)
+            {
+                float a=(132+5*j)*Mathf.Deg2Rad;
+                float x=Mathf.Cos(a),y=Mathf.Sin(a);
+                TransitInk.Line(1153+81*x,594+81*y,1153+95*x,594+95*y,Color.white,2);
+            }
+            instruments.Type($"{rover.Speed*3.6f:0}",1091,545,124,65,44,Color.white,1);
+            instruments.Type("km/h",1100,605,106,24,13,MintColor,1);
             string boost=rover.Warp>0?$"曲率 ×2   {rover.Warp:F1} s":rover.Boost>0?$"推进 ×1.5   {rover.Boost:F1} s":rover.Recharge>0?$"冷却   {rover.Recharge:F1} s":rover.E<18+rover.Reserve?"推进电量不足":rover.Zone>=0?"协作限速":"推进就绪";
-            GUI.Label(new Rect(1032,643,206,31),boost,dashTag);
+            instruments.Type(boost,855,637,190,31,16,Color.white,2,true,true);
+            TransitInk.Line(954,670,1045,670,MintColor);
+            TransitInk.Line(1045,670,1075,640,MintColor);
             float start=practiceDoor?814:0,len=practiceDoor?186:Finish;
+            TransitInk.Hatches(335,21,6,MintColor);
+            GUI.Label(new Rect(240,14,92,27),"01 / 03",dashTag);
             FacilityConsole.Fill(new Rect(380,28,520,4),empty);
             FacilityConsole.Fill(new Rect(380,28,520*Mathf.Clamp01((rover.S-start)/len),4),MintColor);
             foreach(float at in RouteTicks)if(at>=start && at<=start+len)

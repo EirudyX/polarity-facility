@@ -2,7 +2,19 @@
 
 第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
 
-## 当前开发基线 · 三桥版
+## 当前开发基线 · 三关整合
+
+[试玩说明](Docs/三关试玩.md) · 工作树 polarity-platform，Unity 6000.3.25f1。以 e18ed13 为基础，移植 origin/main 的 54bf8d9 和 31b9d1a 所含 MagneticCoop 两个运行场景及依赖，保留原 GUID。第三关暂名《反向蓄力》。原工程采用 6000.6.7f1、URP 和 Input System，当前工程使用内置管线和旧输入。Assets/MagneticCoop/Flux/Builtin.cginc 适配光照，未复刻 URP 屏幕空间遮蔽和实时阴影。Ground 使用第 8 层。B 可用键盘或手柄。
+
+执行 PolarityFacility.FacilityBuilder.BuildLocalCampaign 构建，运行时加 -campaignCapture 可截图并检查终点入槽、转场、单球重生、双球重试和返回。测试会将两球放在终点槽位置，未覆盖前段完整解谜。-chapterProof 和 -platformProof 已复验通过。待测第三关全程、实体手柄与新玩家双人盲玩。
+
+## 界面与复验
+
+主界面、磁带选关、分段和实验室共用 LevelNavigation.cs。Moon.png 和 Archive.png 对应月面主图与磁带桌面，导入选项 nPOTScale 保留原始比例。磁带和卷轴按 1120 × 630 的设计坐标从同一图集取样。更换背景时需要同时更新 Tapes 和 Pins。
+
+TransitInk.cs 绘制引线、刻度和圆环。LastTrainPresentation.cs 将球心投影到屏幕再映射回设计坐标，CollapsePresentation.cs 分别处理两个视口，RoverRun.cs 绘制驾驶仪表。使用 -campaignCapture 截取主菜单、分段、实验室、驾驶与第三关各检查点。截图位于 Logs。验收时检查换极、交叉、镜头边界与动态遮挡。
+
+## 第二关历史基线 · 三桥版
 
 Unity 6000.3.25f1，分支 `feature/last-train-v0.3`。打开 `Assets/Scenes/LevelMenu.unity`。接手前运行 `git status -sb`，核对分支和未提交改动。以本分支的三桥版提交为起点。下方历史版本和旧版同学分享包不包含本轮更新。
 

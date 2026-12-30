@@ -268,7 +268,8 @@ namespace PolarityFacility
             if(ended)
             {
                 AdvanceEnding(dt);
-                if(endTime>3&&LevelNavigation.Confirm)ExploreAgain();
+                if(endTime>3 && Down(KeyCode.Alpha3)) UnityEngine.SceneManagement.SceneManager.LoadScene("SampleScene");
+                else if(endTime>3&&LevelNavigation.Confirm)ExploreAgain();
                 return;
             }
             if(moving>=0){AdvanceMotion(dt);return;}

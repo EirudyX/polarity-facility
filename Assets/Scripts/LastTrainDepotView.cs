@@ -4,7 +4,7 @@ namespace PolarityFacility
 {
     public sealed partial class LastTrain
     {
-        string DepotName()=>room==1?L("01    称重桥","01    Scales"):room==2?L("01    退信局","01    Mailroom"):room==3?L("01    弧轨井","01    Arc lift"):L("01    信号楼","01    Signals");
+        string DepotName()=>room==1?L("称重桥","Scales"):room==2?L("退信局","Mailroom"):room==3?L("弧轨井","Arc lift"):L("信号楼","Signals");
 
         string Caption()
         {
@@ -35,17 +35,6 @@ namespace PolarityFacility
             if(age-entry<6 && !hint) return L("两个空信箱，等着同一趟车。","Two empty mailboxes. One last train.");
             if(hint) return L("端盘锁同色车。跳起重踩可连走，切极反向。","End pads brake a car. Jump to repeat. Flip to reverse.");
             return L("踩箭头调车。与球同极的车顺行，另一辆逆行。","Step on arrows. Matching polarity follows, the other reverses.");
-        }
-
-        void DepotCaption()
-        {
-            FacilityConsole.Panel(new Rect(270,19,580,42));
-            GUI.Label(new Rect(275,19,570,42),Caption(),key);
-            if(room==4 && !aligned)
-            {
-                FacilityConsole.Panel(new Rect(21,75,218,35));
-                GUI.Label(new Rect(33,75,200,35),L("退格  撤一步      F  提示一步","Backspace  Undo    F  Hint"),tiny);
-            }
         }
 
         void DrawDepot(float dt)

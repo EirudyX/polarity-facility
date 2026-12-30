@@ -1,4 +1,5 @@
 using UnityEngine;
+using static PolarityFacility.TransitInk;
 
 namespace PolarityFacility
 {
@@ -11,7 +12,7 @@ namespace PolarityFacility
         [SerializeField] LineRenderer field, induction;
         float helpUntil = 8, lastKnock;
         Font font;
-        GUIStyle label, badge, tiny, title, key;
+
         AudioSource speaker, wheels;
         AudioClip[] sounds;
 
@@ -191,84 +192,125 @@ namespace PolarityFacility
         }
 
         string L(string cn,string en) => font!=null?cn:en;
-        void OnGUI()
+        TransitInk overlay;
+        int leftBall;
+        readonly Vector2[] screenBall=new Vector2[2];
+        void Telemetry()
         {
-            if(label==null)
+            // Convert screen points into the same letterboxed space as the reticle.
+            float scale=Mathf.Min(Screen.width/1120f,Screen.height/630f);
+            for(int i=0;i<2;i++)
             {
-                label=FacilityConsole.TextStyle(font,16,FacilityConsole.Text,FontStyle.Bold);
-                tiny=FacilityConsole.TextStyle(font,13,FacilityConsole.Muted,FontStyle.Bold);
-                title=FacilityConsole.TextStyle(font,28,FacilityConsole.Text,FontStyle.Bold);
-                key=FacilityConsole.TextStyle(font,14,FacilityConsole.Cyan,FontStyle.Bold,TextAnchor.MiddleCenter);
-                badge=FacilityConsole.TextStyle(font,17,Color.white,FontStyle.Bold,TextAnchor.MiddleCenter);
+                Vector3 p=view.WorldToScreenPoint(balls[i].transform.position);
+                screenBall[i]=new Vector2(560+(p.x-Screen.width*.5f)/scale,315-(p.y-Screen.height*.5f)/scale);
             }
-            if(departure<=0)
+            if(screenBall[leftBall].x>screenBall[1-leftBall].x+18)leftBall=1-leftBall;
+            for(int i=0;i<2;i++)
             {
-                for(int i=0;i<2;i++)
+                var p=screenBall[i];
+                int d=leftBall==i?-1:1;
+                bool edge=p.x+d*174<12 || p.x+d*174>1108;
+                if(edge)d=-d;
+                int dy=p.y<175 || (edge && p.y<450)?1:-1;
+                float x=p.x+17*d,y=p.y+12*dy;
+                float u=x+36*d,v=y+36*dy;
+                float w=u+109*d;
+                Color hue=north[i]?new Color32(255,101,88,255):Ice;
+                var under=new Color32(2,10,19,224);
+                float l=d<0?w:u;
+                Disc(x,y,5,under);Ring(x,y,6,Snow);Disc(x,y,2,hue);
+                Line(x+3*d,y+3*dy,u,v,under,2.6f);
+                Line(x+3*d,y+3*dy,u,v,Snow,.94f);
+                Line(u,v,w,v,under,2.4f);
+                Line(u,v,w,v,Snow,1.1f);
+                Box(l,v-22,109,21,under);
+                Box(l,v-22,24,21,hue);
+                overlay.Type(i==0?"A":"B",l,v-22,24,21,15,Night,1);
+                overlay.Type(north[i]?"N   北 极":"S   南 极",l+25,v-22,84,21,13,Snow,1);
+                Hatches(d<0?l:l+84,v+3,5,hue,5,5);
+                // This graduated readout follows speed, rather than simulating a health bar.
+                int speed=Mathf.Clamp(Mathf.RoundToInt(balls[i].linearVelocity.magnitude*2),0,12);
+                for(int k=0;k<12;k++)
+                    Box(d<0?l+98-6*k:l+8+6*k,v+3,4,4,k<speed?hue:new Color(0,0,0,.49f));
+            }
+        }
+
+        void DrawFlightNotes()
+        {
+            bool help=age<helpUntil || Input.GetKey(KeyCode.H);
+            var fog=new Color32(2,12,25,242);
+            string section=leg==Leg.Station?"末班车":leg==Leg.Depot?DepotName():"横移车间";
+            string task=leg==Leg.Depot?Caption():leg==Leg.Station?
+                (Docked?"两球分别停到车厢的两个圆环内":powered?"电源接通，等待列车靠站":released?"保持压盘，让同伴把滑块送往右侧":"一球踩住踏板，另一球靠近滑块"):
+                leg==Leg.Reunion?"两球在北侧会合":Vacant?"接回另一颗球":"配合横移车，把两球送到北侧";
+            Shade(new Rect(0,-33,420,145),fog);
+            overlay.Type("01",27,12,84,59,44,Snow,0,true,true);
+            overlay.Type("L A S T   T R A I N",92,19,190,16,10,Ice,0,true,true);
+            overlay.Type(section,91,33,195,31,21,Snow,0,true,true);
+            Line(29,68,208,68,Snow);Line(208,68,224,84,Snow);
+            Ring(226,86,5,Snow);Disc(226,86,2,Ice);
+            Hatches(29,72,9,Ice,5,6);
+            // Keeping the instruction separate leaves the upper track visible.
+            float tw=Mathf.Clamp(task.Length*16+40,244,682);
+            float start=560-tw*.5f;
+            Box(start,23,tw,32,fog);
+            Hatches(start-8,23,3,Ice,4,11);
+            Line(start,57,start+tw-22,57,Snow);
+            Line(start+tw-22,57,start+tw,35,Snow);
+            overlay.Type(task,start+6,23,tw-12,32,14,Snow,1);
+            if(leg==Leg.Depot && room==4 && !aligned)
+                overlay.Type("退格  撤一步     F  提示一步",327,62,466,29,14,Snow,1,true,true);
+            Shade(new Rect(848,-29,272,140),fog,true);
+            Dial(1054,51,43,Snow,age*5);
+            Disc(1054,51,23,fog);
+            overlay.Type(Count+"/3",1029,31,50,40,15,Snow,1);
+            overlay.Type("藏 品",919,19,88,24,14,Snow,2,true,true);
+            for(int n=0;n<3;n++)Hatches(946+n*22,49,4,n<Count?Paper:new Color32(100,122,143,255),4,9);
+            if(Input.GetKey(KeyCode.H))overlay.Type(Inventory(font!=null),780,92,310,23,13,Snow,2,true,true);
+            if(help)
+            {
+                for(int j=0;j<2;j++)
                 {
-                    Vector3 screen=view.WorldToScreenPoint(balls[i].transform.position);
-                    float size=Mathf.Clamp(Screen.height*.029f,14,40);
-                    badge.fontSize=Mathf.RoundToInt(size);
-                    var r=new Rect(screen.x-size,Screen.height-screen.y-size,size*2,size*2);
-                    string pole=north[i]?"N":"S";
-                    GUI.color=new Color(0,0,0,.78f);
-                    GUI.Label(new Rect(r.x+1,r.y+2,r.width,r.height),pole,badge);
-                    GUI.color=Color.white;
-                    GUI.Label(r,pole,badge);
-                    if(age<helpUntil || Input.GetKey(KeyCode.H))
-                    {
-                        float width=size*1.15f;
-                        var idBox=new Rect(screen.x-width*.5f,r.y-size*1.43f,width,width);
-                        FacilityConsole.Panel(idBox,true);
-                        key.fontSize=Mathf.RoundToInt(size*.66f);
-                        GUI.Label(idBox,i==0?"A":"B",key);
-                        key.fontSize=14;
-                    }
+                    int i=swapped?1-j:j;
+                    Color hue=north[i]?Fire:Ice;
+                    float x=j==0?36:756;
+                    Shade(new Rect(j==0?0:638,515,482,151),fog,j==1);
+                    Dial(x+29,574,36,hue,age*12);
+                    Disc(x+29,574,20,fog);
+                    overlay.Type(i==0?"A":"B",x+8,554,42,40,21,Snow,1);
+                    overlay.Type(j==0?"W A S D    移动":"方向键    移动",x+74,539,258,35,17,Snow,0,true,true);
+                    Line(x+63,575,x+274,575,Snow);Line(x+274,575,x+287,562,Snow);
+                    Disc(x+288,561,3,hue);
+                    overlay.Type(j==0?"Q   切极       空格   跳跃":"右 Shift   切极       右 Ctrl   跳跃",x+74,578,264,25,14,Snow,0,true,true);
                 }
             }
+            overlay.Type("H   键位      Tab   交换      R   重试      Esc   选关",335,580,450,32,13,Snow,1,true,true);
+        }
+
+        void OnGUI()
+        {
+            overlay??=new TransitInk(font);
             Matrix4x4 old=LevelNavigation.BeginScaledGUI();
             if(departure<=0)
             {
-                FacilityConsole.Panel(new Rect(21,19,179,49));
-                FacilityConsole.Light(37,41,FacilityConsole.Cyan);
-                GUI.Label(new Rect(53,20,135,47),leg==Leg.Station?L("01    末班车","01    Last train"):leg==Leg.Depot?DepotName():L("01    横移车间","01    Transfer"),label);
-                FacilityConsole.Panel(new Rect(902,19,197,42));
-                GUI.Label(new Rect(920,20,175,40),L("R  重试       Esc  选关","R  Retry      Esc  Menu"),tiny);
-                if(leg==Leg.Depot) DepotCaption();
-                if(Count>0)
-                {
-                    FacilityConsole.Panel(new Rect(801,68,298,37));
-                    FacilityConsole.Light(816,84,FacilityConsole.Amber);
-                    GUI.Label(new Rect(832,69,265,35),Inventory(font!=null),tiny);
-                }
-                if(age<helpUntil || Input.GetKey(KeyCode.H))
-                {
-                    for(int j=0;j<2;j++)
-                    {
-                        int i=swapped?1-j:j;
-                        int x=j==0?21:739;
-                        FacilityConsole.Panel(new Rect(x,563,360,46));
-                        FacilityConsole.Light(x+16,583,north[i]?FacilityConsole.Red:FacilityConsole.Cyan);
-                        GUI.Label(new Rect(x+32,563,324,46),(i==0?"A    ":"B    ")+(j==0?
-                            L("WASD 移动     Q 切极     空格 跳跃","WASD   Q flip   Space jump"):
-                            L("方向键 移动    右 Shift 切极    右 Ctrl 跳跃","Arrows    RShift flip    RCtrl jump")),tiny);
-                    }
-                    FacilityConsole.Panel(new Rect(413,563,294,46));
-                    GUI.Label(new Rect(413,563,294,46),L("Tab  交换控制       H  查看键位","Tab   Swap       H   Controls"),key);
-                }
+                DrawFlightNotes();
+                Telemetry();
             }
             else if(Cleared)
             {
-                GUI.matrix *= Matrix4x4.Translate(Vector3.down*346);
-                FacilityConsole.Panel(new Rect(37,383,376,209));
-                FacilityConsole.Trace(55,385,187,FacilityConsole.Cyan);
-                GUI.Label(new Rect(59,399,297,31),L("第一关    /    01 已完成     Esc 返回","01 / 04    COMPLETE    Esc Menu"),tiny);
-                GUI.Label(new Rect(57,431,324,54),L("末班车","Last train"),title);
-                GUI.Label(new Rect(59,481,320,29),Inventory(font!=null),tiny);
-                if(FacilityConsole.Action(new Rect(57,527,182,46),L("断层滑行","Next"),"Enter",label,key,true))
-                    LevelNavigation.ContinueFromTrain();
-                if(FacilityConsole.Action(new Rect(251,527,141,46),L("重玩","Retry"),"R",label,key,false))
-                    Restart();
+                Shade(new Rect(0,0,600,630),new Color(0,.02f,.06f,.98f));
+                overlay.Type("01    /    A R R I V A L",55,157,348,36,16,Ice);
+                overlay.Type("末班车到站",52,202,480,78,44,Snow);
+                overlay.Type(Inventory(font!=null),55,298,458,29,16,Snow);
+                Line(55,353,377,353,Ice);Hatches(56,358,8,Ice);
+                overlay.Type("Enter   进入断层滑行",55,393,390,51,24,Paper);
+                overlay.Type("R   重玩",55,460,141,42,16,Snow);
+                overlay.Type("Esc   选关",200,460,160,42,16,Snow);
+                if(GUI.Button(new Rect(55,393,390,51),GUIContent.none,GUIStyle.none))LevelNavigation.ContinueFromTrain();
+                if(GUI.Button(new Rect(55,460,141,42),GUIContent.none,GUIStyle.none))Restart();
+                if(GUI.Button(new Rect(200,460,160,42),GUIContent.none,GUIStyle.none))LevelNavigation.ReturnToLevels();
             }
+
             GUI.matrix=old;
             float shade=leg==Leg.Station ? Ease(2.77f,3.4f,departure) : 1-Ease(0,.61f,age-entry);
             if(leg==Leg.Reunion) shade=Ease(5.32f,5.97f,departure);

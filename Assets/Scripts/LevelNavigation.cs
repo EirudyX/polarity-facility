@@ -1,4 +1,5 @@
 using System;
+using static PolarityFacility.TransitInk;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -49,13 +50,35 @@ namespace PolarityFacility
 
         private static bool reopenDemos;
         private static int proofIndex, lastDemoIndex;
-        private bool showingDemos, sections;
+        private bool showingDemos;
+        internal bool sections;
         internal static bool ChapterReturned;
         private int selected, previousSelection, pendingDemo = -1;
         private float pageOpened, previewChanged, transitionAt;
         private readonly Texture2D[] previews = new Texture2D[Demos.Length];
         private Font menuFont;
-        private Texture2D trainPreview, platformPreview;
+        private Texture2D moon, archive;
+        private bool chapters;
+        private int focus, homeRow;
+        private static bool returning;
+        private static int lastChapter;
+        internal void ShowChapters() { chapters=true; sections=false; pageOpened=Time.unscaledTime; }
+        internal void Launch(int index)
+        {
+            lastChapter=index;
+            if(index==0) OpenTrain();
+            else OpenImported(index==1?"BackPlatform":"SampleScene");
+        }
+        private void ChooseHome(int i)
+        {
+            switch(i)
+            {
+                case 0: ShowChapters(); break;
+                case 1: sections=true; break;
+                case 2: ShowDemoList(); break;
+                case 3: Application.Quit(); break;
+            }
+        }
         private static bool checkingTrain;
         internal static bool Muted, Steady;
         internal static readonly int ChapterProof = Array.IndexOf(Environment.GetCommandLineArgs(), "-chapterProof");
@@ -68,17 +91,19 @@ namespace PolarityFacility
 
         internal static void ReturnToLevels()
         {
+            returning=true;
             reopenDemos = false;
             SceneManager.LoadScene(MenuScene);
         }
 
         private static void OpenTrain(bool workshop = false,int room=0)
         {
+            lastChapter=0;
             LastTrain.startRoom=room;
             LastTrain.startInWorkshop = workshop;
             SceneManager.LoadScene("LastTrain");
         }
-        private GUIStyle title, heading, detail, small, accent, centered, button, rowTitle;
+
 
         internal static bool MenuAvailable => Application.CanStreamedLevelBeLoaded(MenuScene);
         internal static bool DemoTourProof { get; private set; }
@@ -86,8 +111,8 @@ namespace PolarityFacility
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetNavigation()
         {
-            Muted = Steady = checkingTrain = reopenDemos = DemoTourProof = false;
-            proofIndex = lastDemoIndex = 0;
+            returning = Muted = Steady = checkingTrain = reopenDemos = DemoTourProof = false;
+            lastChapter = proofIndex = lastDemoIndex = 0;
         }
 
         internal static void ReturnToDemoList()
@@ -99,13 +124,17 @@ namespace PolarityFacility
 
         private void Awake()
         {
+            focus=lastChapter;
+            chapters=returning;
+            returning=false;
+            moon=Resources.Load<Texture2D>("Moon");
+            archive=Resources.Load<Texture2D>("Archive");
+            previousPointer=Input.mousePosition;
             showingDemos = reopenDemos;
             reopenDemos = false;
             selected = previousSelection = lastDemoIndex;
             pageOpened = previewChanged = Time.unscaledTime;
             menuFont = FindChineseFont();
-            trainPreview = Resources.Load<Texture2D>("FoundryInterface/LastTrain");
-            platformPreview = Resources.Load<Texture2D>("FoundryInterface/BackPlatform");
             for (int i = 0; i < Demos.Length; i++)
                 previews[i] = Resources.Load<Texture2D>("FoundryInterface/" + Demos[i].Scene);
         }
@@ -286,7 +315,7 @@ namespace PolarityFacility
             }
         }
 
-        private void ShowDemoList()
+        internal void ShowDemoList()
         {
             showingDemos = true;
             pageOpened = previewChanged = Time.unscaledTime;
@@ -336,16 +365,31 @@ namespace PolarityFacility
             }
             if (!showingDemos)
             {
-                if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Alpha1))
-                    OpenTrain();
-                else if (Input.GetKeyDown(KeyCode.Alpha2) && LastTrain.Completed) OpenTrain(true);
+                if (Input.GetKeyDown(KeyCode.Escape))
+                {
+                    if(sections) sections=false; else chapters=false;
+                }
+                else if(Input.GetKeyDown(KeyCode.Tab)) sections=!sections;
+                else if(!sections && chapters && Input.GetKeyDown(KeyCode.LeftArrow)) focus=(focus+2)%3;
+                else if(!sections && chapters && Input.GetKeyDown(KeyCode.RightArrow)) focus=(focus+1)%3;
+                else if(!sections && !chapters && Input.GetKeyDown(KeyCode.UpArrow)) homeRow=(homeRow+3)%4;
+                else if(!sections && !chapters && Input.GetKeyDown(KeyCode.DownArrow)) homeRow=(homeRow+1)%4;
+                else if(Confirm)
+                {
+                    if(sections) OpenTrain();
+                    else if(chapters) Launch(focus);
+                    else ChooseHome(homeRow);
+                }
+                else if(Input.GetKeyDown(KeyCode.Alpha1)) OpenTrain();
+                else if(!sections && Input.GetKeyDown(KeyCode.Alpha2)) Launch(1);
+                else if(!sections && Input.GetKeyDown(KeyCode.Alpha3)) Launch(2);
+                else if(sections && Input.GetKeyDown(KeyCode.Alpha2) && LastTrain.Completed) OpenTrain(true);
                 else if (Input.GetKeyDown(KeyCode.P)) OpenImported(DetachPodRun.SceneName);
                 else if (Input.GetKeyDown(KeyCode.L)) OpenImported(CollapseRun.SceneName);
-                else if (Input.GetKeyDown(KeyCode.Tab)) sections=!sections;
-                else if (Input.GetKeyDown(KeyCode.Escape)) sections=false;
-                else if (Input.GetKeyDown(KeyCode.B)) OpenImported("BackPlatform");
+
+                else if (Input.GetKeyDown(KeyCode.B)) Launch(1);
                 else if (Input.GetKeyDown(KeyCode.D)) ShowDemoList();
-                else for(int i=1;i<=LastTrain.Access;i++)
+                else if(sections) for(int i=1;i<=LastTrain.Access;i++)
                     if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha2+i))) OpenTrain(false,i);
                 return;
             }
@@ -373,9 +417,9 @@ namespace PolarityFacility
 
         private string Local(string chinese, string english) => menuFont != null ? chinese : english;
 
-        private void ShowLevelSelect()
+        internal void ShowLevelSelect()
         {
-            showingDemos = false;
+            chapters=sections=showingDemos=false;
             pageOpened = Time.unscaledTime;
         }
 
@@ -397,18 +441,7 @@ namespace PolarityFacility
 
         private void OnGUI()
         {
-            if (title == null)
-            {
-                title = FacilityConsole.TextStyle(menuFont, menuFont != null ? 76 : 55, FacilityConsole.Text, FontStyle.Bold);
-                heading = FacilityConsole.TextStyle(menuFont, 40, FacilityConsole.Text, FontStyle.Bold);
-                detail = FacilityConsole.TextStyle(menuFont, 16, FacilityConsole.Muted);
-                small = FacilityConsole.TextStyle(menuFont, 13, FacilityConsole.Muted, FontStyle.Bold);
-                accent = FacilityConsole.TextStyle(menuFont, 14, FacilityConsole.Cyan, FontStyle.Bold);
-                centered = FacilityConsole.TextStyle(menuFont, 13, FacilityConsole.Text, FontStyle.Bold, TextAnchor.MiddleCenter);
-                button = FacilityConsole.TextStyle(menuFont, 20, FacilityConsole.Text, FontStyle.Bold);
-                rowTitle = FacilityConsole.TextStyle(menuFont, menuFont != null ? 23 : 19, FacilityConsole.Text, FontStyle.Bold);
-            }
-
+            ink??=new TransitInk(menuFont);
             FacilityConsole.Fill(new Rect(0, 0, Screen.width, Screen.height), FacilityConsole.Background);
             Matrix4x4 previous = BeginScaledGUI();
             Color previousColor = GUI.color;
@@ -422,15 +455,14 @@ namespace PolarityFacility
                 DrawLevelSelect();
                 GUI.enabled=true;
                 FacilityConsole.Fill(new Rect(0,0,1120,630),new Color(0,0,0,.74f));
-                FacilityConsole.Panel(new Rect(306,195,508,240));
-                FacilityConsole.Trace(328,196,146,FacilityConsole.Amber);
-                GUI.Label(new Rect(333,216,450,36),Local("重置本关全部藏品？","Reset all collectibles?"),button);
-                GUI.Label(new Rect(333,258,465,32),LastTrain.Inventory(menuFont!=null),accent);
-                GUI.Label(new Rect(333,293,458,30),Local("清除后需要重新收集。通关记录和分段入口会保留。","Collect them again. Progress and checkpoints are kept."),detail);
-                if(FacilityConsole.Action(new Rect(333,353,211,52),Local("取消","Cancel"),"Esc",button,centered,true))
-                    confirmReset=false;
-                if(FacilityConsole.Action(new Rect(564,353,222,52),Local("确认重置","Reset"),"Y",button,centered,false))
-                    ResetInventory();
+                Box(294,184,532,251,Night);
+                Hatches(314,201,12,Fire,6,9);
+                Line(401,205,798,205,Fire);
+                ink.Type("重置第一关全部藏品？",323,218,480,47,25,Snow);
+                ink.Type(LastTrain.Inventory(menuFont!=null),323,268,470,33,16,Paper);
+                ink.Type("清除后需要重新收集。通关记录和分段入口会保留。",323,301,485,36,16,Snow,0,false);
+                if(QuietAction(321,368,185,"Esc","取消"))confirmReset=false;
+                if(QuietAction(586,368,191,"Y","确认重置"))ResetInventory();
             }
             else DrawLevelSelect();
 
@@ -441,101 +473,234 @@ namespace PolarityFacility
                     new Color(.025f, .05f, .085f, FacilityConsole.Ease(Time.unscaledTime - transitionAt, .22f)));
         }
 
+        TransitInk ink;
+        readonly float[] raised = new float[3];
+        Vector2 lastPoint, previousPointer;
+        bool moved;
+        static readonly string[] HomeItems={"开始游戏","分段与藏品","机制实验室","退出游戏"};
+        static readonly string[] HomeEn={"PLAY","ARCHIVE","LAB","QUIT"};
+        static readonly string[] Names={"末班车","背面的站台","反向蓄力"};
+        static readonly string[] Reels={"LAST TRAIN","BACK PLATFORM","REVERSE CHARGE"};
+        static readonly string[] Clues={"为站台通电，两球一同登车。","转动三环，翻过站台接回列车。","双球入槽，在落井中反向蓄力。"};
+        static readonly Color[] Labels={new Color32(255,191,111,255),new Color32(182,220,255,255),Ice};
+        static readonly Rect[] Tapes={new Rect(61,188,320,216),new Rect(406,187,315,216),new Rect(745,190,319,215)};
+        static readonly float[] Pins={154,291,495,633,839,974};
+
         private void DrawLevelSelect()
         {
-            var hero = new Rect(379, 29, 704, 570);
-            FacilityConsole.Panel(hero);
-            var picture = new Rect(hero.x + 5, hero.y + 5, hero.width - 10, hero.height - 10);
-            bool platformFocused = !sections && new Rect(50,322,320,60).Contains(Event.current.mousePosition);
-            DrawPreview(picture, platformFocused && platformPreview != null ? platformPreview :
-                trainPreview != null ? trainPreview : previews[2], .96f);
-            FacilityConsole.LeftShade(new Rect(379, 29, 296, 570), FacilityConsole.Background);
-            FacilityConsole.BottomShade(new Rect(422, 455, 657, 140), new Color32(6, 13, 23, 236));
-            FacilityConsole.FrameCorners(new Rect(659, 34, 419, 560), new Color32(95, 156, 184, 175), 16);
-            FacilityConsole.Trace(968, 48, 94, FacilityConsole.Cyan);
-            FacilityConsole.Light(50, 56, FacilityConsole.Cyan);
-            GUI.Label(new Rect(68, 46, 293, 27), "POLARITY FACILITY", accent);
-            FacilityConsole.Fill(new Rect(50, 84, 311, 1), FacilityConsole.Line);
+            if(Event.current.type==EventType.Repaint)
+            {
+                Vector2 pointer=Input.mousePosition;
+                moved=Time.unscaledTime-pageOpened>.27f && (pointer-previousPointer).sqrMagnitude>.01f;
+                previousPointer=pointer;
+                lastPoint=Event.current.mousePosition;
+            }
+            if(sections){DrawStops();return;}
+            if(chapters){DrawChapters();return;}
+            DrawTitleScreen();
+        }
 
-            GUI.Label(new Rect(47, 87, 484, 102), Local("极性失控", "Polarity Facility"), title);
-            GUI.Label(new Rect(52, 181, 329, 34), Local("双球磁力解谜", "Dual-sphere magnetic puzzles"), detail);
-            FacilityConsole.Trace(52, 225, 48, FacilityConsole.Cyan);
-            if(!sections)
+        void DrawTitleScreen()
+        {
+            float t=Time.unscaledTime;
+            float bleed=4+2.5f*Mathf.Sin(.29f*t);
+            DrawPreview(new Rect(-bleed,-bleed*.5625f,1120+2*bleed,630+bleed*1.125f),moon,1);
+            // The title shears about the axis of the moon, independent of menu input.
+            var old=GUI.matrix;
+            var logo=Matrix4x4.identity;
+            logo.m01=-.21f;logo.m03=52;
+            GUI.matrix=old*logo;
+            for(int n=0;n<4;n++)
             {
-                if(FacilityConsole.Action(new Rect(50,250,320,60),Local("01    末班车","01    Last train"),"Enter",button,centered,true)) OpenTrain();
-                if(FacilityConsole.Action(new Rect(50,322,320,60),Local("02    背面的站台","02    Back platform"),"B",button,centered,false)) OpenImported("BackPlatform");
-                if(FacilityConsole.Action(new Rect(50,431,320,44),Local("第一关分段与藏品","Sections and items"),"Tab",detail,centered,false)) sections=true;
-                if(FacilityConsole.Action(new Rect(50,484,320,44),Local("功能演示","Feature demos"),"D",detail,centered,false)) ShowDemoList();
-                GUI.Label(new Rect(50,550,320,28),Local("第二关   /   本地双人 · 自动保存","Local co-op · Autosave"),accent);
-                return;
+                float x=352+n*111;
+                var s="极性失控"[n].ToString();
+                ink.Type(s,x+2,175,121,138,106,new Color32(59,184,206,145),1);
+                ink.Type(s,x,172,121,138,106,n==2?new Color32(213,40,35,255):Night,1);
             }
-            if(FacilityConsole.Action(new Rect(50,240,320,44),"01    末班车","1",detail,centered,false)) OpenTrain();
-            if(FacilityConsole.Action(new Rect(50,290,320,44),"02    断层滑行","L",detail,centered,false)) OpenImported(CollapseRun.SceneName);
-            if(FacilityConsole.Action(new Rect(50,340,320,44),"03    双仓电磁车","P",detail,centered,false)) OpenImported(DetachPodRun.SceneName);
-            GUI.Label(new Rect(50,388,320,26),LastTrain.Inventory(menuFont!=null),small);
-            if (LastTrain.Completed)
+            Box(359,307,389,3,Night);Box(750,307,32,3,Fire);
+            for(int i=0;i<3;i++)Box(785+i*6,307,4,3,Fire);
+            ink.Type("P O L A R I T Y      F A C I L I T Y",328,315,496,28,17,Night,1);
+            GUI.matrix=old;
+            // Ranging marks drift along the edge of the moon.
+            for(int i=0;i<2;i++)
             {
-                string[] stops={Local("横移车间","Transfer"),Local("称重桥","Weighbridge"),Local("退信局","Mailroom"),Local("弧轨井","Arc lift"),Local("信号楼","Signals")};
-                for(int i=0;i<=LastTrain.Access;i++)
-                    if(FacilityConsole.Action(new Rect(50+i%2*164,419+i/2*35,156,32),stops[i],(i+2).ToString(),small,centered,false))
-                        OpenTrain(i==0,i);
+                float theta=(i==0?1.34f:3.33f)+Mathf.Sin(t*.28f+i)*.13f;
+                float x=577+269*Mathf.Cos(theta),y=264+269*Mathf.Sin(theta);
+                Ring(x,y,6,Snow);Disc(x,y,2,i==0?Ice:Fire);
             }
-            if(FacilityConsole.Action(new Rect(50,536,156,42),"返回","Esc",detail,centered,false)) sections=false;
-            bool available=LastTrain.Count>0;
-            bool savedEnabled=GUI.enabled;
-            GUI.enabled=savedEnabled && available;
-            string resetLabel=Time.unscaledTime<resetNotice?Local("藏品已重置","Items reset"):Local("重置藏品","Reset items");
-            if(FacilityConsole.Action(new Rect(214,536,156,42),resetLabel,"C",detail,centered,false))
-                confirmReset=true;
-            GUI.enabled=savedEnabled;
+            for(int i=0;i<4;i++)
+            {
+                float y=378+49*i;
+                var hit=new Rect(43,y,252,44);
+                if(moved && hit.Contains(lastPoint))homeRow=i;
+                bool current=homeRow==i;
+                float left=current?88:74;
+                if(current)
+                {
+                    float u=62+Mathf.Sin(3*t)*3;
+                    Disc(u,y+22,6,Fire);Ring(u,y+22,10,Snow);
+                    Line(10,y+22,u-9,y+22,Snow);
+                    Line(left,y+42,left+161,y+42,Fire,1.6f);
+                    Hatches(left+164,y+39,3,Fire,5,5);
+                }
+                ink.Type(HomeItems[i],left,y,162,43,current?23:18,current?Snow:new Color32(195,211,226,255),0,current,true);
+                ink.Type(HomeEn[i],left+137,y+3,82,40,10,current?Snow:new Color32(140,166,196,255),0,true,true);
+                if(GUI.Button(hit,GUIContent.none,GUIStyle.none))ChooseHome(i);
+            }
+            ink.Type("↑  ↓   选择       ENTER   确认",74,585,264,25,12,Snow,0,false,true);
+        }
+
+        static Rect SheetUV(Rect r)=>new Rect(r.x/1120,1-r.yMax/630,r.width/1120,r.height/630);
+        void DrawChapters()
+        {
+            Paint(archive,new Rect(0,0,1120,630),Color.white);
+            Box(0,0,1120,630,new Color(0,.014f,.026f,.34f));
+            ink.Type("选择关卡",59,48,360,64,43,Paper,0,true,true);
+            ink.Type("M A G N E T I C    T A P E    A R C H I V E",64,110,462,22,12,Paper);
+            Hatches(64,142,12,Labels[0],6,6);
+            Line(148,145,445,145,Paper);
+            if(QuietAction(732,52,137,"Tab","分段与藏品"))sections=true;
+            if(QuietAction(889,52,164,"Esc","返回主页"))chapters=false;
+            if(moved)
+                for(int i=0;i<Tapes.Length;i++)
+                    if(new Rect(Tapes[i].x-7,167,332,367).Contains(lastPoint)) focus=i;
+            for(int i=0;i<3;i++)
+            {
+                bool live=focus==i;
+                if(Event.current.type==EventType.Repaint)
+                    raised[i]=Mathf.MoveTowards(raised[i],live?1:0,Time.unscaledDeltaTime*6);
+                float k=Mathf.SmoothStep(0,1,raised[i]);
+                Rect src=Tapes[i];
+                Rect dst=new Rect(src.x-k*7,src.y-k*19,src.width+k*14,src.height+k*9);
+                var hue=Labels[i];
+                if(Event.current.type==EventType.Repaint)
+                {
+                    Color keep=GUI.color;
+                    Box(src.x,src.y,src.width,src.height,new Color(.015f,.018f,.02f,.92f*k));
+                    GUI.color=keep*Color.Lerp(new Color(.71f,.73f,.75f),Color.white,k);
+                    GUI.DrawTextureWithTexCoords(dst,archive,SheetUV(src));
+                    GUI.color=keep;
+                    if(k>.02f)
+                    {
+                        for(int j=0;j<2;j++)
+                        {
+                            float xx=dst.x+(Pins[2*i+j]-src.x)*dst.width/src.width;
+                            float yy=dst.y+(292-src.y)*dst.height/src.height;
+                            var mat=GUI.matrix;
+                            Rotate(Time.unscaledTime*58,new Vector2(xx,yy));
+                            Rect hub=new Rect(Pins[2*i+j]-17,275,34,34);
+                            GUI.DrawTextureWithTexCoords(new Rect(xx-17,yy-17,34,34),archive,SheetUV(hub));
+                            GUI.matrix=mat;
+                        }
+                    }
+                }
+                float cx=src.center.x;
+                if(live)
+                {
+                    Line(cx-142,425,cx-90,425,hue);Line(cx+90,425,cx+142,425,hue);
+                    Disc(cx-84,425,2.8f,hue);Disc(cx+84,425,2.8f,hue);
+                }
+                ink.Type(Names[i],cx-140,403,280,44,live?27:23,live?hue:Snow,1,true,true);
+                ink.Type(Reels[i],cx-142,447,284,22,12,live?hue:Snow,1,true,true);
+                ink.Type(Clues[i],cx-164,472,328,26,14,Snow,1,false,true);
+                if(live)
+                {
+                    Box(cx-75,512,150,34,hue);
+                    ink.Type("播放    /    ENTER",cx-75,512,150,34,14,Night,1);
+                }
+                if(GUI.Button(new Rect(src.x,165,src.width,384),GUIContent.none,GUIStyle.none))Launch(i);
+            }
+            ink.Type("←   →    切换磁带          1   2   3    直接进入",294,578,538,29,13,Paper,1,true,true);
+        }
+        bool QuietAction(float x,float y,float w,string hotkey,string text)
+        {
+            var hit=new Rect(x,y,w,37);
+            bool hot=hit.Contains(Event.current.mousePosition);
+            Box(x,y,w,37,new Color32(8,16,23,213));
+            ink.Type(hotkey,x+4,y,41,37,13,hot?Ice:Paper,1);
+            ink.Type(text,x+48,y,w-48,37,14,Snow);
+            if(hot)Box(x,y+36,w,1,Paper);
+            return GUI.Button(hit,GUIContent.none,GUIStyle.none);
+        }
+        void DrawStops()
+        {
+            DrawPreview(new Rect(0,0,1120,630),archive,.18f);
+            DrawPreview(new Rect(0,0,1120,630),moon,.17f);
+            ink.Type("01    /    L A S T    T R A I N",68,56,380,28,14,Paper);
+            ink.Type("分段与藏品",65,92,520,65,44,Snow);
+            Line(68,179,1052,179,Paper);Hatches(68,174,15,Paper);
+            if(QuietAction(903,79,149,"Esc","返回")) sections=false;
+            string[] stage={"末班车","断层滑行","双仓电磁车"};
+            for(int i=0;i<3;i++)
+            {
+                var r=new Rect(68,206+82*i,348,70);
+                bool over=r.Contains(Event.current.mousePosition);
+                if(over)Shade(r,new Color32(38,128,148,190));
+                ink.Type("0"+(i+1),81,r.y,81,68,38,over?Ice:Paper);
+                ink.Type(stage[i],164,r.y,203,68,22,Snow);
+                ink.Type(i==0?"1":i==1?"L":"P",350,r.y,58,68,17,Snow,1);
+                Line(68,r.yMax,416,r.yMax,Paper);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none))
+                {
+                    if(i==0)OpenTrain();
+                    else OpenImported(i==1?CollapseRun.SceneName:DetachPodRun.SceneName);
+                }
+            }
+            ink.Type("站点回放",521,206,370,43,23,Paper);
+            string[] stops={"横移车间","称重桥","退信局","弧轨井","信号楼"};
+            for(int i=0;i<5;i++)
+            {
+                var r=new Rect(520+i%3*177,265+i/3*70,163,50);
+                bool open=LastTrain.Completed && i<=LastTrain.Access;
+                Color c=open?(r.Contains(Event.current.mousePosition)?Ice:Snow):Color.gray;
+                ink.Type(open?(i+2)+"    "+stops[i]:"—    "+stops[i],r.x,r.y,r.width,r.height,17,c);
+                Line(r.x,r.yMax,r.xMax,r.yMax,c);
+                if(open && GUI.Button(r,GUIContent.none,GUIStyle.none)) OpenTrain(i==0,i);
+            }
+            ink.Type("完成末班车后，可从已解锁的站点重玩。",520,414,540,40,15,Snow,0,false);
+            ink.Type(LastTrain.Inventory(menuFont!=null),68,506,688,52,20,Paper);
+            if(LastTrain.Count>0 && QuietAction(886,513,164,"C","重置藏品"))confirmReset=true;
+            if(Time.unscaledTime<resetNotice)ink.Type("藏品已重置",850,510,195,42,17,Ice,2);
         }
 
         private void DrawDemoList()
         {
-            FacilityConsole.Light(50, 44, FacilityConsole.Cyan);
-            GUI.Label(new Rect(68, 32, 410, 30), "POLARITY FACILITY", accent);
-            FacilityConsole.Fill(new Rect(48, 72, 1025, 1), FacilityConsole.Line);
-            GUI.Label(new Rect(47, 87, 673, 53), Local("功能演示", "Feature demos"), heading);
-            if (FacilityConsole.Action(new Rect(882, 26, 192, 40), Local("返回选关", "Level select"),
-                    "Esc", detail, centered, false))
+            var viewArea=new Rect(0,0,1120,630);
+            float mix=FacilityConsole.Ease(Time.unscaledTime-previewChanged,.26f);
+            if(mix<1) DrawPreview(viewArea,previews[previousSelection],.85f);
+            DrawPreview(viewArea,previews[selected],.86f*mix);
+            Shade(new Rect(0,-190,920,1050),new Color(0,.025f,.06f,1));
+            Shade(new Rect(0,-190,581,1050),new Color(0,.025f,.05f,1));
+            ink.Type("M A G N E T I C    L A B",57,44,380,30,14,Ice);
+            ink.Type("机制实验室",53,73,392,64,38,Snow);
+            if(QuietAction(895,43,167,"Esc","返回主页"))ShowLevelSelect();
+            for(int i=0;i<Demos.Length;i++)
             {
-                ShowLevelSelect();
-                return;
+                var r=new Rect(51,159+i*48,285,45);
+                bool active=i==selected;
+                bool over=r.Contains(Event.current.mousePosition);
+                Color color=active?Ice:Snow;
+                if(active || over)
+                {
+                    Line(16,r.y+22,42,r.y+22,color);
+                    Ring(46,r.y+22,6,color);Disc(46,r.y+22,2,Fire);
+                    Line(60,r.yMax-2,290,r.yMax-2,color);
+                    Hatches(298,r.yMax-6,5,color,4,6);
+                }
+                ink.Type("0"+(i+1),65,r.y,52,42,15,color);
+                ink.Type(Local(Demos[i].Name,Demos[i].EnglishName),116,r.y,225,42,active?22:18,color,0,active,true);
+                if(GUI.Button(r,GUIContent.none,GUIStyle.none))
+                {
+                    if(active)QueueDemo(i);else SelectDemo(i);
+                }
             }
-
-            float rowPitch = Mathf.Min(76, 394f / Demos.Length);
-            float rowHeight = Mathf.Min(62, rowPitch - 7);
-            for (int i = 0; i < Demos.Length; i++)
-            {
-                Demo item = Demos[i];
-                var row = new Rect(48, 157 + i * rowPitch, 317, rowHeight);
-                FacilityConsole.Row(row, i == selected, row.Contains(Event.current.mousePosition));
-                FacilityConsole.Key(new Rect(row.x + 13, row.center.y - 14, 31, 28), (i + 1).ToString(), centered);
-                GUI.Label(new Rect(row.x + 55, row.y, 207, row.height), Local(item.Name, item.EnglishName), rowTitle);
-                if (GUI.Button(new Rect(row.x, row.y, row.width - 43, row.height), GUIContent.none, GUIStyle.none))
-                    SelectDemo(i);
-                if (FacilityConsole.Action(new Rect(row.xMax - 39, row.center.y - 18, 29, 36), "›", null, centered, centered, false))
-                    QueueDemo(i);
-            }
-            GUI.Label(new Rect(48, 558, 320, 27),
-                Local($"↑ / ↓  切换预览       1–{Demos.Length}  直接进入", $"↑ / ↓  Browse       1–{Demos.Length}  Open"), small);
-
-            var frame = new Rect(395, 157, 679, 339);
-            FacilityConsole.Panel(frame);
-            var area = new Rect(frame.x + 5, frame.y + 5, frame.width - 10, frame.height - 10);
-            float fade = FacilityConsole.Ease(Time.unscaledTime - previewChanged, .26f);
-            if (fade < 1) DrawPreview(area, previews[previousSelection], 1);
-            DrawPreview(area, previews[selected], fade);
-            FacilityConsole.BottomShade(new Rect(area.x, area.yMax - 68, area.width, 68), new Color32(5, 12, 22, 162));
-            FacilityConsole.FrameCorners(area, new Color32(102, 195, 224, 208), 18);
-            FacilityConsole.Trace(frame.x + 19, frame.y + 5, 57, FacilityConsole.Cyan);
-
-            Demo demo = Demos[selected];
-            GUI.Label(new Rect(399, 513, 459, 32), Local(demo.Name, demo.EnglishName), rowTitle);
-            GUI.Label(new Rect(399, 548, 444, 26), Local(demo.Description, demo.EnglishDescription), detail);
-            if (FacilityConsole.Action(new Rect(858, 514, 216, 60), Local("进入演示", "Open demo"),
-                    "Enter", button, centered, true))
-                QueueDemo(selected);
+            ink.Type("↑  ↓    切换预览       1 – 8    直接进入",56,566,346,29,14,Snow);
+            var item=Demos[selected];
+            Box(414,476,645,112,new Color32(2,16,26,234));
+            Hatches(419,460,9,Ice,7,9);
+            ink.Type(Local(item.Name,item.EnglishName),438,489,407,39,23,Snow);
+            ink.Type(Local(item.Description,item.EnglishDescription),438,534,612,35,15,Snow,0,false);
+            if(QuietAction(871,490,172,"Enter","进入演示"))QueueDemo(selected);
         }
 
         private static void DrawPreview(Rect rect, Texture2D texture, float opacity)

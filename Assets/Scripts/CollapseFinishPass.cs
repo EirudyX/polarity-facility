@@ -272,7 +272,7 @@ namespace PolarityFacility
             Ball b=course.Balls[index];
             float step=Mathf.Min(10,(half-280)/12);
             if(step<4)return;
-            float x=left+half-18-12*step;
+            float x=left+half-66-12*step;
             for(int j=0;j<12;j++)
                 FacilityConsole.Fill(new Rect(x+j*step,49,step-2,8),b.Shield?Mint:j<b.Cells?Ice:Shell);
             float age=course.Time-gainedAt[index];

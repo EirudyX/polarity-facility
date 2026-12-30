@@ -44,5 +44,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/BackPlatform.unity
     guid: 81cb4eda23db453daea7b6533962e3c1
+  - enabled: 1
+    path: Assets/MagneticCoop/Scenes/ReverseCharge.unity
+    guid: edca83b70fe776a45b5d7f26b9578da9
+  - enabled: 1
+    path: Assets/MagneticCoop/Scenes/SampleScene.unity
+    guid: e7d9a9612ca3d9a47a465683aeaae70e
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0
