@@ -4,6 +4,8 @@
 
 ## 当前开发基线 · 三关整合
 
+[三关整合提交 24901c7](https://github.com/EirudyX/polarity-facility/commit/24901c7b6b66b45ee2a13d987fb34427d26c203c) · [阶段汇报与测试范围](Docs/阶段汇报.md) · [下载 PPT](Docs/Polarity-Facility.pptx?raw=true)
+
 [试玩说明](Docs/三关试玩.md) · 工作树 polarity-platform，Unity 6000.3.25f1。以 e18ed13 为基础，移植 origin/main 的 54bf8d9 和 31b9d1a 所含 MagneticCoop 两个运行场景及依赖，保留原 GUID。第三关暂名《反向蓄力》。原工程采用 6000.6.7f1、URP 和 Input System，当前工程使用内置管线和旧输入。Assets/MagneticCoop/Flux/Builtin.cginc 适配光照，未复刻 URP 屏幕空间遮蔽和实时阴影。Ground 使用第 8 层。B 可用键盘或手柄。
 
 执行 PolarityFacility.FacilityBuilder.BuildLocalCampaign 构建，运行时加 -campaignCapture 可截图并检查终点入槽、转场、单球重生、双球重试和返回。测试会将两球放在终点槽位置，未覆盖前段完整解谜。-chapterProof 和 -platformProof 已复验通过。待测第三关全程、实体手柄与新玩家双人盲玩。

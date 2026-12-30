@@ -1,5 +1,7 @@
 # 极性失控 Polarity Facility
 
+三关整合版　[阶段汇报 PPT（32 页）](Docs/Polarity-Facility.pptx?raw=true) · [成员分工与实测记录](Docs/阶段汇报.md) · [三关操作说明](Docs/三关试玩.md)
+
 第二关团队协作　[开发日志](Docs/Level02/开发日志.md) · [第二关优化计划](Docs/Level02/第二关优化计划.md) · [协作与任务认领](Docs/Level02/协作与任务认领.md)
 
 《极性失控》前期策划案的 Unity 3D 双球物理解谜切片。场景、美术与程序在工程内可编辑。原切片使用 Unity 2022.3.58f1c1，无第三方运行时插件。
@@ -9,8 +11,6 @@
 ## 三关 Windows 试玩
 
 [启动本机游戏](Build/Windows-Campaign/PolarityFacility.exe) · [第二关双人操作与路线](Docs/Level02/实机试玩.md)
-
-[三关操作说明](Docs/三关试玩.md)
 
 首页按 Enter 打开选关。数字键 1、2、3 分别直达三关。按 1 进入第一关，依次游玩《末班车》《断层滑行》《双仓电磁车》。正式路线靠泊后按 Enter 返回选关。Tab 展开分段和藏品，L、P 可直达后两段，在分段页用 2–6 重玩已解锁区段，D 进入功能演示。
 
