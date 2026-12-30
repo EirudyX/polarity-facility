@@ -165,7 +165,6 @@ namespace PolarityFacility
                     rotor[k].rotation=Quaternion.Euler(0,run.heading[k]*90,0);
                     LockVisual(k,open?1:0);
                 }
-                if(Gate>=0)BeginConnection();
             }
             void BeginConnection()
             {

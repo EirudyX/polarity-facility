@@ -172,6 +172,8 @@ namespace PolarityFacility
                 b.coupled=false;b.surge=b.cooldown=0;
                 if(stage==13)descent=0;
                 ResetMachines();ResetSpans();ResetCab();
+                // BuildMap also resets bridge visuals, before either ball exists.
+                if(Gate>=0)BeginConnection();
                 if(rooms)rooms.ResetRooms(rb,stage,run.progress);
                 SetFields(false);
                 if(!first)Say("回到当前检查点，已完成的轮次保留");

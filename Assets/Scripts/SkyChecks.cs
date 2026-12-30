@@ -141,6 +141,22 @@ namespace PolarityFacility
             {
                 Application.runInBackground=true;
                 yield return new WaitUntil(()=>!loading);
+                if(Flag("-liftBridgeResume"))
+                {
+                    Time.captureDeltaTime=.02f;
+                    int k=Gate;
+                    if(k>=0)
+                    {
+                        Check(run.ticket&&rb[0].isKinematic&&rb[1].isKinematic&&!span[k].enabled,"resume bridge "+k);
+                        yield return Snap("resume"+k);
+                        yield return Until(()=>stage==locks[k]+1,6,"resume coupling "+k);
+                        Check(span[k].enabled&&!rb[0].isKinematic&&!rb[1].isKinematic,"release balls "+k);
+                    }
+                    else Check(stage==0&&!resumeCheck,"fresh bridge test");
+                    if(++k==locks.Length){Debug.Log("PASS Sky bridge resumes");Application.Quit();yield break;}
+                    run.stage=locks[k];run.ticket=true;Save();
+                    resumeCheck=true;Reload();yield break;
+                }
                 if(resumeCheck)
                 {
                     Check(won&&stage==13&&span[0].enabled&&span[1].enabled&&span[2].enabled,"reload completed run");
